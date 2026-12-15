@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
 import { getProductForEdit } from "@/lib/admin/products";
@@ -7,6 +8,7 @@ import { ProductForm, type ProductFormValue } from "@/components/admin/product-f
 
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  await connection(); // data admin selalu dibaca saat request
   const { id } = await params;
   const cats = (await listCategories(db())).map((c) => ({ id: Number(c.id), name: c.name }));
   const empty: ProductFormValue = {

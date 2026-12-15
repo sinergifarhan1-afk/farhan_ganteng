@@ -1,8 +1,10 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { listRoutines } from "@/lib/admin/routines";
 
 export default async function RoutinesPage() {
+  await connection(); // data admin selalu dibaca saat request
   const rows = await listRoutines(db());
   return (
     <div>

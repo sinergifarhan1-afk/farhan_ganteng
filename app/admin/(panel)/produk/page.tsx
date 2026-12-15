@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { listProducts } from "@/lib/admin/products";
@@ -7,6 +8,7 @@ import { media } from "@/lib/admin/media";
 const rupiah = (n: number) => "Rp" + Number(n).toLocaleString("id-ID");
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; kategori?: string }> }) {
+  await connection(); // data admin selalu dibaca saat request
   const sp = await searchParams;
   const [rows, cats] = [await listProducts(db(), { q: sp.q, status: sp.status, category: sp.kategori ? Number(sp.kategori) : undefined }), await listCategories(db())];
   return (

@@ -1,8 +1,10 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { listReviews } from "@/lib/admin/reviews";
 
 export default async function ReviewsPage() {
+  await connection(); // data admin selalu dibaca saat request
   const rows = await listReviews(db());
   return (
     <div>
