@@ -9,7 +9,7 @@ function sql(): postgres.Sql {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL belum diisi.");
     // Supabase transaction pooler (port 6543) tidak mendukung prepared statement.
-    client = postgres(url, { prepare: false, max: 5 });
+    client = postgres(url, { prepare: false, max: 1 });
   }
   return client;
 }

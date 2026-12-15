@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
-import "./globals.css";
+import type { Metadata, Viewport } from "next";
 
-export const metadata: Metadata = {
-  title: "Reglow Indonesia",
-  description: "Toko resmi Reglow Skincare",
-};
+export const metadata: Metadata = { title: "Reglow Indonesia", description: "Toko resmi Reglow Skincare" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ee4d2d" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="id">
-      <body>{children}</body>
+      <body style={{ margin: 0, background: "#f5f5f5" }}>{children}</body>
     </html>
   );
 }

@@ -1,0 +1,117 @@
+import { config } from "@/lib/config";
+import type { Db } from "@/lib/db/sql";
+import type { ImageRow, ProductRow, VariantRow } from "@/lib/db/types";
+import { getSettings } from "@/lib/settings";
+import { plain } from "@/lib/text";
+import { toStoreProduct } from "./product";
+
+export interface PayloadOptions { baseUrl: string; mediaUrl: (path: string) => string; now: Date }
+
+interface Voucher { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null }
+
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const lines = (v: unknown) => str(v).split(/\r\n|\r|\n/).map((s) => s.trim()).filter(Boolean);
+/** Tanggal hari ini (YYYY-MM-DD) zona Asia/Jakarta. */
+const jakartaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
+
+/** Data untuk <script id="rgt-data">. Bentuknya sama dengan RGT_Front::data di plugin. */
+export async function buildStorePayload(db: Db, o: PayloadOptions) {
+  const s = await getSettings(db);
+  const media = (v: unknown) => {
+    const x = str(v);
+    return x === "" || /^https?:\/\//.test(x) ? x : o.mediaUrl(x.replace(/^\/+/, ""));
+  };
+
+  const products = await db.query<ProductRow>(
+    "select * from products where status = 'publish' and (stock is null or stock <> 0) order by sort_order, id",
+  );
+  const ids = products.map((p) => p.id);
+  // Berurutan (bukan Promise.all): koneksi pooler dan PGlite lokal tidak suka query paralel di satu koneksi.
+  const variants = await db.query<VariantRow & { product_id: number }>("select * from product_variants where product_id = any($1::bigint[])", [ids]);
+  const images = await db.query<ImageRow & { product_id: number }>("select * from product_images where product_id = any($1::bigint[]) and path is not null", [ids]);
+  const cats = await db.query<{ product_id: number; id: number; slug: string; name: string; image: string | null; position: number }>(
+      "select cp.product_id, c.id, c.slug, c.name, c.image, c.position from category_product cp join categories c on c.id = cp.category_id where cp.product_id = any($1::bigint[]) order by c.position, c.id",
+      [ids],
+  );
+  const group = <T extends { product_id: number }>(rows: T[]) => {
+    const m = new Map<number, T[]>();
+    for (const r of rows) m.set(Number(r.product_id), [...(m.get(Number(r.product_id)) ?? []), r]);
+    return m;
+  };
+  const vBy = group(variants), iBy = group(images), cBy = group(cats);
+  const badgeAll = str(s.badge_all);
+
+  const categoryCount = new Map<number, { slug: string; name: string; count: number; image: string; position: number; id: number }>();
+  for (const c of cats) {
+    const cur = categoryCount.get(Number(c.id));
+    if (cur) cur.count++;
+    else categoryCount.set(Number(c.id), { slug: c.slug, name: plain(c.name), count: 1, image: media(c.image), position: c.position, id: Number(c.id) });
+  }
+
+  const today = jakartaDate(o.now);
+  const vouchers = ((s.vouchers ?? []) as unknown as Voucher[])
+    .filter((v) => v && v.code && (!v.until || v.until >= today))
+    .map((v) => ({
+      code: str(v.code).replace(/[^A-Za-z0-9_-]/g, "").toUpperCase(),
+      type: ["nominal", "persen", "ongkir_cod", "ongkir_tf"].includes(v.type) ? v.type : "nominal",
+      value: Number(v.value) || 0,
+      min: Math.trunc(Number(v.min) || 0),
+      max: Math.trunc(Number(v.max) || 0),
+      label: str(v.label) || str(v.code),
+      until: str(v.until),
+    }));
+
+  const routines = await db.query<{ id: number; slug: string; name: string; desc: string | null; image: string | null; concerns: string[]; types: string[] }>(
+    "select * from routines order by position, id",
+  );
+  const steps = await db.query<{ routine_id: number; time: string; step: string; core: boolean; slug: string }>(
+    "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id order by s.position, s.id",
+  );
+  const reviews = await db.query<{ name: string; rating: number; text: string | null; photos: string[]; slug: string; skin: string | null; variant: string | null; source: string | null; reviewed_at: string | null; created_at: string }>(
+    "select r.*, p.slug from reviews r join products p on p.id = r.product_id order by coalesce(r.reviewed_at, r.created_at) desc limit 300",
+  );
+
+  return {
+    store: {
+      name: str(s.store_name), logo: media(s.store_logo), cover: media(s.store_cover),
+      rating: str(s.store_rating), followers: str(s.store_followers), videos: str(s.store_videos),
+      stats: lines(s.store_stats), chat_url: str(s.chat_url), live_url: str(s.live_url), live_video: media(s.live_video),
+    },
+    // Live real-time dibangun di Fase 3.
+    live: { source: "video", offline: str(s.live_offline), chat: false, web: false, feed: "", chat_api: "", viewer: "", pinned: "", endpoint: "" },
+    badge_all: badgeAll,
+    home: `${o.baseUrl}/`,
+    checkout_url: `${o.baseUrl}/checkout`,
+    banners: ((s.banners ?? []) as unknown as { image?: string; link?: string; title?: string }[])
+      .filter((b) => b?.image).map((b) => ({ image: media(b.image), link: str(b.link), title: str(b.title) })),
+    vouchers,
+    membership: { enabled: !!s.membership_enabled, title: str(s.membership_title), text: str(s.membership_text), url: str(s.membership_url) },
+    trust: ((s.trust_badges ?? []) as unknown as { title?: string; text?: string }[]).filter((t) => t?.title).slice(0, 3).map((t) => ({ title: str(t.title), text: str(t.text) })),
+    routines: routines.map((r) => ({
+      slug: r.slug, name: plain(r.name), desc: plain(str(r.desc).replace(/<[^>]*>/g, "")), image: media(r.image),
+      steps: steps.filter((x) => Number(x.routine_id) === Number(r.id)).map((x) => ({ time: x.time, step: x.step, product: x.slug, core: !!x.core })),
+      concerns: r.concerns ?? [], types: r.types ?? [],
+    })),
+    reviews: reviews.map((r) => ({
+      name: plain(r.name), rating: Number(r.rating), text: plain(str(r.text).replace(/<[^>]*>/g, "")),
+      photos: (r.photos ?? []).map((p) => media(p)), product: r.slug, skin: str(r.skin), variant: str(r.variant), source: str(r.source),
+      date: Math.floor(new Date(r.reviewed_at ?? r.created_at).getTime() / 1000),
+    })),
+    concerns: config.concerns,
+    skin_types: config.skin_types,
+    categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)
+      .map(({ slug, name, count, image }) => ({ slug, name, count, image })),
+    products: products.map((p) => toStoreProduct(
+      { ...p, variants: vBy.get(Number(p.id)) ?? [], images: iBy.get(Number(p.id)) ?? [], categories: (cBy.get(Number(p.id)) ?? []).map((c) => c.slug) },
+      { badgeAll, now: o.now, mediaUrl: o.mediaUrl, baseUrl: o.baseUrl },
+    )),
+    now: o.now.getTime(),
+  };
+}
+
+export type StorePayload = Awaited<ReturnType<typeof buildStorePayload>>;
+
+/** JSON untuk <script type="application/json">: "<" di-escape agar tidak bisa menutup tag. */
+export function serializePayload(p: StorePayload): string {
+  return JSON.stringify(p).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
