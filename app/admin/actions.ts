@@ -1,0 +1,114 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { db } from "@/lib/db/server";
+import { requireAdmin } from "@/lib/admin/session";
+import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/products";
+import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
+import { deleteCategory, saveCategory } from "@/lib/admin/categories";
+import { deleteRoutine, saveRoutine } from "@/lib/admin/routines";
+import { deleteReview, saveReview } from "@/lib/admin/reviews";
+import { previewImport, runImport } from "@/lib/admin/import";
+import { downloadPendingImages } from "@/lib/catalog/images";
+import { importStats } from "@/lib/catalog/stats";
+import { CatalogError } from "@/lib/catalog/builder";
+import { uploadPublic } from "@/lib/storage";
+import { supabaseSession } from "@/lib/supabase/server";
+import { STORE_TAG } from "@/lib/store/cached";
+
+export type Result<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
+
+function fail(e: unknown): { ok: false; error: string } {
+  if (e instanceof ZodError) return { ok: false, error: e.issues.map((i) => `${i.path.join(".") || "Form"}: ${i.message}`).join("; ") };
+  if (e instanceof Error) return { ok: false, error: e.message };
+  return { ok: false, error: "Terjadi kesalahan." };
+}
+
+/** Jalankan aksi admin: cek admin, jalankan, segarkan cache toko. */
+async function run<T>(fn: () => Promise<T>, message?: string): Promise<Result<T>> {
+  try {
+    await requireAdmin();
+    const data = await fn();
+    updateTag(STORE_TAG); // toko langsung menampilkan perubahan
+    return { ok: true, data, message };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const files = async (list: File[]) => Promise.all(list.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+
+export const saveProductAction = async (input: ProductInput) => run(() => saveProduct(db(), input), "Produk disimpan.");
+export const deleteProductsAction = async (ids: number[]) => run(() => deleteProducts(db(), ids), "Produk dihapus.");
+export const saveSettingsAction = async (input: SettingsInput) => run(() => saveSettings(db(), input), "Pengaturan disimpan.");
+export const saveCategoryAction = async (input: Parameters<typeof saveCategory>[1]) => run(() => saveCategory(db(), input), "Kategori disimpan.");
+export const deleteCategoryAction = async (id: number) => run(() => deleteCategory(db(), id).then(() => undefined), "Kategori dihapus.");
+export const saveRoutineAction = async (input: Parameters<typeof saveRoutine>[1]) => run(() => saveRoutine(db(), input), "Rutinitas disimpan.");
+export const deleteRoutineAction = async (id: number) => run(() => deleteRoutine(db(), id).then(() => undefined), "Rutinitas dihapus.");
+export const saveReviewAction = async (input: Parameters<typeof saveReview>[1]) => run(() => saveReview(db(), input), "Ulasan disimpan.");
+export const deleteReviewAction = async (id: number) => run(() => deleteReview(db(), id).then(() => undefined), "Ulasan dihapus.");
+
+const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Unggah satu gambar (produk, banner, logo, ulasan). Mengembalikan path di bucket. */
+export async function uploadImageAction(form: FormData): Promise<Result<string>> {
+  try {
+    await requireAdmin();
+    const file = form.get("file");
+    const folder = String(form.get("folder") ?? "uploads").replace(/[^a-z0-9-]/g, "") || "uploads";
+    if (!(file instanceof File)) throw new Error("Pilih file gambar.");
+    const ext = IMAGE_TYPES[file.type];
+    if (!ext) throw new Error("Format gambar harus JPG, PNG, atau WebP.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Ukuran gambar maksimal 5 MB.");
+    const path = `${folder}/${randomUUID()}.${ext}`;
+    await uploadPublic(path, new Uint8Array(await file.arrayBuffer()), file.type);
+    return { ok: true, data: path };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+function xlsxFiles(form: FormData): File[] {
+  const list = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (list.some((f) => f.size > 20 * 1024 * 1024)) throw new Error("Ukuran file maksimal 20 MB.");
+  return list;
+}
+
+export async function previewImportAction(form: FormData): Promise<Result<string>> {
+  try {
+    await requireAdmin();
+    return { ok: true, data: previewImport(await files(xlsxFiles(form))) };
+  } catch (e) {
+    return e instanceof CatalogError ? { ok: false, error: e.message } : fail(e);
+  }
+}
+
+export async function runImportAction(form: FormData): Promise<Result<string>> {
+  return run(async () => {
+    const r = await runImport(db(), await files(xlsxFiles(form)));
+    const base = `Selesai: ${r.created} baru, ${r.updated} diperbarui, ${r.drafted} dijadikan draft.`;
+    return r.errors.length ? `${base} Gagal: ${r.errors.slice(0, 5).join("; ")}` : base;
+  });
+}
+
+/** Unduh satu batch foto Shopee. Dipanggil berulang dari halaman impor sampai remaining = 0. */
+export async function downloadImagesAction(): Promise<Result<{ done: number; failed: number; remaining: number }>> {
+  return run(() => downloadPendingImages(db(), { upload: uploadPublic, limit: 15 }));
+}
+
+export async function importStatsAction(form: FormData): Promise<Result<string>> {
+  return run(async () => {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Pilih file CSV dulu.");
+    const r = await importStats(db(), await file.text());
+    return `${r.matched} produk diperbarui.` + (r.missing.length ? ` ${r.missing.length} kode tidak ditemukan.` : "");
+  });
+}
+
+export async function logoutAction() {
+  await (await supabaseSession()).auth.signOut();
+  redirect("/admin/login");
+}

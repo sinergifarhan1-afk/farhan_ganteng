@@ -18,7 +18,7 @@ export async function getSetting<T = unknown>(db: Db, key: string): Promise<T> {
 
 export async function putSetting(db: Db, key: string, value: unknown): Promise<void> {
   await db.query(
-    "insert into settings (key, value, updated_at) values ($1, $2::jsonb, now()) on conflict (key) do update set value = excluded.value, updated_at = now()",
+    "insert into settings (key, value, updated_at) values ($1, $2::text::jsonb, now()) on conflict (key) do update set value = excluded.value, updated_at = now()",
     [key, JSON.stringify(value ?? null)],
   );
 }

@@ -14,7 +14,8 @@ function sql(): postgres.Sql {
   return client;
 }
 
-function wrap(q: postgres.Sql | postgres.TransactionSql): Db {
+/** Adapter postgres.js -> Db (diekspor untuk tes integrasi driver). */
+export function wrap(q: postgres.Sql | postgres.TransactionSql): Db {
   return {
     async query(text, params = []) {
       return (await q.unsafe(text, params as never[])) as never[];
