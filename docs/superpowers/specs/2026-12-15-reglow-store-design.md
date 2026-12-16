@@ -184,3 +184,22 @@ Halaman:
   request) dari halaman impor admin, dengan progress bar.
 - Ongkir default RajaOngkir sampai Lincah beres.
 - Bahasa antarmuka Indonesia; kode dalam bahasa Inggris.
+
+## 10. Keputusan Fase 2 (Claude, bisa dikoreksi)
+
+- Tampilan checkout dan terima kasih memakai `rgcs.js/css` dan
+  `rgct.js/css` dari plugin apa adanya; endpoint REST dibuat ulang di
+  `/api/checkout/*` dengan bentuk JSON yang sama.
+- Kode order berawalan **RGI** supaya tidak bentrok dengan order RGL di
+  akun Midtrans yang sama. Notifikasi Midtrans dikirim ke situs baru lewat
+  header `X-Append-Notification`; pengaturan dashboard Midtrans tidak diubah.
+- Ongkir default RajaOngkir. Kode Lincah ikut dibangun (ongkir, kirim
+  otomatis setelah lunas, webhook) dan bisa diaktifkan dari Pengaturan
+  Checkout setelah kredensial beres.
+- Tambahan dari plugin: admin bisa mengisi resi dan status kirim secara
+  manual (dipakai saat RajaOngkir, karena RajaOngkir tidak membuat
+  pengiriman).
+- Pengaturan non-rahasia di halaman admin "Pengaturan Checkout"; kunci
+  rahasia hanya di Environment Variables Vercel.
+- Stok tidak dikurangi saat order (sama dengan plugin).
+- Meta Pixel/CAPI tetap Fase 4; di Fase 2 `pixels` dikirim kosong.
