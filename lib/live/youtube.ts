@@ -3,7 +3,7 @@
  * hasil di-cache 60 detik agar kuota aman (sekitar 2 unit per menit). Kunci API tidak pernah ke browser.
  */
 import type { Db } from "@/lib/db/sql";
-import { cacheGet, cacheSet } from "@/lib/checkout/orders";
+import { cacheClaim, cacheGet, cacheSet } from "@/lib/checkout/orders";
 
 export interface LiveStatus { live: boolean; video_id: string; title: string; error?: string }
 
@@ -75,24 +75,13 @@ async function check(d: YoutubeDeps): Promise<LiveStatus> {
   return OFF;
 }
 
-/** Ambil kunci singkat di api_cache: true bila berhasil (belum ada / sudah kedaluwarsa). */
-async function tryLock(db: Db, key: string, seconds: number): Promise<boolean> {
-  const rows = await db.query(
-    `insert into api_cache (key, value, expires_at) values ($1, 'true'::jsonb, now() + make_interval(secs => $2))
-     on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at where api_cache.expires_at <= now()
-     returning key`,
-    [key, seconds],
-  );
-  return rows.length > 0;
-}
-
 export async function liveStatus(d: YoutubeDeps): Promise<LiveStatus> {
   if (!d.key || !String(d.channel ?? "").trim()) return OFF;
   if (!d.force) {
     const cached = await cacheGet<LiveStatus>(d.db, "yt_status");
     if (cached) return cached;
     // Saat banyak pengunjung datang bersamaan, hanya satu yang memanggil API.
-    if (!(await tryLock(d.db, "yt_lock", 15))) return (await cacheGet<LiveStatus>(d.db, "yt_last")) ?? OFF;
+    if (!(await cacheClaim(d.db, "yt_lock", 15))) return (await cacheGet<LiveStatus>(d.db, "yt_last")) ?? OFF;
   }
   try {
     const out = await check(d);

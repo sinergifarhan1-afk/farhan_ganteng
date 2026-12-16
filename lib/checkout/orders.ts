@@ -206,3 +206,14 @@ export async function setPaymentStatusUnlessPaid(db: Db, id: number, status: Exc
     : await db.query("update orders set payment_status = $2, payment_type = $3, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status, paymentType]);
   return rows.length > 0;
 }
+
+/** Kunci singkat di api_cache: true bila berhasil diambil (belum ada / sudah kedaluwarsa). */
+export async function cacheClaim(db: Db, key: string, seconds: number): Promise<boolean> {
+  const rows = await db.query(
+    `insert into api_cache (key, value, expires_at) values ($1, 'true'::jsonb, now() + make_interval(secs => $2))
+     on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at where api_cache.expires_at <= now()
+     returning key`,
+    [key, seconds],
+  );
+  return rows.length > 0;
+}
