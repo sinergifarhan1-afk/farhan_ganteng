@@ -53,3 +53,21 @@ describe("aksi order", () => {
     expect(await trackLincah(deps(), id)).toBe("Lincah belum aktif di Pengaturan Checkout.");
   });
 });
+
+describe("cek Midtrans dari admin", () => {
+  it("tidak menimpa order yang menjadi lunas saat menunggu", async () => {
+    const d = deps({ midtrans: { createSnap: vi.fn(), getStatus: vi.fn(async () => {
+      await db.query("update orders set payment_status = 'paid' where id = $1", [id]);
+      return { transaction_status: "expire", gross_amount: "110000.00" };
+    }) } });
+    await syncMidtrans(d, id);
+    expect((await getOrder(db, id))?.payment_status).toBe("paid");
+  });
+  it("nominal beda: diberi peringatan, tidak dianggap lunas", async () => {
+    const d = deps({ midtrans: { createSnap: vi.fn(), getStatus: vi.fn(async () => ({ transaction_status: "settlement", gross_amount: "5000.00" })) } });
+    expect(await syncMidtrans(d, id)).toBe("PERINGATAN: Midtrans settlement Rp5.000, tidak sama dengan total order Rp110.000. Order tidak diubah.");
+    const o = (await getOrder(db, id))!;
+    expect(o.payment_status).toBe("pending");
+    expect(o.log).toContain("PERINGATAN");
+  });
+});

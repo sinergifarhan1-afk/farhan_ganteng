@@ -7,7 +7,7 @@ import type { Db } from "@/lib/db/sql";
 import type { CheckoutSecrets, CheckoutSettings } from "./config";
 import { enabledMethods, mapStatus, PAY_METHODS, verifySignature, type MidtransClient } from "./midtrans";
 import {
-  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, updateOrder, type OrderRow,
+  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
 } from "./orders";
 import {
   buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
@@ -169,7 +169,7 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
         if (st.transaction_status && Math.round(Number(st.gross_amount ?? 0)) === order.total) {
           const mapped = mapStatus(st);
           if (mapped === "paid") await markPaid(d, order, str(st.payment_type, 40));
-          else if (mapped === "failed") await updateOrder(d.db, order.id, { payment_status: "failed" });
+          else if (mapped === "failed") await setPaymentStatusUnlessPaid(d.db, order.id, "failed");
           order = (await getOrder(d.db, order.id))!;
         }
       } catch { /* status lama tetap ditampilkan */ }
@@ -266,10 +266,11 @@ export async function handleMidtransNotify(d: CheckoutDeps, payload: unknown): P
   const ptype = str(status.payment_type, 40);
   if (mapped === "paid") {
     await markPaid(d, order, ptype);
-  } else if (order.payment_status !== "paid" && mapped !== order.payment_status) {
-    await updateOrder(d.db, order.id, { payment_status: mapped, payment_type: ptype });
-    await addLog(d.db, order.id, `Status pembayaran: ${str(status.transaction_status, 40) || mapped}`, d.now());
-  } else if (mapped === "refunded") {
+  } else if (mapped !== "refunded") {
+    if (await setPaymentStatusUnlessPaid(d.db, order.id, mapped, ptype)) {
+      await addLog(d.db, order.id, `Status pembayaran: ${str(status.transaction_status, 40) || mapped}`, d.now());
+    }
+  } else {
     await updateOrder(d.db, order.id, { payment_status: "refunded" });
     await addLog(d.db, order.id, "Dana dikembalikan (refund).", d.now());
   }

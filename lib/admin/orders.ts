@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
 import { mapStatus } from "@/lib/checkout/midtrans";
-import { addLog, getOrder, updateOrder } from "@/lib/checkout/orders";
-import { markPaid, ship, type CheckoutDeps } from "@/lib/checkout/service";
+import { addLog, getOrder, setPaymentStatusUnlessPaid, updateOrder } from "@/lib/checkout/orders";
+import { markPaid, rupiah, ship, type CheckoutDeps } from "@/lib/checkout/service";
 
 export const SHIPPING_STATUSES = ["", "diproses", "dikirim", "diterima", "retur"] as const;
 
@@ -32,11 +32,14 @@ export async function syncMidtrans(d: CheckoutDeps, id: number): Promise<string>
   }
   if (!st.transaction_status) return `Gagal cek Midtrans: ${String(st.status_message ?? "tidak ada transaksi")}`;
   const mapped = mapStatus(st);
-  if (mapped === "paid" && Math.round(Number(st.gross_amount)) === o.total) {
-    await markPaid(d, o, String(st.payment_type ?? ""));
-  } else if (mapped !== "paid" && o.payment_status !== "paid" && o.payment_status !== "cod") {
-    await updateOrder(d.db, id, { payment_status: mapped });
+  const gross = Math.round(Number(st.gross_amount));
+  if (gross !== o.total) {
+    const warn = `PERINGATAN: Midtrans ${st.transaction_status} ${rupiah(gross)}, tidak sama dengan total order ${rupiah(o.total)}. Order tidak diubah.`;
+    await addLog(d.db, id, warn);
+    return warn;
   }
+  if (mapped === "paid") await markPaid(d, o, String(st.payment_type ?? ""));
+  else if (o.payment_status !== "cod") await setPaymentStatusUnlessPaid(d.db, id, mapped);
   return `Status Midtrans: ${st.transaction_status}`;
 }
 

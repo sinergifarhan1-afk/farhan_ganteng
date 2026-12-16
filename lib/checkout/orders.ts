@@ -194,3 +194,14 @@ export async function throttle(db: Db, bucket: string, ip: string, limit: number
   if (Math.random() < 0.02) await db.query("delete from rate_hits where window_start < now() - interval '1 day'");
   return Number(r.count) <= limit;
 }
+
+/**
+ * Ubah status pembayaran ke selain lunas, kecuali order sudah lunas (dicek di SQL, bukan dari baris yang
+ * dibaca sebelumnya): notifikasi gagal yang datang terlambat tidak boleh menimpa pembayaran yang berhasil.
+ */
+export async function setPaymentStatusUnlessPaid(db: Db, id: number, status: Exclude<PaymentStatus, "paid">, paymentType?: string): Promise<boolean> {
+  const rows = paymentType === undefined
+    ? await db.query("update orders set payment_status = $2, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status])
+    : await db.query("update orders set payment_status = $2, payment_type = $3, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status, paymentType]);
+  return rows.length > 0;
+}

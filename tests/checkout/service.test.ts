@@ -173,3 +173,29 @@ describe("webhook Lincah", () => {
     expect(after.log).toContain("Paket sudah dijemput kurir (resi JNE777).");
   });
 });
+
+describe("status gagal datang terlambat tidak menimpa order lunas", () => {
+  // getStatus palsu: selagi menunggu Midtrans, notifikasi lain menandai order lunas.
+  const racing = (code: () => string, reply: Record<string, unknown>) => vi.fn(async () => {
+    await db.query("update orders set payment_status = 'paid' where order_code = $1", [code()]);
+    return reply;
+  });
+
+  it("notifikasi deny", async () => {
+    let code = "";
+    const d = deps();
+    code = String((await placeOrder(d, body({ payment_method: "credit_card" }))).body.order_code);
+    d.midtrans.getStatus = racing(() => code, { transaction_status: "deny", gross_amount: "175000.00", payment_type: "credit_card" });
+    await handleMidtransNotify(d, notify(code, "175000.00", "deny"));
+    expect((await getOrderByCode(db, code))?.payment_status).toBe("paid");
+  });
+
+  it("polling halaman terima kasih", async () => {
+    let code = "";
+    const d = deps();
+    code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
+    d.midtrans.getStatus = racing(() => code, { transaction_status: "expire", gross_amount: "175000.00" });
+    await orderStatus(d, code);
+    expect((await getOrderByCode(db, code))?.payment_status).toBe("paid");
+  });
+});
