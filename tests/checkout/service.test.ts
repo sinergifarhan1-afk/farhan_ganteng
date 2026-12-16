@@ -1,0 +1,175 @@
+import { createHash } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/lib/db/sql";
+import { createTestDb } from "../db/harness";
+import { CHECKOUT_DEFAULTS, type CheckoutSecrets } from "@/lib/checkout/config";
+import { getOrder, getOrderByCode } from "@/lib/checkout/orders";
+import type { CheckoutProduct, Rate } from "@/lib/checkout/pricing";
+import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps } from "@/lib/checkout/service";
+
+let db: Db;
+beforeEach(async () => { ({ db } = await createTestDb()); });
+
+const SK = "SK-test";
+const secrets: CheckoutSecrets = { midtrans: { serverKey: SK, clientKey: "CK", production: false }, rajaongkirKey: "K", lincah: { token: "T", partnerId: "P", webhookSecret: "WS" }, siteUrl: "https://reglowindonesia.com" };
+const products: Record<string, CheckoutProduct> = {
+  "shp-1": { id: "shp-1", name: "Serum", price: 100000, weight: 200, length: 0, width: 0, height: 0, image: "https://cdn/s.jpg", compare_price: 0, catalog: true },
+};
+const rate: Rate = { key: "jne_reg", courier: "jne", courier_name: "JNE", service: "REG", service_name: "REG", cost: 15000, etd: "2-3" };
+const storeVouchers = { vouchers: [
+  { code: "DISKON25", type: "nominal", value: 25000, min: 200000, max: 0, label: "", until: null },
+  { code: "COD", type: "ongkir_cod", value: 10000, min: 0, max: 0, label: "", until: null },
+  { code: "TF", type: "ongkir_tf", value: 20000, min: 0, max: 0, label: "", until: null },
+] };
+
+function deps(over: Partial<CheckoutDeps> = {}): CheckoutDeps {
+  return {
+    db, now: () => new Date("2026-12-16T03:00:00Z"),
+    settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah" }, store: storeVouchers, secrets, products,
+    shipping: { searchDistricts: async () => [], rates: async () => [rate] },
+    midtrans: { createSnap: vi.fn(async () => ({ token: "snap-tok", redirect_url: "https://snap" })), getStatus: vi.fn(async () => ({})) },
+    lincah: { createShipment: vi.fn(async () => ({ data: { id: "L1", no_order: "LC-1", resi: "", status: "waiting" } })), track: vi.fn(async () => ({ data: [] })) },
+    ...over,
+  };
+}
+
+const body = (over: Record<string, unknown> = {}) => ({
+  name: "Sari", phone: "0812-3456-7890", email: "", address: "Jl. Mawar No. 1 RT 01", district_code: "123", district_label: "Tebet, Jakarta",
+  note: "", website: "", items: [{ id: "shp-1", qty: 2 }], rate_key: "jne_reg", payment_method: "cod", utm_source: "ig", ...over,
+});
+
+describe("placeOrder", () => {
+  it("COD: total dihitung server, biaya layanan, log voucher", async () => {
+    const r = await placeOrder(deps(), body());
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ success: true, cod: true, total: 187200 });
+    const o = (await getOrderByCode(db, String(r.body.order_code)))!;
+    expect(o).toMatchObject({ payment_status: "cod", payment_type: "cod", subtotal: 200000, voucher_product: 25000, voucher_shipping: 10000, service_fee: 7200, total: 187200, customer_phone: "081234567890", courier_label: "JNE REG" });
+    expect(o.utm).toEqual({ utm_source: "ig" });
+    expect(o.log).toContain("Voucher DISKON25: -Rp25.000.");
+    expect(o.log).toContain("Order COD dibuat. Total ditagih saat paket diterima: Rp187.200.");
+  });
+
+  it("online: snap token disimpan dan dikembalikan", async () => {
+    const d = deps();
+    const r = await placeOrder(d, body({ payment_method: "gopay" }));
+    expect(r.body).toMatchObject({ success: true, token: "snap-tok", redirect_url: "https://snap", total: 175000 });
+    expect(d.midtrans.createSnap).toHaveBeenCalledWith(expect.objectContaining({ total: 175000 }), "gopay", expect.anything());
+    expect((await getOrderByCode(db, String(r.body.order_code)))?.snap_token).toBe("snap-tok");
+  });
+
+  it("validasi dan honeypot", async () => {
+    expect((await placeOrder(deps(), body({ website: "bot" }))).status).toBe(400);
+    const r = await placeOrder(deps(), body({ phone: "12345", name: "A" }));
+    expect(r.status).toBe(400);
+    expect(r.body.message).toBe("Nama wajib diisi. Nomor WhatsApp tidak valid.");
+    expect((await placeOrder(deps(), body({ items: [{ id: "palsu", qty: 1 }] }))).body.message).toBe("Pilih minimal 1 produk.");
+  });
+
+  it("kurir sudah tidak tersedia = 409", async () => {
+    const r = await placeOrder(deps(), body({ rate_key: "sicepat_best" }));
+    expect(r.status).toBe(409);
+  });
+
+  it("Midtrans gagal = order failed, 502", async () => {
+    const d = deps({ midtrans: { createSnap: vi.fn(async () => { throw new Error("down"); }), getStatus: vi.fn() } });
+    const r = await placeOrder(d, body({ payment_method: "gopay" }));
+    expect(r.status).toBe(502);
+    const [o] = await db.query<{ payment_status: string; log: string }>("select payment_status, log from orders");
+    expect(o.payment_status).toBe("failed");
+    expect(o.log).toContain("Midtrans GAGAL: down");
+  });
+
+  it("Midtrans belum diatur: online ditolak 503, COD tetap bisa", async () => {
+    const d = deps({ secrets: { ...secrets, midtrans: { serverKey: "", clientKey: "", production: false } } });
+    expect((await placeOrder(d, body({ payment_method: "gopay" }))).status).toBe(503);
+    expect((await placeOrder(d, body())).status).toBe(200);
+  });
+});
+
+function notify(code: string, gross: string, status = "settlement") {
+  const p: Record<string, string> = { order_id: code, status_code: "200", gross_amount: gross, transaction_status: status, payment_type: "qris" };
+  p.signature_key = createHash("sha512").update(p.order_id + p.status_code + p.gross_amount + SK).digest("hex");
+  return p;
+}
+
+describe("notifikasi Midtrans", () => {
+  async function onlineOrder(d: CheckoutDeps) {
+    const r = await placeOrder(d, body({ payment_method: "other_qris" }));
+    return String(r.body.order_code);
+  }
+
+  it("dua notifikasi bersamaan: lunas sekali, kirim Lincah sekali", async () => {
+    const d = deps();
+    const code = await onlineOrder(d);
+    (d.midtrans.getStatus as ReturnType<typeof vi.fn>).mockResolvedValue({ transaction_status: "settlement", gross_amount: "175000.00", payment_type: "qris" });
+    const [a, b] = await Promise.all([handleMidtransNotify(d, notify(code, "175000.00")), handleMidtransNotify(d, notify(code, "175000.00"))]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const o = (await getOrderByCode(db, code))!;
+    expect(o.payment_status).toBe("paid");
+    expect(o.payment_type).toBe("qris");
+    expect(o.log.match(/Pembayaran lunas/g)?.length).toBe(1);
+    expect(d.lincah!.createShipment).toHaveBeenCalledTimes(1);
+    expect(o.lincah_no_order).toBe("LC-1");
+  });
+
+  it("nominal beda ditolak", async () => {
+    const d = deps();
+    const code = await onlineOrder(d);
+    (d.midtrans.getStatus as ReturnType<typeof vi.fn>).mockResolvedValue({ transaction_status: "settlement", gross_amount: "1000.00" });
+    const r = await handleMidtransNotify(d, notify(code, "1000.00"));
+    expect(r.status).toBe(400);
+    expect((await getOrderByCode(db, code))?.payment_status).toBe("pending");
+  });
+
+  it("signature salah 403, order tak dikenal diabaikan", async () => {
+    const d = deps();
+    expect((await handleMidtransNotify(d, { ...notify("RGI-X", "1"), signature_key: "00" })).status).toBe(403);
+    expect((await handleMidtransNotify(d, notify("RGL-LAIN", "1"))).body).toEqual({ success: true, message: "ignored" });
+  });
+
+  it("kedaluwarsa = failed", async () => {
+    const d = deps();
+    const code = await onlineOrder(d);
+    (d.midtrans.getStatus as ReturnType<typeof vi.fn>).mockResolvedValue({ transaction_status: "expire", gross_amount: "175000.00", payment_type: "qris" });
+    await handleMidtransNotify(d, notify(code, "175000.00", "expire"));
+    expect((await getOrderByCode(db, code))?.payment_status).toBe("failed");
+  });
+});
+
+describe("orderStatus", () => {
+  it("cek Midtrans paling sering sekali per 10 detik, tanpa alamat/HP", async () => {
+    let t = new Date("2026-12-16T03:00:00Z");
+    const d = deps({ now: () => t });
+    const code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
+    const gs = d.midtrans.getStatus as ReturnType<typeof vi.fn>;
+    gs.mockResolvedValue({ transaction_status: "pending", gross_amount: "175000.00" });
+    const r1 = await orderStatus(d, code);
+    t = new Date(t.getTime() + 5000);
+    await orderStatus(d, code);
+    expect(gs).toHaveBeenCalledTimes(1);
+    t = new Date(t.getTime() + 6000);
+    await orderStatus(d, code);
+    expect(gs).toHaveBeenCalledTimes(2);
+    expect(r1.body).toMatchObject({ success: true, order_code: code, first_name: "Sari", payment_status: "pending", snap_token: "snap-tok", total: 175000, pixels: [] });
+    expect(r1.body.items).toEqual([{ id: "shp-1", name: "Serum", qty: 2, price: 100000, image: "https://cdn/s.jpg" }]);
+    expect(JSON.stringify(r1.body)).not.toContain("Mawar");
+    expect(JSON.stringify(r1.body)).not.toContain("0812");
+    expect((await orderStatus(d, "TIDAK")).status).toBe(404);
+  });
+});
+
+describe("webhook Lincah", () => {
+  it("secret salah 403; pickup menyimpan resi", async () => {
+    const d = deps();
+    const code = String((await placeOrder(d, body())).body.order_code);
+    const o = (await getOrderByCode(db, code))!;
+    await db.query("update orders set lincah_order_id = 'L9' where id = $1", [o.id]);
+    expect((await handleLincahWebhook(d, { event: "order.pickup", data: { orderId: "L9" } }, "salah")).status).toBe(403);
+    const r = await handleLincahWebhook(d, { event: "order.pickup", data: { orderId: "L9", awb: "JNE777" } }, "WS");
+    expect(r.status).toBe(200);
+    const after = (await getOrder(db, o.id))!;
+    expect([after.shipping_status, after.resi]).toEqual(["pickup", "JNE777"]);
+    expect(after.log).toContain("Paket sudah dijemput kurir (resi JNE777).");
+  });
+});

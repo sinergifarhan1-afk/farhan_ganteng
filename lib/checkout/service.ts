@@ -1,0 +1,319 @@
+/**
+ * Alur order checkout: buat order, status untuk halaman terima kasih, tandai lunas, kirim ke Lincah,
+ * dan webhook. Port dari RGC_Rest + RGC_Orders (plugin Reglow Checkout 1.14.0).
+ */
+import { timingSafeEqual } from "node:crypto";
+import type { Db } from "@/lib/db/sql";
+import type { CheckoutSecrets, CheckoutSettings } from "./config";
+import { enabledMethods, mapStatus, PAY_METHODS, verifySignature, type MidtransClient } from "./midtrans";
+import {
+  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, updateOrder, type OrderRow,
+} from "./orders";
+import {
+  buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
+} from "./pricing";
+import { getRates } from "./shipping";
+import type { LincahClient } from "./shipping/lincah";
+import type { ShippingProvider } from "./shipping/types";
+
+export interface CheckoutDeps {
+  db: Db;
+  now: () => Date;
+  settings: CheckoutSettings;
+  /** Pengaturan toko (voucher). */
+  store: { vouchers?: unknown };
+  secrets: CheckoutSecrets;
+  products: Record<string, CheckoutProduct>;
+  shipping: ShippingProvider;
+  midtrans: MidtransClient;
+  lincah?: Pick<LincahClient, "createShipment" | "track">;
+}
+
+export interface Reply { status: number; body: Record<string, unknown> }
+
+const ok = (body: Record<string, unknown>): Reply => ({ status: 200, body: { success: true, ...body } });
+const fail = (message: string, status = 400): Reply => ({ status, body: { success: false, message } });
+
+export const rupiah = (n: number) => "Rp" + Math.round(Number(n) || 0).toLocaleString("id-ID").replace(/,/g, ".");
+
+const str = (v: unknown, max = 1000) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
+const oneLine = (v: unknown, max: number) => str(v, max).replace(/\s+/g, " ");
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+/** Pembeli boleh melepas voucher (tidak bisa menambah): default terpasang. */
+const keepVoucher = (v: unknown) => !(v === false || v === 0 || v === "0" || v === "false");
+
+const midtransReady = (s: CheckoutSecrets) => !!s.midtrans.serverKey && !!s.midtrans.clientKey;
+
+export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>): Promise<Reply> {
+  if (str(input.website) !== "") return fail("Permintaan ditolak.");
+
+  const name = oneLine(input.name, 100);
+  const phone = normalizePhone(input.phone);
+  const emailRaw = str(input.email, 100);
+  const email = isEmail(emailRaw) ? emailRaw : "";
+  const address = str(input.address, 500);
+  const district = oneLine(input.district_code, 30);
+  const label = oneLine(input.district_label, 255);
+  const note = str(input.note, 500);
+  const rateKey = oneLine(input.rate_key, 100).toLowerCase();
+  let method = oneLine(input.payment_method, 40).toLowerCase();
+  const isCod = method === "cod" && d.settings.cod_enabled;
+  if (!isCod && method !== "" && !enabledMethods(d.settings)[method]) method = "";
+  if (!isCod && !midtransReady(d.secrets)) return fail("Pembayaran belum dikonfigurasi.", 503);
+
+  const lines = buildLines(d.products, input.items);
+  const errors: string[] = [];
+  if (Array.from(name).length < 2) errors.push("Nama wajib diisi.");
+  if (!/^08\d{7,12}$/.test(phone)) errors.push("Nomor WhatsApp tidak valid.");
+  if (Array.from(address).length < 10) errors.push("Alamat lengkap minimal 10 karakter.");
+  if (!district) errors.push("Pilih kecamatan tujuan.");
+  if (!lines.length) errors.push("Pilih minimal 1 produk.");
+  if (!rateKey) errors.push("Pilih kurir pengiriman.");
+  if (errors.length) return fail(errors.join(" "));
+
+  // Ongkir dihitung ulang di server lalu dicocokkan dengan pilihan pembeli.
+  const pkg = packageFromLines(lines, d.settings.lincah_dimension_unit);
+  let rates;
+  try {
+    rates = await getRates(d.shipping, d.settings, district, pkg, label);
+  } catch {
+    return fail("Gagal memverifikasi ongkir. Coba lagi.", 502);
+  }
+  const rate = rates.find((r) => r.key === rateKey);
+  if (!rate) return fail("Pilihan kurir sudah tidak tersedia. Silakan pilih ulang.", 409);
+
+  const items = lines.map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty, weight: l.product.weight }));
+  const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
+  const now = d.now();
+  const price = pricing({
+    subtotal, shipping: rate.cost, isCod,
+    useProd: keepVoucher(input.use_voucher_product), useShip: keepVoucher(input.use_voucher_shipping),
+    vouchers: productVouchers(d.store, now), ship: shipVouchers(d.store, now), feePercent: d.settings.service_fee_percent,
+  });
+
+  const utm: Record<string, string> = {};
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "ttclid", "page"]) {
+    const v = oneLine(input[k], 300);
+    if (v) utm[k] = v;
+  }
+
+  let order: OrderRow;
+  try {
+    order = await createOrder(d.db, {
+      order_code: newOrderCode(now), customer_name: name, customer_phone: phone, customer_email: email,
+      address, district_code: district, district_label: label, note, items, subtotal,
+      shipping_cost: rate.cost, service_fee: price.service_fee, voucher_product: price.voucher_product,
+      voucher_shipping: price.voucher_shipping, total: price.total, courier: rate.courier,
+      courier_service: rate.service_name !== "" ? rate.service_name : rate.service,
+      courier_label: `${rate.courier_name} ${rate.service_name}`.toUpperCase(),
+      payment_status: "pending", utm, tracking: {},
+    });
+  } catch {
+    return fail("Gagal menyimpan order. Coba lagi.", 500);
+  }
+
+  if (price.voucher_code && price.voucher_product > 0) {
+    await addLog(d.db, order.id, `Voucher ${price.voucher_code}: -${rupiah(price.voucher_product)}.`, now);
+  }
+
+  if (isCod) {
+    await updateOrder(d.db, order.id, { payment_status: "cod", payment_type: "cod" });
+    await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
+    return ok({ cod: true, order_code: order.order_code, total: price.total });
+  }
+
+  let snap;
+  try {
+    snap = await d.midtrans.createSnap(order, method, { expiryMinutes: d.settings.midtrans_expiry_minutes, enabledPayments: d.settings.midtrans_enabled_payments });
+  } catch (e) {
+    await addLog(d.db, order.id, `Midtrans GAGAL: ${e instanceof Error ? e.message : "error"}`, now);
+    await updateOrder(d.db, order.id, { payment_status: "failed" });
+    return fail("Gagal membuat pembayaran. Coba lagi atau hubungi admin.", 502);
+  }
+  await updateOrder(d.db, order.id, { snap_token: snap.token });
+  await addLog(d.db, order.id, `Order dibuat, menunggu pembayaran${method ? ` (${PAY_METHODS[method].label})` : ""}.`, now);
+  return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total });
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** "16 Des 2026, 10:30" dalam WIB. */
+export function wibLabel(d: Date | string): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(d)).map((x) => [x.type, x.value]));
+  return `${p.day} ${MONTHS[Number(p.month) - 1]} ${p.year}, ${p.hour}:${p.minute}`;
+}
+
+export function payLabel(type: string): string {
+  if (type === "cod") return "COD - Bayar di Tempat";
+  return PAY_METHODS[type]?.label ?? type.replace(/_/g, " ").toUpperCase();
+}
+
+export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply> {
+  let order = await getOrderByCode(d.db, oneLine(code, 50));
+  if (!order) return fail("Order tidak ditemukan.", 404);
+  const now = d.now();
+
+  // Masih menunggu pembayaran online: cek langsung ke Midtrans, maks. 1x per 10 detik per order,
+  // supaya halaman terima kasih tetap ter-update walau notifikasi terlambat.
+  if (order.payment_status === "pending" && order.snap_token) {
+    const [claim] = await d.db.query<{ id: number }>(
+      "update orders set last_polled_at = $2 where id = $1 and (last_polled_at is null or last_polled_at <= $3) returning id",
+      [order.id, now.toISOString(), new Date(now.getTime() - 10_000).toISOString()],
+    );
+    if (claim) {
+      try {
+        const st = await d.midtrans.getStatus(order.order_code);
+        if (st.transaction_status && Math.round(Number(st.gross_amount ?? 0)) === order.total) {
+          const mapped = mapStatus(st);
+          if (mapped === "paid") await markPaid(d, order, str(st.payment_type, 40));
+          else if (mapped === "failed") await updateOrder(d.db, order.id, { payment_status: "failed" });
+          order = (await getOrder(d.db, order.id))!;
+        }
+      } catch { /* status lama tetap ditampilkan */ }
+    }
+  }
+
+  return ok({
+    order_code: order.order_code,
+    created_at: wibLabel(order.created_at),
+    first_name: order.customer_name.trim().split(/\s+/)[0] ?? "",
+    payment_status: order.payment_status,
+    payment_label: payLabel(order.payment_type),
+    snap_token: order.payment_status === "pending" ? order.snap_token : "",
+    resi: order.resi,
+    courier: order.courier_label,
+    shipping_status: order.shipping_status,
+    items: order.items.map((it) => ({ id: it.id, name: it.name, qty: Number(it.qty), price: Number(it.price), image: d.products[it.id]?.image ?? "" })),
+    subtotal: order.subtotal,
+    shipping_cost: order.shipping_cost,
+    voucher_product: order.voucher_product,
+    voucher_shipping: order.voucher_shipping,
+    service_fee: order.service_fee,
+    total: order.total,
+    pixels: [],
+  });
+}
+
+/** Tandai lunas (idempoten), lalu kirim ke Lincah bila diaktifkan. */
+export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: string): Promise<void> {
+  const now = d.now();
+  const changed = await d.db.query<{ id: number }>(
+    `update orders set payment_status = 'paid', payment_type = $2, paid_at = $3, updated_at = now()
+      where id = $1 and payment_status <> 'paid' returning id`,
+    [order.id, paymentType, now.toISOString()],
+  );
+  if (changed.length) await addLog(d.db, order.id, `Pembayaran lunas (${paymentType}).`, now);
+  if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
+}
+
+const SHIP_LOCK = "__proses__";
+
+/** Buat pengiriman di Lincah. Dilewati bila belum lunas atau sudah pernah dibuat. */
+export async function ship(d: CheckoutDeps, orderId: number): Promise<boolean> {
+  if (!d.lincah) return false;
+  const now = d.now();
+  // Kunci: hanya satu proses yang bisa mengubah lincah_order_id dari '' ke penanda.
+  const [locked] = await d.db.query<{ id: number }>(
+    "update orders set lincah_order_id = $2 where id = $1 and payment_status = 'paid' and lincah_order_id = '' returning id",
+    [orderId, SHIP_LOCK],
+  );
+  if (!locked) return false;
+  const order = (await getOrder(d.db, orderId))!;
+  try {
+    const res = await d.lincah.createShipment(order, d.products);
+    const data = (res.data ?? {}) as Record<string, unknown>;
+    await updateOrder(d.db, orderId, {
+      lincah_order_id: String(data.id ?? data._id ?? "") || "tanpa-id",
+      lincah_no_order: String(data.no_order ?? ""),
+      resi: String(data.resi ?? ""),
+      shipping_status: String(data.status ?? "waiting"),
+    });
+    await addLog(d.db, orderId, `Lincah: pengiriman dibuat. No order ${data.no_order ?? "-"}, resi ${data.resi || "pending"}.`, now);
+    return true;
+  } catch (e) {
+    await updateOrder(d.db, orderId, { lincah_order_id: "" });
+    await addLog(d.db, orderId, `Lincah GAGAL buat pengiriman: ${e instanceof Error ? e.message : "error"}`, now);
+    return false;
+  }
+}
+
+export async function handleMidtransNotify(d: CheckoutDeps, payload: unknown): Promise<Reply> {
+  if (!payload || typeof payload !== "object" || !(payload as Record<string, unknown>).order_id) return fail("Payload tidak valid.");
+  const p = payload as Record<string, unknown>;
+  if (!verifySignature(p, d.secrets.midtrans.serverKey)) return fail("Signature tidak valid.", 403);
+
+  const order = await getOrderByCode(d.db, oneLine(p.order_id, 50));
+  // Bukan order situs ini (mis. order RGL dari reglowofficial.com di akun Midtrans yang sama).
+  if (!order) return ok({ message: "ignored" });
+
+  // Konfirmasi ulang ke API status Midtrans sebelum mengubah status.
+  let status: Record<string, unknown> = p;
+  try {
+    const st = await d.midtrans.getStatus(order.order_code);
+    if (st.transaction_status) status = st;
+  } catch { /* pakai payload yang signature-nya sudah valid */ }
+
+  const gross = Math.round(Number(status.gross_amount ?? 0));
+  if (gross !== order.total) {
+    await addLog(d.db, order.id, `PERINGATAN: nominal Midtrans ${gross} tidak sama dengan total order ${order.total}.`, d.now());
+    return fail("Nominal tidak cocok.");
+  }
+
+  const mapped = mapStatus(status);
+  const ptype = str(status.payment_type, 40);
+  if (mapped === "paid") {
+    await markPaid(d, order, ptype);
+  } else if (order.payment_status !== "paid" && mapped !== order.payment_status) {
+    await updateOrder(d.db, order.id, { payment_status: mapped, payment_type: ptype });
+    await addLog(d.db, order.id, `Status pembayaran: ${str(status.transaction_status, 40) || mapped}`, d.now());
+  } else if (mapped === "refunded") {
+    await updateOrder(d.db, order.id, { payment_status: "refunded" });
+    await addLog(d.db, order.id, "Dana dikembalikan (refund).", d.now());
+  }
+  return ok({});
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** Update status pengiriman dari Lincah. providedSecret diambil route dari header / query. */
+export async function handleLincahWebhook(d: CheckoutDeps, payload: unknown, providedSecret: string): Promise<Reply> {
+  const secret = d.secrets.lincah.webhookSecret;
+  if (!secret) return fail("Webhook secret belum diatur.", 403);
+  if (!providedSecret || !safeEqual(secret, providedSecret)) return fail("Autentikasi webhook tidak valid.", 403);
+  if (!payload || typeof payload !== "object" || !(payload as Record<string, unknown>).event) return fail("Payload tidak valid.");
+
+  const p = payload as { event: unknown; data?: Record<string, unknown> };
+  const data = p.data && typeof p.data === "object" ? p.data : {};
+  const order = await getOrderByLincah(d.db, oneLine(data.orderId, 60), oneLine(data.noOrder, 60));
+  if (!order) return ok({ message: "order not found" });
+
+  const now = d.now();
+  const awb = oneLine(data.awb, 60);
+  const patch: { resi?: string; shipping_status?: string } = {};
+  if (awb) patch.resi = awb;
+  const event = oneLine(p.event, 60);
+  const resiNote = awb ? ` (resi ${awb})` : "";
+  switch (event) {
+    case "order.status":
+      patch.shipping_status = oneLine(data.status, 30);
+      await addLog(d.db, order.id, `Lincah status: ${patch.shipping_status}${resiNote}`, now);
+      break;
+    case "order.pickup":
+      patch.shipping_status = "pickup";
+      await addLog(d.db, order.id, `Paket sudah dijemput kurir${resiNote}.`, now);
+      break;
+    case "order.partialCost":
+      await addLog(d.db, order.id, `Lincah: ongkir berubah menjadi ${rupiah(Number(data.cost ?? 0))}.`, now);
+      break;
+    default:
+      await addLog(d.db, order.id, `Lincah event: ${event}`, now);
+  }
+  if (Object.keys(patch).length) await updateOrder(d.db, order.id, patch);
+  return ok({});
+}
