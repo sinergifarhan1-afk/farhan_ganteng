@@ -33,3 +33,10 @@ test("anon bisa membaca settings publik", async () => {
   const r = await asAnon(() => pg.query<{ key: string }>("select key from settings"));
   expect(r.rows.map((x) => x.key)).toContain("badge_all");
 });
+
+test("anon tidak bisa membaca atau menulis order", async () => {
+  await pg.exec(`insert into orders (order_code, customer_name, customer_phone, address, district_code, items) values ('RGI-X','A','08','alamat','1','[]')`);
+  await expect(asAnon(() => pg.query("select * from orders"))).rejects.toThrow(/permission denied/);
+  await expect(asAnon(() => pg.query("insert into orders (order_code, customer_name, customer_phone, address, district_code, items) values ('RGI-Y','A','08','a','1','[]')"))).rejects.toThrow(/permission denied/);
+  await expect(asAnon(() => pg.query("select * from api_cache"))).rejects.toThrow(/permission denied/);
+});
