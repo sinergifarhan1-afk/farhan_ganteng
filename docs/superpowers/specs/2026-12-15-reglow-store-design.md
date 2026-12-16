@@ -203,3 +203,11 @@ Halaman:
   rahasia hanya di Environment Variables Vercel.
 - Stok tidak dikurangi saat order (sama dengan plugin).
 - Meta Pixel/CAPI tetap Fase 4; di Fase 2 `pixels` dikirim kosong.
+
+## 11. Keputusan Fase 3 (Claude, bisa dikoreksi)
+
+- Komentar live dibaca penonton lewat `GET /api/live/chat` yang di-cache CDN
+  Vercel 2 detik, bukan Supabase Realtime. Alasannya `toko.js` tetap tidak
+  diedit, dan `toko.js` membaca komentar dengan polling tiap 3 detik.
+  Realtime bisa ditambahkan nanti kalau `toko.js` boleh diubah.
+- Kunci YouTube Data API bisa diisi di admin (seperti kunci checkout).
