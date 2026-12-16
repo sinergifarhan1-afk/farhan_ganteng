@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { db } from "@/lib/db/server";
+import { getSettings } from "@/lib/settings";
+import { mediaUrl } from "@/lib/store/media";
+import { checkoutProducts } from "@/lib/checkout/catalog";
+import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
+import { CHECKOUT_HTML } from "@/lib/checkout/markup";
+import { checkoutConfig, safeJson } from "@/lib/checkout/page-config";
+
+export const metadata: Metadata = { title: "Checkout | Reglow Indonesia", robots: { index: false, follow: false } };
+
+/** Data checkout (harga, voucher, metode bayar) dibaca saat request. */
+async function Checkout() {
+  await connection();
+  const conn = db();
+  const now = new Date();
+  const [settings, store] = [await getCheckoutSettings(conn), await getSettings(conn)];
+  const products = await checkoutProducts(conn, now, mediaUrl);
+  const cfg = checkoutConfig({ settings, secrets: checkoutSecrets(), products, store, now });
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />
+      <div dangerouslySetInnerHTML={{ __html: CHECKOUT_HTML }} />
+      <Script src="/checkout/rgcs.js" strategy="afterInteractive" />
+    </>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <>
+      <link rel="stylesheet" href="/checkout/rgcs.css" precedence="default" />
+      <Suspense fallback={<div className="rgcs"><div className="rgcs-main"><div className="rgcs-card">Memuat checkout…</div></div></div>}>
+        <Checkout />
+      </Suspense>
+    </>
+  );
+}

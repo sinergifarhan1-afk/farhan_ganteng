@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { db } from "@/lib/db/server";
+import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
+import { THANKYOU_HTML } from "@/lib/checkout/markup";
+import { safeJson, thankyouConfig } from "@/lib/checkout/page-config";
+
+export const metadata: Metadata = { title: "Status Pesanan | Reglow Indonesia", robots: { index: false, follow: false } };
+
+async function Thankyou() {
+  await connection();
+  const cfg = thankyouConfig({ settings: await getCheckoutSettings(db()), secrets: checkoutSecrets() });
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: `window.RGCT_CONFIG=${safeJson(cfg)};` }} />
+      <div dangerouslySetInnerHTML={{ __html: THANKYOU_HTML }} />
+      <Script src="/checkout/rgct.js" strategy="afterInteractive" />
+    </>
+  );
+}
+
+export default function ThankyouPage() {
+  return (
+    <>
+      <link rel="stylesheet" href="/checkout/rgcs.css" precedence="default" />
+      <link rel="stylesheet" href="/checkout/rgct.css" precedence="default" />
+      <Suspense fallback={<div className="rgcs"><div className="rgcs-main"><div className="rgcs-card">Memuat pesanan…</div></div></div>}>
+        <Thankyou />
+      </Suspense>
+    </>
+  );
+}
