@@ -1,0 +1,149 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { CheckoutSettings } from "./config";
+import type { OrderRow, PaymentStatus } from "./orders";
+
+/** Metode yang bisa dipilih pembeli sebelum Snap dibuka. Kode = nilai enabled_payments Midtrans. */
+export const PAY_METHODS: Record<string, { label: string; group: string; desc: string }> = {
+  other_qris: { label: "QRIS", group: "QRIS & E-Wallet", desc: "Scan pakai e-wallet / m-banking apa saja" },
+  gopay: { label: "GoPay", group: "QRIS & E-Wallet", desc: "" },
+  shopeepay: { label: "ShopeePay", group: "QRIS & E-Wallet", desc: "" },
+  bca_va: { label: "Bank BCA", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  bni_va: { label: "Bank BNI", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  bri_va: { label: "Bank BRI", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  echannel: { label: "Bank Mandiri", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  permata_va: { label: "Bank Permata", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  cimb_va: { label: "Bank CIMB Niaga", group: "Transfer Bank (Virtual Account)", desc: "Dicek otomatis" },
+  credit_card: { label: "Kartu Kredit/Debit", group: "Kartu", desc: "Visa, Mastercard, JCB" },
+};
+
+const list = (s: string) => String(s ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+
+/** Metode aktif: disaring oleh "Metode yang ditampilkan" bila diisi. Urutan tetap seperti PAY_METHODS. */
+export function enabledMethods(settings: Pick<CheckoutSettings, "midtrans_enabled_payments">) {
+  const only = new Set(list(settings.midtrans_enabled_payments));
+  return Object.fromEntries(Object.entries(PAY_METHODS).filter(([k]) => !only.size || only.has(k)));
+}
+
+export const snapJsUrl = (production: boolean) =>
+  production ? "https://app.midtrans.com/snap/snap.js" : "https://app.sandbox.midtrans.com/snap/snap.js";
+
+interface SnapOptions { expiryMinutes: number; enabledPayments: string; onlyPayment: string; finishUrl: string }
+
+/** Body transaksi Snap, port RGC_Midtrans::create_snap. Jumlah item_details = gross_amount. */
+export function snapBody(order: OrderRow, o: SnapOptions) {
+  const cut = (s: unknown, n: number) => Array.from(String(s ?? "")).slice(0, n).join("");
+  const items: { id: string; price: number; quantity: number; name: string }[] = order.items.map((it) => ({
+    id: cut(it.id, 50), price: Math.trunc(Number(it.price)), quantity: Math.trunc(Number(it.qty)), name: cut(it.name, 50),
+  }));
+  items.push({ id: "ONGKIR", price: Number(order.shipping_cost), quantity: 1, name: cut(`Ongkir ${order.courier.toUpperCase()} ${order.courier_service.toUpperCase()}`, 50) });
+  if (Number(order.voucher_product) > 0) items.push({ id: "VOUCHER-PRODUCT", price: -Number(order.voucher_product), quantity: 1, name: "Voucher Produk" });
+  if (Number(order.voucher_shipping) > 0) items.push({ id: "VOUCHER-SHIPPING", price: -Number(order.voucher_shipping), quantity: 1, name: "Voucher Ongkir" });
+  if (Number(order.service_fee) > 0) items.push({ id: "BIAYA-LAYANAN", price: Number(order.service_fee), quantity: 1, name: "Biaya Layanan" });
+
+  const name = cut(order.customer_name, 50);
+  const customer: Record<string, unknown> = {
+    first_name: name,
+    phone: order.customer_phone,
+    shipping_address: {
+      first_name: name, phone: order.customer_phone, address: cut(order.address, 200), city: cut(order.district_label, 100), country_code: "IDN",
+    },
+  };
+  if (order.customer_email) customer.email = order.customer_email;
+
+  const body: {
+    transaction_details: { order_id: string; gross_amount: number };
+    item_details: typeof items;
+    customer_details: Record<string, unknown>;
+    expiry: { unit: "minute"; duration: number };
+    enabled_payments?: string[];
+    callbacks: { finish?: string };
+  } = {
+    transaction_details: { order_id: order.order_code, gross_amount: Number(order.total) },
+    item_details: items,
+    customer_details: customer,
+    expiry: { unit: "minute", duration: Math.max(15, Math.trunc(Number(o.expiryMinutes) || 0)) },
+    callbacks: {},
+  };
+  const enabled = list(o.enabledPayments);
+  if (enabled.length) body.enabled_payments = enabled;
+  if (o.onlyPayment && PAY_METHODS[o.onlyPayment]) body.enabled_payments = [o.onlyPayment];
+  if (o.finishUrl) body.callbacks.finish = `${o.finishUrl}${o.finishUrl.includes("?") ? "&" : "?"}order=${encodeURIComponent(order.order_code)}`;
+  return body;
+}
+
+/** signature_key = SHA512(order_id + status_code + gross_amount + ServerKey). */
+export function verifySignature(p: Record<string, unknown>, serverKey: string): boolean {
+  if (!serverKey || !p.signature_key || p.order_id === undefined || p.status_code === undefined || p.gross_amount === undefined) return false;
+  const expected = createHash("sha512").update(`${p.order_id}${p.status_code}${p.gross_amount}${serverKey}`).digest();
+  const given = Buffer.from(String(p.signature_key), "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+/** Status Midtrans -> status pembayaran internal. */
+export function mapStatus(d: Record<string, unknown>): Exclude<PaymentStatus, "cod"> {
+  const ts = String(d.transaction_status ?? "");
+  const fraud = String(d.fraud_status ?? "accept");
+  if (ts === "settlement") return "paid";
+  if (ts === "capture") return fraud === "accept" ? "paid" : "pending";
+  if (ts === "pending" || ts === "authorize") return "pending";
+  if (ts === "refund" || ts === "partial_refund") return "refunded";
+  if (["deny", "cancel", "expire", "failure"].includes(ts)) return "failed";
+  return "pending";
+}
+
+export class MidtransError extends Error {
+  constructor(message: string, readonly status = 502) { super(message); this.name = "MidtransError"; }
+}
+
+export interface MidtransClient {
+  createSnap(order: OrderRow, onlyPayment: string, o: { expiryMinutes: number; enabledPayments: string }): Promise<{ token: string; redirect_url: string }>;
+  getStatus(orderCode: string): Promise<Record<string, unknown>>;
+}
+
+interface Opts { serverKey: string; production: boolean; siteUrl: string; fetch?: typeof fetch }
+
+export function midtrans({ serverKey, production, siteUrl, fetch: f = globalThis.fetch }: Opts): MidtransClient {
+  const auth = "Basic " + Buffer.from(`${serverKey}:`).toString("base64");
+  const snapUrl = production ? "https://app.midtrans.com/snap/v1/transactions" : "https://app.sandbox.midtrans.com/snap/v1/transactions";
+  const apiBase = production ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+
+  return {
+    async createSnap(order, onlyPayment, o) {
+      const body = snapBody(order, { ...o, onlyPayment, finishUrl: `${siteUrl}/terima-kasih` });
+      let res: Response;
+      try {
+        res = await f(snapUrl, {
+          method: "POST",
+          headers: {
+            Accept: "application/json", "Content-Type": "application/json", Authorization: auth,
+            // URL notifikasi situs ini ditambahkan tanpa menimpa URL di dashboard Midtrans.
+            "X-Append-Notification": `${siteUrl}/api/checkout/midtrans-notify`,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch {
+        throw new MidtransError("Midtrans tidak bisa dihubungi.");
+      }
+      const data = (await res.json().catch(() => ({}))) as { token?: string; redirect_url?: string; error_messages?: string[] };
+      if (res.status !== 201 || !data.token) {
+        throw new MidtransError(data.error_messages?.length ? data.error_messages.join("; ") : `Midtrans error (HTTP ${res.status})`, res.status);
+      }
+      return { token: data.token, redirect_url: data.redirect_url ?? "" };
+    },
+
+    async getStatus(code) {
+      let res: Response;
+      try {
+        res = await f(`${apiBase}/v2/${encodeURIComponent(code)}/status`, {
+          headers: { Accept: "application/json", Authorization: auth }, signal: AbortSignal.timeout(20_000),
+        });
+      } catch {
+        throw new MidtransError("Midtrans tidak bisa dihubungi.");
+      }
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== "object") throw new MidtransError("Respons status Midtrans tidak valid");
+      return data as Record<string, unknown>;
+    },
+  };
+}
