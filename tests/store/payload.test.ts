@@ -92,3 +92,19 @@ test("blok live sama dengan RGT_Front::data", async () => {
   await putSetting(db, "live_pinned", id);
   expect((await payload()).live.pinned).toBe("serum");
 });
+
+test("ulasan per produk: maks 10, yang berfoto/berteks didahulukan, produk lain tetap kebagian", async () => {
+  const a = await product({ slug: "a" });
+  const b = await product({ slug: "b" });
+  for (let i = 0; i < 15; i++) {
+    await db.query("insert into reviews (product_id, name, rating, text, reviewed_at) values ($1, 'X', 5, $2, $3)", [a, i < 3 ? null : `t${i}`, new Date(Date.UTC(2026, 11, 10, 0, i))]);
+  }
+  await db.query("insert into reviews (product_id, name, rating, text, photos, reviewed_at) values ($1, 'F', 5, null, '{r/f.jpg}', '2026-01-01')", [a]);
+  await db.query("insert into reviews (product_id, name, rating, text, reviewed_at) values ($1, 'B', 4, 'lama', '2025-01-01')", [b]);
+  const d = await payload();
+  const ofA = d.reviews.filter((r) => r.product === "a");
+  expect(ofA.length).toBe(10);
+  expect(ofA.some((r) => r.name === "F")).toBe(true);
+  expect(ofA.every((r) => r.name === "F" || r.text !== "")).toBe(true);
+  expect(d.reviews.filter((r) => r.product === "b").map((r) => r.text)).toEqual(["lama"]);
+});

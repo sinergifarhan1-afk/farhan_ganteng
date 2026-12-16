@@ -75,7 +75,12 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id order by s.position, s.id",
   );
   const reviews = await db.query<{ name: string; rating: number; text: string | null; photos: string[]; slug: string; skin: string | null; variant: string | null; source: string | null; reviewed_at: string | null; created_at: string }>(
-    "select r.*, p.slug from reviews r join products p on p.id = r.product_id order by coalesce(r.reviewed_at, r.created_at) desc limit 300",
+    // Per produk maks 10: yang berfoto lalu berteks didahulukan, lalu terbaru. Ulasan impor bisa belasan ribu.
+    `select * from (
+       select r.*, p.slug, row_number() over (partition by r.product_id
+         order by cardinality(r.photos) > 0 desc, coalesce(r.text, '') <> '' desc, coalesce(r.reviewed_at, r.created_at) desc) rn
+       from reviews r join products p on p.id = r.product_id) x
+     where rn <= 10 order by coalesce(reviewed_at, created_at) desc`,
   );
 
   return {

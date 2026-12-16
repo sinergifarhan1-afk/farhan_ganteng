@@ -1,5 +1,6 @@
 "use server";
 
+import { importTiktokReviews, type ReviewImportResult, type TiktokReviewRow } from "@/lib/admin/review-import";
 import { randomUUID } from "node:crypto";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
@@ -141,6 +142,16 @@ export async function importStatsAction(form: FormData): Promise<Result<string>>
     if (!(file instanceof File) || file.size === 0) throw new Error("Pilih file CSV dulu.");
     const r = await importStats(db(), await file.text());
     return `${r.matched} produk diperbarui.` + (r.missing.length ? ` ${r.missing.length} kode tidak ditemukan.` : "");
+  });
+}
+
+/** Satu potong (maks 3000 baris) CSV ulasan TikTok Shop yang sudah dibaca di browser. */
+export async function importTiktokReviewsAction(rows: TiktokReviewRow[]): Promise<Result<ReviewImportResult>> {
+  return run(async () => {
+    if (!Array.isArray(rows) || rows.length > 3000) throw new Error("Potongan data tidak valid.");
+    return importTiktokReviews(db(), rows.map((r) => Object.fromEntries(
+      ["rating", "review_text", "review_date", "order_id", "product_id", "sku_id"].map((k) => [k, String(r?.[k] ?? "").slice(0, 4000)]),
+    )));
   });
 }
 

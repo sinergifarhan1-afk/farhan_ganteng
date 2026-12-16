@@ -25,9 +25,13 @@ export async function saveReview(db: Db, input: z.input<typeof reviewSchema>): P
   return Number(row.id);
 }
 
-export const listReviews = (db: Db) =>
-  db.query<{ id: number; name: string; rating: number; text: string | null; product: string }>(
-    "select r.id, r.name, r.rating, r.text, p.name product from reviews r join products p on p.id = r.product_id order by coalesce(r.reviewed_at, r.created_at) desc");
+/** 300 ulasan terbaru untuk daftar admin, plus jumlah total (ulasan impor bisa belasan ribu). */
+export async function listReviews(db: Db) {
+  const rows = await db.query<{ id: number; name: string; rating: number; text: string | null; product: string; source: string | null }>(
+    "select r.id, r.name, r.rating, r.text, r.source, p.name product from reviews r join products p on p.id = r.product_id order by coalesce(r.reviewed_at, r.created_at) desc limit 300");
+  const [c] = await db.query<{ n: string }>("select count(*) n from reviews");
+  return { rows, total: Number(c.n) };
+}
 
 export async function getReview(db: Db, id: number) {
   const [r] = await db.query<Record<string, unknown>>("select * from reviews where id = $1", [id]);
