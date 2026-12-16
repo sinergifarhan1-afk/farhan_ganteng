@@ -32,6 +32,7 @@ create table orders (
   tracking jsonb not null default '{}',
   log text not null default '',
   last_polled_at timestamptz,
+  ship_claimed_at timestamptz,  -- kapan proses buat pengiriman Lincah dimulai (klaim kedaluwarsa 2 menit)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

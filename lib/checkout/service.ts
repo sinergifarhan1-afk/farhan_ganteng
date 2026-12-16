@@ -209,16 +209,21 @@ export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: st
   if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
 }
 
-const SHIP_LOCK = "__proses__";
+export const SHIP_LOCK = "__proses__";
+const SHIP_CLAIM_MS = 2 * 60_000;
 
 /** Buat pengiriman di Lincah. Dilewati bila belum lunas atau sudah pernah dibuat. */
 export async function ship(d: CheckoutDeps, orderId: number): Promise<boolean> {
   if (!d.lincah) return false;
   const now = d.now();
-  // Kunci: hanya satu proses yang bisa mengubah lincah_order_id dari '' ke penanda.
+  // Kunci: hanya satu proses yang bisa mengubah lincah_order_id dari '' ke penanda. Klaim yang macet
+  // (fungsi server berhenti di tengah jalan) dianggap lepas setelah 2 menit.
   const [locked] = await d.db.query<{ id: number }>(
-    "update orders set lincah_order_id = $2 where id = $1 and payment_status = 'paid' and lincah_order_id = '' returning id",
-    [orderId, SHIP_LOCK],
+    `update orders set lincah_order_id = $2, ship_claimed_at = $3
+      where id = $1 and payment_status = 'paid'
+        and (lincah_order_id = '' or (lincah_order_id = $2 and (ship_claimed_at is null or ship_claimed_at < $4)))
+      returning id`,
+    [orderId, SHIP_LOCK, now.toISOString(), new Date(now.getTime() - SHIP_CLAIM_MS).toISOString()],
   );
   if (!locked) return false;
   const order = (await getOrder(d.db, orderId))!;
@@ -235,7 +240,7 @@ export async function ship(d: CheckoutDeps, orderId: number): Promise<boolean> {
     return true;
   } catch (e) {
     await updateOrder(d.db, orderId, { lincah_order_id: "" });
-    await addLog(d.db, orderId, `Lincah GAGAL buat pengiriman: ${e instanceof Error ? e.message : "error"}`, now);
+    await addLog(d.db, orderId, `Lincah GAGAL buat pengiriman: ${e instanceof Error ? e.message : "error"}. Cek dashboard Lincah sebelum mencoba lagi agar tidak dobel.`, now);
     return false;
   }
 }

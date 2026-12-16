@@ -199,3 +199,31 @@ describe("status gagal datang terlambat tidak menimpa order lunas", () => {
     expect((await getOrderByCode(db, code))?.payment_status).toBe("paid");
   });
 });
+
+describe("klaim pengiriman Lincah", () => {
+  async function paidOrder(d: CheckoutDeps) {
+    const code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
+    const o = (await getOrderByCode(db, code))!;
+    await db.query("update orders set payment_status = 'paid' where id = $1", [o.id]);
+    return o.id;
+  }
+  it("klaim macet > 2 menit bisa diambil ulang, klaim baru tidak", async () => {
+    const { ship } = await import("@/lib/checkout/service");
+    const d = deps();
+    const id = await paidOrder(d);
+    await db.query("update orders set lincah_order_id = '__proses__', ship_claimed_at = $2 where id = $1", [id, new Date("2026-12-16T02:59:30Z").toISOString()]);
+    expect(await ship(d, id)).toBe(false);
+    await db.query("update orders set ship_claimed_at = $2 where id = $1", [id, new Date("2026-12-16T02:55:00Z").toISOString()]);
+    expect(await ship(d, id)).toBe(true);
+    expect((await getOrder(db, id))?.lincah_no_order).toBe("LC-1");
+  });
+  it("gagal: klaim dilepas dan log meminta cek Lincah dulu", async () => {
+    const { ship } = await import("@/lib/checkout/service");
+    const d = deps({ lincah: { createShipment: vi.fn(async () => { throw new Error("timeout"); }), track: vi.fn() } });
+    const id = await paidOrder(d);
+    expect(await ship(d, id)).toBe(false);
+    const o = (await getOrder(db, id))!;
+    expect(o.lincah_order_id).toBe("");
+    expect(o.log).toContain("Lincah GAGAL buat pengiriman: timeout. Cek dashboard Lincah sebelum mencoba lagi agar tidak dobel.");
+  });
+});

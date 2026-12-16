@@ -40,6 +40,7 @@ export interface OrderRow extends NewOrder {
   shipping_status: string;
   log: string;
   last_polled_at: Date | null;
+  ship_claimed_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }

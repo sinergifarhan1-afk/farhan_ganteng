@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
 import { getCheckoutSettings } from "@/lib/checkout/config";
 import { getOrder } from "@/lib/checkout/orders";
-import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
+import { payLabel, rupiah, SHIP_LOCK, wibLabel } from "@/lib/checkout/service";
 import { OrderActions, StatusPill } from "@/components/admin/order-actions";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -55,8 +55,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         <section className="card">
           <h2 className="mb-2 font-semibold">Pengiriman</h2>
           <p className="text-sm">No. order Lincah: {o.lincah_no_order || "-"}<br />Resi: <strong>{o.resi || "-"}</strong><br />Status: {o.shipping_status || "-"}</p>
+          {o.lincah_order_id === SHIP_LOCK && (
+            <p role="alert" className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Pembuatan pengiriman Lincah terhenti di tengah jalan. Cek dashboard Lincah dulu; bila belum ada, coba lagi setelah 2 menit.
+            </p>
+          )}
           <OrderActions id={o.id} resi={o.resi} shippingStatus={o.shipping_status} paid={o.payment_status === "paid"}
-            lincah={settings.shipping_provider === "lincah"} shipped={!!o.lincah_order_id} online={!!o.snap_token} />
+            lincah={settings.shipping_provider === "lincah"} shipped={!!o.lincah_order_id && o.lincah_order_id !== SHIP_LOCK} online={!!o.snap_token} />
         </section>
       </div>
       {utm.length > 0 && (
