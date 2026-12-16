@@ -13,3 +13,9 @@ export async function requireAdminWith(getUser: () => Promise<{ email?: string |
   if (!user || !isAdminEmail(user.email, list)) throw new AdminError("Tidak diizinkan. Silakan masuk sebagai admin.");
   return { email: user.email! };
 }
+
+/** Keputusan proxy untuk /admin/*: halaman login selalu boleh, selain itu hanya email admin. */
+export function adminGate(pathname: string, email: string | null | undefined, list: string | undefined): "allow" | "login" {
+  if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) return "allow";
+  return isAdminEmail(email, list) ? "allow" : "login";
+}

@@ -93,3 +93,14 @@ test("pengaturan default (membership_enabled kosong) bisa disimpan ulang apa ada
   await saveSettings(db, Object.fromEntries(keys.map((k) => [k, (s as Record<string, unknown>)[k]])) as never);
   expect(await getSetting(db, "membership_enabled")).toBe(false);
 });
+
+test("gerbang proxy: hanya admin yang lolos ke /admin/* (kecuali login)", async () => {
+  const { adminGate } = await import("@/lib/admin/auth");
+  const list = "rene@example.com";
+  expect(adminGate("/admin/login", null, list)).toBe("allow");
+  expect(adminGate("/admin/order/5", null, list)).toBe("login");
+  expect(adminGate("/admin/order/5", "x@y.z", list)).toBe("login");
+  expect(adminGate("/admin/order/5", "Rene@example.com", list)).toBe("allow");
+  expect(adminGate("/admin/loginx", null, list)).toBe("login");
+  expect(adminGate("/admin", null, list)).toBe("login");
+});
