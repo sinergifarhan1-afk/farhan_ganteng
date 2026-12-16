@@ -1,0 +1,39 @@
+# Cek otomatis untuk setiap pull request ke main: lint, TypeScript, tes, dan build.
+# Hasilnya tampil di tab "Checks" pull request, jadi error terlihat sebelum digabung ke main.
+name: Cek
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: cek-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npx eslint app lib components tests
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Tes
+        run: npx vitest run
+      - name: Build
+        run: npx next build
+        env:
+          # Nilai palsu: build tidak menyentuh database atau Supabase sungguhan.
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
+          SUPABASE_SERVICE_ROLE_KEY: dummy
+          DATABASE_URL: postgres://dummy:dummy@127.0.0.1:5432/dummy
