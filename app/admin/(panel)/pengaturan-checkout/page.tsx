@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin/session";
 import { db } from "@/lib/db/server";
 import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
 import { secretStatus, storedSecrets } from "@/lib/checkout/secrets";
+import { pixelsForAdmin } from "@/lib/meta/pixels";
 import { CheckoutSettingsForm } from "@/components/admin/checkout-settings-form";
 
 export default async function CheckoutSettingsPage() {
@@ -15,7 +16,7 @@ export default async function CheckoutSettingsPage() {
   return (
     <div>
       <h1 className="h1">Pengaturan Checkout</h1>
-      <CheckoutSettingsForm initial={s} keys={keys} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} />
+      <CheckoutSettingsForm initial={s} keys={keys} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn)} />
     </div>
   );
 }

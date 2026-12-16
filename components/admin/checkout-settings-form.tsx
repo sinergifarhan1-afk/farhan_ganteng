@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { saveCheckoutSettingsAction } from "@/app/admin/actions";
 import { KeyFields, type Keys } from "./key-fields";
+import { PixelsPanel } from "./pixels-panel";
 import type { CheckoutSettings } from "@/lib/checkout/config";
 import { Notice, useAction } from "./ui";
 
-const TABS = ["Pengiriman", "Pembayaran", "Lainnya"] as const;
+const TABS = ["Pengiriman", "Pembayaran", "Tracking", "Lainnya"] as const;
 /** Cari kecamatan lewat endpoint checkout (penyedia ongkir aktif) lalu isi kode + label. */
 function DistrictPicker({ label, onPick }: { label: string; onPick: (code: string, label: string) => void }) {
   const [q, setQ] = useState("");
@@ -38,7 +39,9 @@ function DistrictPicker({ label, onPick }: { label: string; onPick: (code: strin
   );
 }
 
-export function CheckoutSettingsForm({ initial, keys, production, siteUrl }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string }) {
+type AdminPixel = { key: string; pixel_id: string; test_code: string; token_hint: string };
+
+export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[] }) {
   const [s, setS] = useState<CheckoutSettings>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Pengiriman");
   const { pending, msg, exec } = useAction();
@@ -121,6 +124,8 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl }: { i
             <div className="sm:col-span-2"><span className="lbl">URL notifikasi Midtrans</span><code className="text-xs">{siteUrl}/api/checkout/midtrans-notify</code><p className="hint">Dikirim otomatis per transaksi; pengaturan dashboard Midtrans tidak perlu diubah.</p></div>
           </div>
         )}
+
+        {tab === "Tracking" && <div className="grid gap-4 sm:grid-cols-2"><PixelsPanel pixels={pixels} /></div>}
 
         {tab === "Lainnya" && (
           <div className="grid gap-4 sm:grid-cols-2">
