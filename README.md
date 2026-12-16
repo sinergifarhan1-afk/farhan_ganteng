@@ -69,6 +69,8 @@ Endpoint (bentuk JSON sama dengan REST plugin):
 | `POST /api/checkout/midtrans-notify` | notifikasi Midtrans (signature + cek ulang status) |
 | `POST /api/checkout/lincah-webhook` | update pengiriman Lincah (header secret) |
 
+Kunci Midtrans, RajaOngkir, dan Lincah bisa diisi di **Admin → Pengaturan Checkout** (disimpan di tabel
+`secrets`, hanya server yang bisa membaca) atau di Vercel; nilai di Vercel selalu menang.
 Environment Variables di Vercel (Production + Preview): `SITE_URL`, `MIDTRANS_PRODUCTION` (`yes`/`no`),
 `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `RAJAONGKIR_API_KEY`, dan bila memakai Lincah:
 `LINCAH_API_TOKEN`, `LINCAH_PARTNER_ID`, `LINCAH_WEBHOOK_SECRET`. Setelah mengubah env, deploy ulang.

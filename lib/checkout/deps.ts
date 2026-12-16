@@ -3,7 +3,8 @@ import { db } from "@/lib/db/server";
 import { getSettings } from "@/lib/settings";
 import { mediaUrl } from "@/lib/store/media";
 import { checkoutProducts } from "./catalog";
-import { checkoutSecrets, getCheckoutSettings } from "./config";
+import { getCheckoutSettings } from "./config";
+import { loadCheckoutSecrets } from "./secrets";
 import type { HttpCtx } from "./http";
 import { midtrans } from "./midtrans";
 import type { CheckoutDeps } from "./service";
@@ -17,7 +18,7 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
   const settings = await getCheckoutSettings(conn);
   const store = await getSettings(conn);
   const products = await checkoutProducts(conn, now, mediaUrl);
-  const secrets = checkoutSecrets();
+  const secrets = await loadCheckoutSecrets(conn);
   return {
     db: conn,
     now: () => new Date(),

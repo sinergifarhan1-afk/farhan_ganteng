@@ -1,22 +1,62 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveCheckoutSettingsAction } from "@/app/admin/actions";
+import { saveCheckoutSettingsAction, saveSecretsAction } from "@/app/admin/actions";
 import type { CheckoutSettings } from "@/lib/checkout/config";
+import type { SecretKey } from "@/lib/checkout/secrets";
 import { Notice, useAction } from "./ui";
 
 const TABS = ["Pengiriman", "Pembayaran", "Lainnya"] as const;
-type Env = Record<string, boolean>;
+type KeyState = { source: "vercel" | "admin" | "none"; hint: string };
+type Keys = Record<SecretKey, KeyState>;
 
-function EnvStatus({ env, keys }: { env: Env; keys: string[] }) {
+const LABEL: Record<SecretKey, string> = {
+  MIDTRANS_SERVER_KEY: "Midtrans Server Key",
+  MIDTRANS_CLIENT_KEY: "Midtrans Client Key",
+  RAJAONGKIR_API_KEY: "RajaOngkir API Key",
+  LINCAH_API_TOKEN: "Lincah API Token",
+  LINCAH_PARTNER_ID: "Lincah Partner ID",
+  LINCAH_WEBHOOK_SECRET: "Lincah Webhook Secret",
+};
+
+/** Isian kunci API: hanya bisa ditulis; yang tersimpan tampil 4 karakter terakhirnya saja. */
+function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
+  const router = useRouter();
+  const { pending, msg, exec } = useAction();
+  const [vals, setVals] = useState<Partial<Record<SecretKey, string>>>({});
+  const save = (clear: SecretKey[] = []) =>
+    exec(() => saveSecretsAction(vals, clear), () => { setVals({}); router.refresh(); });
   return (
-    <ul className="space-y-1 rounded-lg bg-zinc-50 p-3 text-sm sm:col-span-2">
-      {keys.map((k) => (
-        <li key={k} className="flex justify-between gap-3">
-          <code className="text-xs">{k}</code>
-          <span className={env[k] ? "text-green-700" : "text-amber-700"}>{env[k] ? "Terpasang" : "Belum diisi di Vercel"}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3 rounded-lg bg-zinc-50 p-3 sm:col-span-2">
+      <p className="text-xs text-zinc-600">Kunci rahasia. Setelah disimpan tidak bisa dilihat lagi, hanya 4 karakter terakhir. Kosongkan bila tidak diubah.</p>
+      {names.map((k) => {
+        const st = keys[k];
+        return (
+          <div key={k}>
+            <label className="lbl text-xs" htmlFor={k}>{LABEL[k]}</label>
+            {st.source === "vercel" ? (
+              <p className="text-sm text-green-700">Diatur di Vercel (••••{st.hint}). Hapus dari Vercel dulu bila ingin mengisi di sini.</p>
+            ) : (
+              <div className="flex gap-2">
+                <input id={k} type="password" autoComplete="new-password" className="inp" value={vals[k] ?? ""}
+                  placeholder={st.source === "admin" ? `Tersimpan (••••${st.hint})` : "Belum diisi"}
+                  onChange={(e) => setVals((x) => ({ ...x, [k]: e.target.value }))} />
+                {st.source === "admin" && (
+                  <button type="button" className="btn-danger" disabled={pending}
+                    onClick={() => { if (confirm(`Hapus ${LABEL[k]}?`)) save([k]); }}>Hapus</button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="flex items-center gap-3">
+        <button type="button" className="btn-2" disabled={pending || !Object.values(vals).some(Boolean)} onClick={() => save()}>
+          {pending ? "Menyimpan…" : "Simpan kunci"}
+        </button>
+        <div className="flex-1"><Notice msg={msg} /></div>
+      </div>
+    </div>
   );
 }
 
@@ -52,7 +92,7 @@ function DistrictPicker({ label, onPick }: { label: string; onPick: (code: strin
   );
 }
 
-export function CheckoutSettingsForm({ initial, env, siteUrl }: { initial: CheckoutSettings; env: Env; siteUrl: string }) {
+export function CheckoutSettingsForm({ initial, keys, production, siteUrl }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string }) {
   const [s, setS] = useState<CheckoutSettings>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Pengiriman");
   const { pending, msg, exec } = useAction();
@@ -92,14 +132,14 @@ export function CheckoutSettingsForm({ initial, env, siteUrl }: { initial: Check
 
             {s.shipping_provider === "rajaongkir" ? (
               <>
-                <EnvStatus env={env} keys={["RAJAONGKIR_API_KEY"]} />
+                <KeyFields keys={keys} names={["RAJAONGKIR_API_KEY"]} />
                 {txt("rajaongkir_couriers", "Kurir RajaOngkir", { hint: "Pisah titik dua, mis. jne:jnt:sicepat" })}
                 <div><span className="lbl">Origin (gudang)</span><p className="text-sm">{s.rajaongkir_origin_label || <em className="text-amber-700">Belum diatur</em>}</p><p className="hint">ID: {s.rajaongkir_origin_id || "-"}</p></div>
                 <DistrictPicker label="Cari origin RajaOngkir" onPick={(c, l) => setS((x) => ({ ...x, rajaongkir_origin_id: c, rajaongkir_origin_label: l }))} />
               </>
             ) : (
               <>
-                <EnvStatus env={env} keys={["LINCAH_API_TOKEN", "LINCAH_PARTNER_ID", "LINCAH_WEBHOOK_SECRET"]} />
+                <KeyFields keys={keys} names={["LINCAH_API_TOKEN", "LINCAH_PARTNER_ID", "LINCAH_WEBHOOK_SECRET"]} />
                 {chk("lincah_sandbox", "Mode sandbox (dev-api.lincah.id)")}
                 {chk("lincah_auto_ship", "Buat pengiriman otomatis setelah lunas")}
                 <div><label className="lbl" htmlFor="lincah_sender_type">Cara kirim</label>
@@ -126,7 +166,8 @@ export function CheckoutSettingsForm({ initial, env, siteUrl }: { initial: Check
 
         {tab === "Pembayaran" && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <EnvStatus env={env} keys={["MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY", "MIDTRANS_PRODUCTION"]} />
+            <KeyFields keys={keys} names={["MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY"]} />
+            <p className="text-sm sm:col-span-2">Mode Midtrans: <strong>{production ? "Production" : "Sandbox"}</strong> <span className="text-zinc-500">(diatur di Vercel: MIDTRANS_PRODUCTION)</span></p>
             {chk("cod_enabled", "Aktifkan COD (bayar di tempat)")}
             {txt("service_fee_percent", "Biaya layanan COD (%)", { type: "number", hint: "Hanya untuk COD, dari (produk + ongkir) setelah voucher, dibulatkan ke atas." })}
             {txt("midtrans_enabled_payments", "Metode Midtrans yang ditampilkan", { hint: "Kosong = semua. mis. other_qris,gopay,bca_va" })}

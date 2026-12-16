@@ -3,7 +3,8 @@ import Script from "next/script";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { db } from "@/lib/db/server";
-import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
+import { getCheckoutSettings } from "@/lib/checkout/config";
+import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { THANKYOU_HTML } from "@/lib/checkout/markup";
 import { safeJson, thankyouConfig } from "@/lib/checkout/page-config";
 
@@ -11,7 +12,8 @@ export const metadata: Metadata = { title: "Status Pesanan | Reglow Indonesia", 
 
 async function Thankyou() {
   await connection();
-  const cfg = thankyouConfig({ settings: await getCheckoutSettings(db()), secrets: checkoutSecrets() });
+  const conn = db();
+  const cfg = thankyouConfig({ settings: await getCheckoutSettings(conn), secrets: await loadCheckoutSecrets(conn) });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCT_CONFIG=${safeJson(cfg)};` }} />

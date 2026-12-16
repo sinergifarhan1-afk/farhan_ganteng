@@ -10,6 +10,7 @@ import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/prod
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
 import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
 import { checkoutDeps } from "@/lib/checkout/deps";
+import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
 import { deleteCategory, saveCategory } from "@/lib/admin/categories";
 import { deleteRoutine, saveRoutine } from "@/lib/admin/routines";
@@ -48,6 +49,7 @@ export const saveProductAction = async (input: ProductInput) => run(() => savePr
 export const deleteProductsAction = async (ids: number[]) => run(() => deleteProducts(db(), ids), "Produk dihapus.");
 export const saveSettingsAction = async (input: SettingsInput) => run(() => saveSettings(db(), input), "Pengaturan disimpan.");
 export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run(() => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
+export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run(() => saveSecrets(db(), input, clear), "Kunci API disimpan.");
 export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run(() => setShipping(db(), id, input), "Pengiriman disimpan.");
 export const syncMidtransAction = async (id: number) => run(async () => syncMidtrans(await checkoutDeps(), id));
 export const shipLincahAction = async (id: number) => run(async () => shipLincah(await checkoutDeps(), id));

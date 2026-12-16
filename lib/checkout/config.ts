@@ -98,9 +98,12 @@ export interface CheckoutSecrets {
 
 type Env = Record<string, string | undefined>;
 
-/** Kunci rahasia dari Environment Variables (hanya kode server). */
-export function checkoutSecrets(env: Env = process.env): CheckoutSecrets {
-  const v = (k: string) => (env[k] ?? "").trim();
+/**
+ * Kunci rahasia (hanya kode server): Environment Variables Vercel, atau bila kosong, isian Admin
+ * (tabel `secrets`, dibaca lewat loadCheckoutSecrets).
+ */
+export function checkoutSecrets(env: Env = process.env, stored: Record<string, string | undefined> = {}): CheckoutSecrets {
+  const v = (k: string) => (env[k] ?? "").trim() || (stored[k] ?? "").trim();
   return {
     midtrans: { serverKey: v("MIDTRANS_SERVER_KEY"), clientKey: v("MIDTRANS_CLIENT_KEY"), production: v("MIDTRANS_PRODUCTION") === "yes" },
     rajaongkirKey: v("RAJAONGKIR_API_KEY"),
