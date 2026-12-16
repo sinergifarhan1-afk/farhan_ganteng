@@ -12,7 +12,7 @@ import {
 import {
   buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
 } from "./pricing";
-import { getRates } from "./shipping";
+import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
 
@@ -54,7 +54,6 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   const email = isEmail(emailRaw) ? emailRaw : "";
   const address = str(input.address, 500);
   const district = oneLine(input.district_code, 30);
-  const label = oneLine(input.district_label, 255);
   const note = str(input.note, 500);
   const rateKey = oneLine(input.rate_key, 100).toLowerCase();
   let method = oneLine(input.payment_method, 40).toLowerCase();
@@ -71,6 +70,10 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   if (!lines.length) errors.push("Pilih minimal 1 produk.");
   if (!rateKey) errors.push("Pilih kurir pengiriman.");
   if (errors.length) return fail(errors.join(" "));
+
+  // Kode kecamatan harus pernah muncul di hasil pencarian server; labelnya diambil dari sana.
+  const label = await districtLabel(d.db, d.settings.shipping_provider, district);
+  if (label === null) return fail("Kecamatan tidak dikenal. Pilih ulang kecamatan dari daftar.");
 
   // Ongkir dihitung ulang di server lalu dicocokkan dengan pilihan pembeli.
   const pkg = packageFromLines(lines, d.settings.lincah_dimension_unit);

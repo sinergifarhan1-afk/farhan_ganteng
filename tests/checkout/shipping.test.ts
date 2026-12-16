@@ -93,3 +93,13 @@ describe("getRates", () => {
     expect(shippingProvider(settings({ shipping_provider: "lincah" }), secrets, db).name).toBe("lincah");
   });
 });
+
+describe("ingatan kecamatan", () => {
+  it("menyimpan label per penyedia + kode", async () => {
+    const { rememberDistricts, districtLabel } = await import("@/lib/checkout/shipping");
+    await rememberDistricts(db, "rajaongkir", [{ code: "77", label: "Tebet" }]);
+    expect(await districtLabel(db, "rajaongkir", "77")).toBe("Tebet");
+    expect(await districtLabel(db, "lincah", "77")).toBeNull();
+    expect(await districtLabel(db, "rajaongkir", "78")).toBeNull();
+  });
+});

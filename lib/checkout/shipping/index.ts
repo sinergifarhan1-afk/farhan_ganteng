@@ -1,9 +1,10 @@
 import type { Db } from "@/lib/db/sql";
+import { cacheGet, cacheSet } from "../orders";
 import type { CheckoutSecrets, CheckoutSettings } from "../config";
 import { etaRange, filterHidden } from "../pricing";
 import { lincah } from "./lincah";
 import { rajaOngkir } from "./rajaongkir";
-import type { Package, Rate, ShippingProvider } from "./types";
+import type { District, Package, Rate, ShippingProvider } from "./types";
 
 export { ShippingError } from "./types";
 export type { District, ShippingProvider } from "./types";
@@ -20,4 +21,20 @@ export async function getRates(provider: ShippingProvider, settings: CheckoutSet
   const rates = filterHidden(await provider.rates(destination, pkg), settings.hide_services);
   const eta = { buffer: settings.eta_buffer, bufferRemote: settings.eta_buffer_remote, remoteAreas: settings.eta_remote_areas, fallback: settings.eta_fallback };
   return rates.map((r) => ({ ...r, etd: etaRange(r.etd, destLabel, eta) }));
+}
+
+const distKey = (provider: string, code: string) => `dist_${provider}_${code}`;
+
+/**
+ * Ingat label tiap kecamatan yang pernah muncul di hasil pencarian. Saat order dibuat, label diambil dari
+ * sini berdasarkan kode, sehingga pembeli tidak bisa memakai kode kecamatan murah dengan label/alamat jauh.
+ */
+export async function rememberDistricts(db: Db, provider: string, list: District[]): Promise<void> {
+  for (const d of list) await cacheSet(db, distKey(provider, d.code), d.label, 365 * 86400);
+}
+
+export async function districtLabel(db: Db, provider: string, code: string): Promise<string | null> {
+  if (!code) return null;
+  const v = await cacheGet<string>(db, distKey(provider, code));
+  return typeof v === "string" ? v : null;
 }

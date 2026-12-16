@@ -5,10 +5,14 @@ import { createTestDb } from "../db/harness";
 import { CHECKOUT_DEFAULTS, type CheckoutSecrets } from "@/lib/checkout/config";
 import { getOrder, getOrderByCode } from "@/lib/checkout/orders";
 import type { CheckoutProduct, Rate } from "@/lib/checkout/pricing";
+import { rememberDistricts } from "@/lib/checkout/shipping";
 import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps } from "@/lib/checkout/service";
 
 let db: Db;
-beforeEach(async () => { ({ db } = await createTestDb()); });
+beforeEach(async () => {
+  ({ db } = await createTestDb());
+  await rememberDistricts(db, "lincah", [{ code: "123", label: "Tebet, Jakarta Selatan" }]);
+});
 
 const SK = "SK-test";
 const secrets: CheckoutSecrets = { midtrans: { serverKey: SK, clientKey: "CK", production: false }, rajaongkirKey: "K", lincah: { token: "T", partnerId: "P", webhookSecret: "WS" }, siteUrl: "https://reglowindonesia.com" };
@@ -225,5 +229,16 @@ describe("klaim pengiriman Lincah", () => {
     const o = (await getOrder(db, id))!;
     expect(o.lincah_order_id).toBe("");
     expect(o.log).toContain("Lincah GAGAL buat pengiriman: timeout. Cek dashboard Lincah sebelum mencoba lagi agar tidak dobel.");
+  });
+});
+
+describe("kecamatan tujuan diikat ke hasil pencarian server", () => {
+  it("kode yang tidak pernah muncul di pencarian ditolak", async () => {
+    const r = await placeOrder(deps(), body({ district_code: "999" }));
+    expect([r.status, r.body.message]).toEqual([400, "Kecamatan tidak dikenal. Pilih ulang kecamatan dari daftar."]);
+  });
+  it("label dari server, bukan dari browser", async () => {
+    const r = await placeOrder(deps(), body({ district_label: "Jayapura, Papua" }));
+    expect((await getOrderByCode(db, String(r.body.order_code)))?.district_label).toBe("Tebet, Jakarta Selatan");
   });
 });

@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db/sql";
 import { throttle } from "./orders";
 import { buildLines, packageFromLines } from "./pricing";
 import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
-import { getRates, ShippingError } from "./shipping";
+import { districtLabel, getRates, rememberDistricts, ShippingError } from "./shipping";
 
 export interface HttpCtx { db: Db; deps: () => Promise<CheckoutDeps> }
 
@@ -31,7 +31,9 @@ export async function districts(req: Request, ctx: HttpCtx): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100);
   const d = await ctx.deps();
   try {
-    return json({ status: 200, body: { success: true, data: await d.shipping.searchDistricts(q) } });
+    const list = await d.shipping.searchDistricts(q);
+    await rememberDistricts(ctx.db, d.settings.shipping_provider, list);
+    return json({ status: 200, body: { success: true, data: list } });
   } catch (e) {
     const detail = e instanceof ShippingError ? ` (${e.message})` : "";
     return fail(`Gagal mencari kecamatan. Coba lagi.${detail}`, 502);
@@ -44,7 +46,8 @@ export async function rates(req: Request, ctx: HttpCtx): Promise<Response> {
   if (!b) return fail("Permintaan tidak valid.");
   const d = await ctx.deps();
   const district = String(b.district_code ?? "").trim().slice(0, 30);
-  const label = String(b.district_label ?? "").trim().slice(0, 255);
+  // Label dari server (hasil pencarian) bila ada; dipakai untuk estimasi wilayah jauh.
+  const label = (await districtLabel(ctx.db, d.settings.shipping_provider, district)) ?? String(b.district_label ?? "").trim().slice(0, 255);
   const lines = buildLines(d.products, b.items);
   if (!district || !lines.length) return fail("Pilih produk dan kecamatan tujuan dulu.");
   const pkg = packageFromLines(lines, d.settings.lincah_dimension_unit);
