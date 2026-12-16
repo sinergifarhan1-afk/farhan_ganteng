@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
+  ["/admin/order", "Order"],
   ["/admin/produk", "Produk"],
   ["/admin/kategori", "Kategori"],
   ["/admin/rutinitas", "Rutinitas"],

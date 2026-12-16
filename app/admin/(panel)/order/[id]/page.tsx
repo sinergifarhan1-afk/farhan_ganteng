@@ -1,0 +1,67 @@
+import { connection } from "next/server";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db/server";
+import { getCheckoutSettings } from "@/lib/checkout/config";
+import { getOrder } from "@/lib/checkout/orders";
+import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
+import { OrderActions, StatusPill } from "@/components/admin/order-actions";
+
+export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const conn = db();
+  const o = await getOrder(conn, id);
+  if (!o) notFound();
+  const settings = await getCheckoutSettings(conn);
+  const wa = o.customer_phone.replace(/^0/, "62");
+  const lines: [string, number][] = [
+    ...o.items.map((it) => [`${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),
+    [`Ongkir ${o.courier_label}`, o.shipping_cost],
+  ];
+  if (o.voucher_product) lines.push(["Voucher Produk", -o.voucher_product]);
+  if (o.voucher_shipping) lines.push(["Voucher Ongkir", -o.voucher_shipping]);
+  if (o.service_fee) lines.push(["Biaya Layanan", o.service_fee]);
+  const utm = Object.entries(o.utm ?? {});
+
+  return (
+    <div className="max-w-5xl">
+      <Link href="/admin/order" className="text-sm text-zinc-500 hover:text-brand">← Semua order</Link>
+      <div className="mb-5 mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold">{o.order_code}</h1><StatusPill status={o.payment_status} />
+        <span className="text-sm text-zinc-500">{wibLabel(o.created_at)} · {rupiah(o.total)}</span>
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Pembeli</h2>
+          <p className="font-medium">{o.customer_name}</p>
+          <p><a className="text-brand underline" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">{o.customer_phone}</a></p>
+          {o.customer_email && <p className="text-sm">{o.customer_email}</p>}
+          <p className="mt-2 whitespace-pre-line text-sm">{o.address}</p>
+          <p className="text-sm text-zinc-600">{o.district_label}</p>
+          {o.note && <p className="mt-2 text-sm italic">Catatan: {o.note}</p>}
+        </section>
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Rincian</h2>
+          <table className="w-full text-sm"><tbody>
+            {lines.map(([l, v], i) => <tr key={i}><td className="py-1 pr-2">{l}</td><td className="py-1 text-right whitespace-nowrap">{v < 0 ? `-${rupiah(-v)}` : rupiah(v)}</td></tr>)}
+            <tr className="border-t border-zinc-200 font-semibold"><td className="py-1">Total</td><td className="py-1 text-right">{rupiah(o.total)}</td></tr>
+          </tbody></table>
+          <p className="mt-2 text-sm">Metode bayar: {o.payment_type ? payLabel(o.payment_type) : "-"}{o.paid_at ? ` · lunas ${wibLabel(o.paid_at)}` : ""}</p>
+        </section>
+        <section className="card">
+          <h2 className="mb-2 font-semibold">Pengiriman</h2>
+          <p className="text-sm">No. order Lincah: {o.lincah_no_order || "-"}<br />Resi: <strong>{o.resi || "-"}</strong><br />Status: {o.shipping_status || "-"}</p>
+          <OrderActions id={o.id} resi={o.resi} shippingStatus={o.shipping_status} paid={o.payment_status === "paid"}
+            lincah={settings.shipping_provider === "lincah"} shipped={!!o.lincah_order_id} online={!!o.snap_token} />
+        </section>
+      </div>
+      {utm.length > 0 && (
+        <section className="card mt-4"><h2 className="mb-2 font-semibold">Sumber Traffic</h2>
+          <ul className="text-sm">{utm.map(([k, v]) => <li key={k}><code className="text-xs">{k}</code> {String(v)}</li>)}</ul></section>
+      )}
+      <section className="card mt-4"><h2 className="mb-2 font-semibold">Log</h2><pre className="whitespace-pre-wrap text-xs">{o.log || "-"}</pre></section>
+    </div>
+  );
+}
