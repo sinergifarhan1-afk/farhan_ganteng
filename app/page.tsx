@@ -3,8 +3,6 @@ import Script from "next/script";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { cachedStore } from "@/lib/store/cached";
-import { db } from "@/lib/db/server";
-import { publicPixels } from "@/lib/meta/pixels";
 import { MetaPixel } from "@/components/meta-pixel";
 
 export const metadata: Metadata = {
@@ -15,8 +13,7 @@ export const metadata: Metadata = {
 /** Data toko diambil saat request (bukan saat build), lalu di-cache lewat cachedStore. */
 async function Store() {
   await connection();
-  const { json, accent } = await cachedStore();
-  const pixels = (await publicPixels(db())).map((p) => p.id);
+  const { json, accent, pixels } = await cachedStore();
   return (
     <>
       <div className="rgt-app" id="rgt-app" style={{ ["--rgt-accent" as string]: accent }}>

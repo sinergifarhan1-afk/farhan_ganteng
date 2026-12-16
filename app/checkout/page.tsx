@@ -10,7 +10,7 @@ import { getCheckoutSettings } from "@/lib/checkout/config";
 import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { CHECKOUT_HTML } from "@/lib/checkout/markup";
 import { checkoutConfig, safeJson } from "@/lib/checkout/page-config";
-import { publicPixels } from "@/lib/meta/pixels";
+import { safePublicPixels } from "@/lib/meta/pixels";
 
 export const metadata: Metadata = { title: "Checkout | Reglow Indonesia", robots: { index: false, follow: false } };
 
@@ -21,7 +21,7 @@ async function Checkout() {
   const now = new Date();
   const [settings, store] = [await getCheckoutSettings(conn), await getSettings(conn)];
   const products = await checkoutProducts(conn, now, mediaUrl);
-  const cfg = checkoutConfig({ settings, secrets: await loadCheckoutSecrets(conn), products, store, now, pixels: await publicPixels(conn) });
+  const cfg = checkoutConfig({ settings, secrets: await loadCheckoutSecrets(conn), products, store, now, pixels: await safePublicPixels(conn) });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />

@@ -41,3 +41,12 @@ export async function savePixel(db: Db, raw: z.input<typeof input>): Promise<voi
 export async function deletePixel(db: Db, key: string): Promise<void> {
   await db.query("delete from meta_pixels where key = $1", [pixelKey(key)]);
 }
+
+/** Seperti listPixels, tapi gagal baca = []: tracking tidak boleh menghalangi checkout. */
+export async function safePixels(db: Db): Promise<Pixel[]> {
+  try { return await listPixels(db); } catch { return []; }
+}
+
+export async function safePublicPixels(db: Db): Promise<{ key: string; id: string }[]> {
+  return (await safePixels(db)).map((p) => ({ key: p.key, id: p.pixel_id }));
+}

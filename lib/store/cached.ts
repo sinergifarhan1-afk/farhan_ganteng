@@ -5,6 +5,7 @@ import { getSetting } from "@/lib/settings";
 import { mediaUrl } from "./media";
 import { buildStorePayload, serializePayload } from "./payload";
 import { youtubeKey } from "@/lib/live/deps";
+import { safePublicPixels } from "@/lib/meta/pixels";
 
 export const STORE_TAG = "store";
 
@@ -16,5 +17,7 @@ export async function cachedStore() {
   const d = db();
   const payload = await buildStorePayload(d, { baseUrl: "", mediaUrl, now: new Date(), youtubeKey: !!(await youtubeKey(d)) });
   const accent = String((await getSetting(d, "accent")) || "#ee4d2d");
-  return { json: serializePayload(payload), accent, title: payload.store.name };
+  // ID Pixel ikut di-cache (admin menyimpan Pixel -> updateTag(STORE_TAG) menyegarkannya).
+  const pixels = (await safePublicPixels(d)).map((p) => p.id);
+  return { json: serializePayload(payload), accent, title: payload.store.name, pixels };
 }

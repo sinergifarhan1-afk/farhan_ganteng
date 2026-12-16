@@ -37,3 +37,14 @@ describe("Pixel Meta", () => {
     try { await expect(pg.query("select * from meta_pixels")).rejects.toThrow(/permission denied/); } finally { await pg.exec("reset role"); }
   });
 });
+
+describe("Pixel tidak boleh menghalangi penjualan", () => {
+  it("tabel bermasalah = daftar kosong, bukan error", async () => {
+    const { safePixels, safePublicPixels } = await import("@/lib/meta/pixels");
+    await savePixel(db, { key: "bca", pixel_id: "12345", token: "T", test_code: "" });
+    expect((await safePixels(db)).length).toBe(1);
+    await pg.exec("drop table meta_pixels");
+    expect(await safePixels(db)).toEqual([]);
+    expect(await safePublicPixels(db)).toEqual([]);
+  });
+});
