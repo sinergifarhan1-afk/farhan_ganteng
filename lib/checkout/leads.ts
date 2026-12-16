@@ -28,6 +28,63 @@ export interface LeadRow {
   updated_at: Date;
 }
 
+/**
+ * Tabel dibuat otomatis bila belum ada. Server toko di luar Supabase tidak menjalankan file migrasi saat deploy,
+ * jadi tanpa ini halaman Calon Pembeli error sampai migrasi 20261216000009 dijalankan manual. Isinya sama dengan migrasi itu.
+ */
+const ENSURE_SQL = `
+create table if not exists checkout_leads (
+  id bigint generated always as identity primary key,
+  lead_id text not null unique,
+  customer_name text not null default '',
+  customer_phone text not null default '',
+  customer_email text not null default '',
+  address text not null default '',
+  district_label text not null default '',
+  note text not null default '',
+  items jsonb not null default '[]',
+  subtotal bigint not null default 0,
+  status text not null default 'open' check (status in ('open', 'contacted', 'ordered')),
+  order_code text not null default '',
+  utm jsonb not null default '{}',
+  ip text not null default '',
+  ua text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists checkout_leads_status_updated on checkout_leads (status, updated_at desc);
+create index if not exists checkout_leads_phone on checkout_leads (customer_phone);
+alter table checkout_leads enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on checkout_leads from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on checkout_leads from authenticated; end if;
+end $$;`;
+
+let ensured = false;
+/** Sekali per proses; cek murah lewat to_regclass sebelum membuat. */
+export async function ensureLeadsTable(db: Db): Promise<void> {
+  if (ensured) return;
+  const [r] = await db.query<{ t: string | null }>(`select to_regclass('public.checkout_leads')::text t`);
+  if (!r?.t) {
+    for (const stmt of splitSql(ENSURE_SQL)) await db.query(stmt);
+  }
+  ensured = true;
+}
+
+/** Pisah per pernyataan; blok do $$ … $$ tetap utuh. */
+function splitSql(sql: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inDollar = false;
+  for (const line of sql.split("\n")) {
+    cur += line + "\n";
+    if ((line.match(/\$\$/g) ?? []).length % 2 === 1) inDollar = !inDollar;
+    if (!inDollar && line.trim().endsWith(";")) { out.push(cur.trim()); cur = ""; }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 /** Order dengan nomor WhatsApp sama dalam rentang ini dianggap berasal dari calon pembeli yang sama. */
 const MATCH_HOURS = 48;
 
@@ -47,6 +104,7 @@ export async function saveLead(
   input: Record<string, unknown>,
   client: { ip: string; ua: string },
 ): Promise<SaveLeadResult> {
+  await ensureLeadsTable(db);
   if (str(input.website, 200) !== "") return { saved: false, reason: "honeypot" };
   const leadId = str(input.lead_id, 64);
   if (!/^[A-Za-z0-9-]{16,64}$/.test(leadId)) return { saved: false, reason: "lead_id" };
@@ -105,6 +163,7 @@ export async function saveLead(
 
 /** Dipanggil setelah order tersimpan: calon pembeli dengan nomor sama ditandai "jadi beli". */
 export async function markLeadsOrdered(db: Db, phone: string, orderCode: string): Promise<number> {
+  await ensureLeadsTable(db);
   const rows = await db.query(
     `update checkout_leads set status = 'ordered', order_code = $2, updated_at = now()
       where customer_phone = $1 and status <> 'ordered' and updated_at > now() - make_interval(hours => $3)
@@ -117,6 +176,7 @@ export async function markLeadsOrdered(db: Db, phone: string, orderCode: string)
 export interface LeadQuery { status?: string; search?: string; page?: number; perPage?: number }
 
 export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number; rows: LeadRow[] }> {
+  await ensureLeadsTable(db);
   const where: string[] = ["true"];
   const params: unknown[] = [];
   if (q.status && (LEAD_STATUSES as string[]).includes(q.status)) { params.push(q.status); where.push(`status = $${params.length}`); }
@@ -140,6 +200,7 @@ export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number;
 
 /** Jumlah per status, 30 hari terakhir (untuk kartu ringkasan admin). */
 export async function leadStats(db: Db): Promise<Record<LeadStatus, number>> {
+  await ensureLeadsTable(db);
   const [r] = await db.query<Record<LeadStatus, number>>(
     `select count(*) filter (where status = 'open')::int open,
             count(*) filter (where status = 'contacted')::int contacted,
@@ -151,6 +212,7 @@ export async function leadStats(db: Db): Promise<Record<LeadStatus, number>> {
 
 /** Admin menandai sudah / belum dihubungi. Status "jadi beli" tidak bisa diubah manual. */
 export async function setLeadContacted(db: Db, id: number, contacted: boolean): Promise<void> {
+  await ensureLeadsTable(db);
   const rows = await db.query(
     `update checkout_leads set status = $2 where id = $1 and status <> 'ordered' returning id`,
     [id, contacted ? "contacted" : "open"],

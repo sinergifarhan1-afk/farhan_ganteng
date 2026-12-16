@@ -118,3 +118,15 @@ describe("integrasi", () => {
     expect((await lead(post(JSON.stringify(form())), ctx)).status).toBe(429);
   });
 });
+
+describe("tabel belum ada (server tanpa migrasi)", () => {
+  it("dibuat otomatis, lalu menyimpan seperti biasa", async () => {
+    vi.resetModules();
+    const fresh = await import("@/lib/checkout/leads");
+    await db.query("drop table checkout_leads");
+    expect(await fresh.saveLead(db, products, form(), client)).toEqual({ saved: true });
+    expect((await fresh.queryLeads(db, {})).rows).toHaveLength(1);
+    const [r] = await db.query<{ rls: boolean }>("select relrowsecurity rls from pg_class where relname = 'checkout_leads'");
+    expect(r.rls).toBe(true);
+  });
+});
