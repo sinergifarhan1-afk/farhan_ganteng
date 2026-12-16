@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { wrap } from "@/lib/db/server";
 import { getSetting, getSettings, putSetting } from "@/lib/settings";
+import { queryLeads, saveLead } from "@/lib/checkout/leads";
 import { createTestDb } from "./harness";
 
 // Driver produksi (postgres.js) lewat protokol Postgres sungguhan: jsonb harus tidak ter-encode ganda.
@@ -34,4 +35,24 @@ test("array text[] dan transaksi lewat postgres.js", async () => {
   });
   const [p] = await db.query<{ badges: string[] }>("select badges from products where id = $1", [id]);
   expect(p.badges).toEqual(["A", "B"]);
+});
+
+test("calon pembeli: items & utm tersimpan sebagai array/objek jsonb lewat postgres.js", async () => {
+  const db = wrap(sql);
+  const products = { a: { id: "a", name: "Serum", price: 100000, weight: 100, length: 0, width: 0, height: 0, image: "", compare_price: 0, catalog: true } };
+  await saveLead(db, products, { lead_id: "a1b2c3d4-e5f6-4789-a012-3456789abcde", phone: "081234567890", items: [{ id: "a", qty: 1 }], utm_source: "ig" }, { ip: "", ua: "" });
+  const [t] = await db.query<{ i: string; u: string }>("select jsonb_typeof(items) i, jsonb_typeof(utm) u from checkout_leads");
+  expect(t).toEqual({ i: "array", u: "object" });
+  const [l] = (await queryLeads(db, {})).rows;
+  expect(l.items.map((x) => x.name)).toEqual(["Serum"]);
+  expect(l.utm).toEqual({ utm_source: "ig" });
+});
+
+test("migrasi 000011 memperbaiki items/utm yang tersimpan sebagai string JSON", async () => {
+  const db = wrap(sql);
+  await db.query(`insert into checkout_leads (lead_id, customer_phone, items, utm) values ('b1b2c3d4-e5f6-4789-a012-3456789abcde', '081111111111', to_jsonb('[{"id":"a","qty":1}]'::text), to_jsonb('{"utm_source":"fb"}'::text))`);
+  const { readFileSync } = await import("node:fs");
+  await sql.unsafe(readFileSync("supabase/migrations/20261216000011_perbaiki_jsonb_leads.sql", "utf8"));
+  const rows = await db.query<{ i: string; u: string }>("select jsonb_typeof(items) i, jsonb_typeof(utm) u from checkout_leads");
+  expect(rows.every((r) => r.i === "array" && r.u === "object")).toBe(true);
 });
