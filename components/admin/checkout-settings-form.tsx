@@ -1,65 +1,11 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveCheckoutSettingsAction, saveSecretsAction } from "@/app/admin/actions";
+import { saveCheckoutSettingsAction } from "@/app/admin/actions";
+import { KeyFields, type Keys } from "./key-fields";
 import type { CheckoutSettings } from "@/lib/checkout/config";
-import type { SecretKey } from "@/lib/checkout/secrets";
 import { Notice, useAction } from "./ui";
 
 const TABS = ["Pengiriman", "Pembayaran", "Lainnya"] as const;
-type KeyState = { source: "vercel" | "admin" | "none"; hint: string };
-type Keys = Record<SecretKey, KeyState>;
-
-const LABEL: Record<SecretKey, string> = {
-  MIDTRANS_SERVER_KEY: "Midtrans Server Key",
-  MIDTRANS_CLIENT_KEY: "Midtrans Client Key",
-  RAJAONGKIR_API_KEY: "RajaOngkir API Key",
-  LINCAH_API_TOKEN: "Lincah API Token",
-  LINCAH_PARTNER_ID: "Lincah Partner ID",
-  LINCAH_WEBHOOK_SECRET: "Lincah Webhook Secret",
-};
-
-/** Isian kunci API: hanya bisa ditulis; yang tersimpan tampil 4 karakter terakhirnya saja. */
-function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
-  const router = useRouter();
-  const { pending, msg, exec } = useAction();
-  const [vals, setVals] = useState<Partial<Record<SecretKey, string>>>({});
-  const save = (clear: SecretKey[] = []) =>
-    exec(() => saveSecretsAction(vals, clear), () => { setVals({}); router.refresh(); });
-  return (
-    <div className="space-y-3 rounded-lg bg-zinc-50 p-3 sm:col-span-2">
-      <p className="text-xs text-zinc-600">Kunci rahasia. Setelah disimpan tidak bisa dilihat lagi, hanya 4 karakter terakhir. Kosongkan bila tidak diubah.</p>
-      {names.map((k) => {
-        const st = keys[k];
-        return (
-          <div key={k}>
-            <label className="lbl text-xs" htmlFor={k}>{LABEL[k]}</label>
-            {st.source === "vercel" ? (
-              <p className="text-sm text-green-700">Diatur di Vercel (••••{st.hint}). Hapus dari Vercel dulu bila ingin mengisi di sini.</p>
-            ) : (
-              <div className="flex gap-2">
-                <input id={k} type="password" autoComplete="new-password" className="inp" value={vals[k] ?? ""}
-                  placeholder={st.source === "admin" ? `Tersimpan (••••${st.hint})` : "Belum diisi"}
-                  onChange={(e) => setVals((x) => ({ ...x, [k]: e.target.value }))} />
-                {st.source === "admin" && (
-                  <button type="button" className="btn-danger" disabled={pending}
-                    onClick={() => { if (confirm(`Hapus ${LABEL[k]}?`)) save([k]); }}>Hapus</button>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="flex items-center gap-3">
-        <button type="button" className="btn-2" disabled={pending || !Object.values(vals).some(Boolean)} onClick={() => save()}>
-          {pending ? "Menyimpan…" : "Simpan kunci"}
-        </button>
-        <div className="flex-1"><Notice msg={msg} /></div>
-      </div>
-    </div>
-  );
-}
-
 /** Cari kecamatan lewat endpoint checkout (penyedia ongkir aktif) lalu isi kode + label. */
 function DistrictPicker({ label, onPick }: { label: string; onPick: (code: string, label: string) => void }) {
   const [q, setQ] = useState("");

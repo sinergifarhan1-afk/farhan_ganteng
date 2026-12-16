@@ -2,14 +2,15 @@
 import { useState } from "react";
 import { saveSettingsAction } from "@/app/admin/actions";
 import { ImageUpload, Notice, Thumb, useAction } from "./ui";
+import { KeyFields, type Keys } from "./key-fields";
 
 type Voucher = { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null };
 type S = Record<string, unknown> & { vouchers: Voucher[]; banners: { image: string; link: string; title: string }[]; trust_badges: { title: string; text: string }[] };
 
-const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url"];
+const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url"];
 const TABS = ["Identitas", "Banner", "Voucher", "Penegasan", "Live & Membership"] as const;
 
-export function SettingsForm({ initial }: { initial: S }) {
+export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
   const [s, setS] = useState<S>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Identitas");
   const { pending, msg, exec } = useAction();
@@ -108,6 +109,14 @@ export function SettingsForm({ initial }: { initial: S }) {
 
         {tab === "Live & Membership" && (
           <div className="grid gap-4 sm:grid-cols-2">
+            <div><label className="lbl" htmlFor="live_source">Sumber Live</label>
+              <select id="live_source" className="inp" value={String(s.live_source)} onChange={(e) => set("live_source", e.target.value)}><option value="video">Video .mp4 (manual)</option><option value="youtube">YouTube Live (otomatis)</option></select>
+              <p className="hint">YouTube: pop-up muncul sendiri saat channel sedang live.</p></div>
+            {txt("yt_channel", "Channel YouTube", { hint: "Link channel atau @handle, mis. https://www.youtube.com/@reglowofficialindonesia" })}
+            <KeyFields keys={keys} names={["YOUTUBE_API_KEY"]} />
+            <div><label className="lbl" htmlFor="live_chat">Komentar di layar live</label>
+              <select id="live_chat" className="inp" value={String(s.live_chat)} onChange={(e) => set("live_chat", e.target.value)}><option value="web">Komentar website (dimoderasi di Sesi Live)</option><option value="youtube">Chat YouTube</option><option value="off">Tidak ada</option></select></div>
+            {txt("chat_badwords", "Kata yang ditolak di komentar", { area: true, hint: "Satu per baris atau pisah koma. Kata kasar umum sudah ditolak otomatis." })}
             {txt("live_url", "Link Live (Shopee/YouTube)", { type: "url" })}
             {txt("live_video", "Video .mp4 pop-up", { type: "url" })}
             <div><label className="lbl" htmlFor="live_offline">Saat tidak sedang live</label>
