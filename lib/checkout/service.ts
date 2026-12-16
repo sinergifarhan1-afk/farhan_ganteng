@@ -15,6 +15,8 @@ import {
 import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
+import { sendEvent, type MetaEvent } from "@/lib/meta/capi";
+import type { Pixel } from "@/lib/meta/pixels";
 
 export interface CheckoutDeps {
   db: Db;
@@ -27,6 +29,21 @@ export interface CheckoutDeps {
   shipping: ShippingProvider;
   midtrans: MidtransClient;
   lincah?: Pick<LincahClient, "createShipment" | "track">;
+  /** Meta Pixel terdaftar (dengan token, hanya server). */
+  pixels?: Pixel[];
+  /** Jalankan setelah respons dikirim (next/server `after`). Tanpa ini, CAPI tidak dikirim. */
+  defer?: (fn: () => Promise<void>) => void;
+  capiFetch?: typeof fetch;
+}
+
+/** Jadwalkan event CAPI setelah respons; membaca order terbaru saat dikirim. */
+function queueCapi(d: CheckoutDeps, orderId: number, events: MetaEvent[]): void {
+  if (!d.defer || !d.pixels?.length) return;
+  d.defer(async () => {
+    const o = await getOrder(d.db, orderId);
+    if (!o) return;
+    for (const e of events) await sendEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels: d.pixels ?? [] }, e, o);
+  });
 }
 
 export interface Reply { status: number; body: Record<string, unknown> }
@@ -45,7 +62,7 @@ const keepVoucher = (v: unknown) => !(v === false || v === 0 || v === "0" || v =
 
 const midtransReady = (s: CheckoutSecrets) => !!s.midtrans.serverKey && !!s.midtrans.clientKey;
 
-export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>): Promise<Reply> {
+export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>, client: { ip: string; ua: string } = { ip: "", ua: "" }): Promise<Reply> {
   if (str(input.website) !== "") return fail("Permintaan ditolak.");
 
   const name = oneLine(input.name, 100);
@@ -101,6 +118,18 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     if (v) utm[k] = v;
   }
 
+  // Data pelacakan Meta (dipakai lagi saat Purchase dikirim belakangan, mis. setelah lunas).
+  const known = new Set((d.pixels ?? []).map((p) => p.key));
+  const page = oneLine(input.page, 500);
+  const tracking = {
+    pixels: (Array.isArray(input.pixels) ? input.pixels : []).map((k) => oneLine(k, 40)).filter((k) => known.has(k)),
+    fbp: oneLine(input.fbp, 200),
+    fbc: oneLine(input.fbc, 300),
+    ip: client.ip.slice(0, 64),
+    ua: client.ua.slice(0, 400),
+    url: /^https?:\/\//.test(page) ? page : "",
+  };
+
   let order: OrderRow;
   try {
     order = await createOrder(d.db, {
@@ -110,7 +139,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       voucher_shipping: price.voucher_shipping, total: price.total, courier: rate.courier,
       courier_service: rate.service_name !== "" ? rate.service_name : rate.service,
       courier_label: `${rate.courier_name} ${rate.service_name}`.toUpperCase(),
-      payment_status: "pending", utm, tracking: {},
+      payment_status: "pending", utm, tracking,
     });
   } catch {
     return fail("Gagal menyimpan order. Coba lagi.", 500);
@@ -123,6 +152,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   if (isCod) {
     await updateOrder(d.db, order.id, { payment_status: "cod", payment_type: "cod" });
     await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
+    queueCapi(d, order.id, ["InitiateCheckout", "Purchase"]);
     return ok({ cod: true, order_code: order.order_code, total: price.total });
   }
 
@@ -135,6 +165,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     return fail("Gagal membuat pembayaran. Coba lagi atau hubungi admin.", 502);
   }
   await updateOrder(d.db, order.id, { snap_token: snap.token });
+  queueCapi(d, order.id, ["InitiateCheckout"]);
   await addLog(d.db, order.id, `Order dibuat, menunggu pembayaran${method ? ` (${PAY_METHODS[method].label})` : ""}.`, now);
   return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total });
 }
@@ -152,6 +183,12 @@ export function wibLabel(d: Date | string): string {
 export function payLabel(type: string): string {
   if (type === "cod") return "COD - Bayar di Tempat";
   return PAY_METHODS[type]?.label ?? type.replace(/_/g, " ").toUpperCase();
+}
+
+/** ID Pixel order (kosong = semua Pixel, seperti RGC_Meta::select). */
+function orderPixelIds(d: CheckoutDeps, order: OrderRow): string[] {
+  const keys = ((order.tracking ?? {}) as { pixels?: string[] }).pixels ?? [];
+  return (d.pixels ?? []).filter((p) => !keys.length || keys.includes(p.key)).map((p) => p.pixel_id);
 }
 
 export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply> {
@@ -196,7 +233,7 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
     voucher_shipping: order.voucher_shipping,
     service_fee: order.service_fee,
     total: order.total,
-    pixels: [],
+    pixels: orderPixelIds(d, order),
   });
 }
 
@@ -208,7 +245,10 @@ export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: st
       where id = $1 and payment_status <> 'paid' returning id`,
     [order.id, paymentType, now.toISOString()],
   );
-  if (changed.length) await addLog(d.db, order.id, `Pembayaran lunas (${paymentType}).`, now);
+  if (changed.length) {
+    await addLog(d.db, order.id, `Pembayaran lunas (${paymentType}).`, now);
+    queueCapi(d, order.id, ["Purchase"]);
+  }
   if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
 }
 

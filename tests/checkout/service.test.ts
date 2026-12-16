@@ -242,3 +242,50 @@ describe("kecamatan tujuan diikat ke hasil pencarian server", () => {
     expect((await getOrderByCode(db, String(r.body.order_code)))?.district_label).toBe("Tebet, Jakarta Selatan");
   });
 });
+
+describe("Meta CAPI dari alur order", () => {
+  function metaDeps() {
+    const queue: (() => Promise<void>)[] = [];
+    const sent: string[] = [];
+    const capiFetch = (async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(new URLSearchParams(String(init.body)).get("data")))[0].event_id);
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const d = deps({ pixels: [{ key: "bca", pixel_id: "1304364997462204", token: "TOK", test_code: "" }], defer: (fn) => { queue.push(fn); }, capiFetch });
+    const flush = async () => { while (queue.length) await queue.shift()!(); };
+    return { d, sent, flush };
+  }
+
+  it("COD: tracking disimpan, InitiateCheckout + Purchase dikirim setelah respons", async () => {
+    const { d, sent, flush } = metaDeps();
+    const r = await placeOrder(d, body({ pixels: ["bca", "palsu"], fbp: "fb.1.1.9", fbc: "fb.1.1.abc", page: "https://reglowindonesia.com/checkout?x=1" }), { ip: "9.9.9.9", ua: "UA-1" });
+    const code = String(r.body.order_code);
+    expect(sent).toEqual([]);
+    await flush();
+    expect(sent).toEqual([`IC-${code}`, `PUR-${code}`]);
+    const o = (await getOrderByCode(db, code))!;
+    expect(o.tracking).toEqual({ pixels: ["bca"], fbp: "fb.1.1.9", fbc: "fb.1.1.abc", ip: "9.9.9.9", ua: "UA-1", url: "https://reglowindonesia.com/checkout?x=1" });
+    expect((await orderStatus(d, code)).body.pixels).toEqual(["1304364997462204"]);
+  });
+
+  it("online: InitiateCheckout saat order, Purchase sekali walau notifikasi dobel", async () => {
+    const { d, sent, flush } = metaDeps();
+    const code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
+    await flush();
+    expect(sent).toEqual([`IC-${code}`]);
+    (d.midtrans.getStatus as ReturnType<typeof vi.fn>).mockResolvedValue({ transaction_status: "settlement", gross_amount: "175000.00", payment_type: "gopay" });
+    await handleMidtransNotify(d, notify(code, "175000.00"));
+    await handleMidtransNotify(d, notify(code, "175000.00"));
+    await flush();
+    expect(sent).toEqual([`IC-${code}`, `PUR-${code}`]);
+  });
+
+  it("CAPI gagal tidak menggagalkan order", async () => {
+    const { d, flush } = metaDeps();
+    d.capiFetch = (async () => { throw new Error("graph down"); }) as unknown as typeof fetch;
+    const r = await placeOrder(d, body());
+    expect(r.status).toBe(200);
+    await flush();
+    expect((await getOrderByCode(db, String(r.body.order_code)))!.log).toContain("Meta CAPI Purchase GAGAL ke Pixel bca: graph down");
+  });
+});

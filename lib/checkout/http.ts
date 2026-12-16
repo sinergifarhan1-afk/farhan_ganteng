@@ -64,7 +64,7 @@ export async function order(req: Request, ctx: HttpCtx): Promise<Response> {
   if (!(await throttle(ctx.db, "order", clientIp(req), 10, 600))) return fail("Terlalu banyak percobaan order. Coba lagi 10 menit lagi.", 429);
   const b = await body(req);
   if (!b) return fail("Permintaan tidak valid.");
-  return json(await placeOrder(await ctx.deps(), b));
+  return json(await placeOrder(await ctx.deps(), b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" }));
 }
 
 export async function status(req: Request, ctx: HttpCtx): Promise<Response> {

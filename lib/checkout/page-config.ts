@@ -16,10 +16,11 @@ interface CheckoutInput {
   products: Record<string, CheckoutProduct>;
   store: { vouchers?: unknown };
   now: Date;
+  pixels?: { key: string; id: string }[];
 }
 
 /** window.RGCS_CONFIG untuk rgcs.js (bentuk sama dengan RGC_Shopee::render). Kunci rahasia tidak pernah ikut. */
-export function checkoutConfig({ settings, secrets, products, store, now }: CheckoutInput) {
+export function checkoutConfig({ settings, secrets, products, store, now, pixels = [] }: CheckoutInput) {
   const payMethods: { key: string; label: string; group: string; desc: string }[] = [];
   if (settings.cod_enabled) payMethods.push({ key: "cod", label: "COD - Bayar di Tempat", group: "Bayar di Tempat", desc: "Bayar tunai ke kurir saat paket diterima" });
   if (secrets.midtrans.serverKey && secrets.midtrans.clientKey) {
@@ -37,7 +38,7 @@ export function checkoutConfig({ settings, secrets, products, store, now }: Chec
     cartKey: "rgt_cart",
     preselect: [] as string[],
     payMethods,
-    pixels: [] as { key: string; id: string }[],
+    pixels,
     feePercent: Math.max(0, Number(settings.service_fee_percent) || 0),
     vouchers: {
       tiers: productVouchers(store, now),

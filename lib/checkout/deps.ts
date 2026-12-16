@@ -1,4 +1,6 @@
 import "server-only";
+import { after } from "next/server";
+import { listPixels } from "@/lib/meta/pixels";
 import { db } from "@/lib/db/server";
 import { getSettings } from "@/lib/settings";
 import { mediaUrl } from "@/lib/store/media";
@@ -31,6 +33,9 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
     lincah: settings.shipping_provider === "lincah"
       ? lincah({ token: secrets.lincah.token, partnerId: secrets.lincah.partnerId, settings, db: conn })
       : undefined,
+    pixels: await listPixels(conn),
+    // Event Meta dikirim setelah respons ke pembeli, agar checkout tidak melambat.
+    defer: (fn) => after(fn),
   };
 }
 
