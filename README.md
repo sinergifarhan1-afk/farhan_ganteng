@@ -52,3 +52,36 @@ npm run build && npm start   # login admin@example.com / rahasia123
   - Foto diunduh bertahap otomatis. Kalau terputus, klik "Lanjutkan unduh foto".
   - Impor ulang tidak mengubah rating, terjual, label manual, atau status Live.
 - Setiap kali menyimpan, toko langsung diperbarui.
+
+## Checkout (Fase 2)
+
+Halaman: `/checkout` (dibuka dari keranjang toko lewat `?rg_items=id:qty,...`) dan `/terima-kasih?order=KODE`.
+Tampilannya memakai `public/checkout/rgcs.*` dan `rgct.*` dari plugin Reglow Checkout 1.14.0 apa adanya.
+
+Endpoint (bentuk JSON sama dengan REST plugin):
+
+| Endpoint | Fungsi |
+|---|---|
+| `GET /api/checkout/districts?q=` | cari kecamatan (RajaOngkir/Lincah) |
+| `POST /api/checkout/rates` | ongkir, dihitung di server |
+| `POST /api/checkout/order` | buat order (COD atau Midtrans Snap) |
+| `GET /api/checkout/order-status?code=` | status untuk halaman terima kasih |
+| `POST /api/checkout/midtrans-notify` | notifikasi Midtrans (signature + cek ulang status) |
+| `POST /api/checkout/lincah-webhook` | update pengiriman Lincah (header secret) |
+
+Environment Variables di Vercel (Production + Preview): `SITE_URL`, `MIDTRANS_PRODUCTION` (`yes`/`no`),
+`MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `RAJAONGKIR_API_KEY`, dan bila memakai Lincah:
+`LINCAH_API_TOKEN`, `LINCAH_PARTNER_ID`, `LINCAH_WEBHOOK_SECRET`. Setelah mengubah env, deploy ulang.
+
+Pengaturan non-rahasia ada di **Admin → Pengaturan Checkout** (penyedia ongkir, origin gudang, kurir,
+COD, biaya layanan, metode Midtrans, WhatsApp admin). Voucher diambil dari **Pengaturan Toko → Voucher**.
+
+Catatan:
+- Kode order berawalan `RGI` supaya tidak bentrok dengan order `RGL` dari reglowofficial.com di akun
+  Midtrans yang sama. URL notifikasi dikirim per transaksi (`X-Append-Notification`), jadi pengaturan
+  dashboard Midtrans tidak perlu diubah.
+- Tanpa kunci Midtrans, checkout tetap bisa COD saja.
+- Order dikelola di **Admin → Order**: cek status Midtrans, isi resi manual, atau kirim lewat Lincah.
+
+Cara uji: tambah produk ke keranjang → Checkout → isi alamat (cari kecamatan) → pilih kurir →
+pilih COD → Buat Pesanan → halaman terima kasih → order muncul di Admin → Order.
