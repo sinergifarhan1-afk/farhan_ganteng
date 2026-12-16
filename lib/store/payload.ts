@@ -4,8 +4,15 @@ import type { ImageRow, ProductRow, VariantRow } from "@/lib/db/types";
 import { getSettings } from "@/lib/settings";
 import { plain } from "@/lib/text";
 import { toStoreProduct } from "./product";
+import { pinnedSlug } from "@/lib/live/youtube";
 
-export interface PayloadOptions { baseUrl: string; mediaUrl: (path: string) => string; now: Date }
+export interface PayloadOptions {
+  baseUrl: string;
+  mediaUrl: (path: string) => string;
+  now: Date;
+  /** Kunci YouTube Data API tersedia (env atau admin); nilainya tidak pernah masuk payload. */
+  youtubeKey?: boolean;
+}
 
 interface Voucher { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null }
 
@@ -77,8 +84,18 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       rating: str(s.store_rating), followers: str(s.store_followers), videos: str(s.store_videos),
       stats: lines(s.store_stats), chat_url: str(s.chat_url), live_url: str(s.live_url), live_video: media(s.live_video),
     },
-    // Live real-time dibangun di Fase 3.
-    live: { source: "video", offline: str(s.live_offline), chat: false, web: false, feed: "", chat_api: "", viewer: "", pinned: "", endpoint: "" },
+    // Sama dengan RGT_Front::data. feed kosong: toko.js membaca komentar lewat chat_api (di-cache CDN).
+    live: {
+      source: str(s.live_source) === "youtube" && str(s.yt_channel).trim() !== "" && o.youtubeKey ? "youtube" : "video",
+      offline: str(s.live_offline),
+      chat: ["youtube", "yes"].includes(str(s.live_chat)),
+      web: str(s.live_chat) === "web",
+      feed: "",
+      chat_api: `${o.baseUrl}/api/live/chat`,
+      viewer: `${o.baseUrl}/api/live/viewer`,
+      pinned: await pinnedSlug(db),
+      endpoint: `${o.baseUrl}/api/live/status`,
+    },
     badge_all: badgeAll,
     home: `${o.baseUrl}/`,
     checkout_url: `${o.baseUrl}/checkout`,

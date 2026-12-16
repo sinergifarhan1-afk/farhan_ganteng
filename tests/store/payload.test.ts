@@ -79,3 +79,16 @@ test("varian, gambar, kategori, rutinitas, dan ulasan ikut", async () => {
   expect(d.routines[0].steps).toEqual([{ time: "pagi", step: "Serum", product: "serum", core: false }]);
   expect(d.reviews[0]).toMatchObject({ name: "R***a", rating: 5, product: "serum", photos: ["https://cdn.test/reviews/x.jpg"] });
 });
+
+test("blok live sama dengan RGT_Front::data", async () => {
+  expect((await payload()).live).toEqual({ source: "video", offline: "hide", chat: false, web: true, feed: "", chat_api: "https://reglow.test/api/live/chat", viewer: "https://reglow.test/api/live/viewer", pinned: "", endpoint: "https://reglow.test/api/live/status" });
+  await putSetting(db, "live_source", "youtube");
+  await putSetting(db, "yt_channel", "@reglowofficialindonesia");
+  await putSetting(db, "live_chat", "youtube");
+  expect((await payload()).live.source).toBe("video"); // tanpa kunci YouTube
+  const p = await buildStorePayload(db, { ...opts, baseUrl: "", youtubeKey: true });
+  expect([p.live.source, p.live.chat, p.live.web]).toEqual(["youtube", true, false]);
+  const id = await product({ slug: "serum", live: true });
+  await putSetting(db, "live_pinned", id);
+  expect((await payload()).live.pinned).toBe("serum");
+});
