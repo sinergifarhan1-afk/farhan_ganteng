@@ -1,0 +1,110 @@
+import { z } from "zod";
+import type { Db } from "@/lib/db/sql";
+import { putSetting } from "@/lib/settings";
+
+/** Pengaturan checkout non-rahasia. Default sama dengan plugin Reglow Checkout 1.14.0, kecuali ongkir default RajaOngkir. */
+export const CHECKOUT_DEFAULTS = {
+  shipping_provider: "rajaongkir" as "rajaongkir" | "lincah",
+  rajaongkir_couriers: "jne:jnt",
+  rajaongkir_origin_id: "",
+  rajaongkir_origin_label: "",
+  lincah_sandbox: true,
+  lincah_sender_type: "picked up" as "picked up" | "drop off",
+  lincah_couriers: "",
+  lincah_dimension_unit: "mm" as "mm" | "cm" | "m",
+  lincah_auto_ship: true,
+  origin_name: "",
+  origin_address_ref: "",
+  origin_district_code: "",
+  origin_district_name: "",
+  origin_contact_name: "",
+  origin_contact_phone: "",
+  origin_print_name: "Reglow Official",
+  origin_print_phone: "",
+  hide_services: "JTR, SPS",
+  cod_enabled: true,
+  service_fee_percent: 4,
+  eta_buffer: 1,
+  eta_buffer_remote: 3,
+  eta_remote_areas: "Papua, Maluku, Nusa Tenggara Timur",
+  eta_fallback: "1",
+  midtrans_enabled_payments: "",
+  midtrans_expiry_minutes: 1440,
+  admin_whatsapp: "",
+  thankyou_wa_text: "Halo admin, saya sudah order {kode}",
+};
+
+export type CheckoutSettings = typeof CHECKOUT_DEFAULTS;
+
+const text = z.string().trim().max(500);
+const bool = z.preprocess((v) => v === true || v === "1" || v === "true" || v === "yes", z.boolean());
+const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+
+export const checkoutSettingsSchema = z.object({
+  shipping_provider: z.enum(["rajaongkir", "lincah"]),
+  rajaongkir_couriers: text,
+  rajaongkir_origin_id: text,
+  rajaongkir_origin_label: text,
+  lincah_sandbox: bool,
+  lincah_sender_type: z.enum(["picked up", "drop off"]),
+  lincah_couriers: text,
+  lincah_dimension_unit: z.enum(["mm", "cm", "m"]),
+  lincah_auto_ship: bool,
+  origin_name: text,
+  origin_address_ref: text,
+  origin_district_code: text,
+  origin_district_name: text,
+  origin_contact_name: text,
+  origin_contact_phone: text,
+  origin_print_name: text,
+  origin_print_phone: text,
+  hide_services: text,
+  cod_enabled: bool,
+  service_fee_percent: z.coerce.number().min(0, "Biaya layanan tidak boleh negatif").max(50),
+  eta_buffer: int(0, 30),
+  eta_buffer_remote: int(0, 30),
+  eta_remote_areas: text,
+  eta_fallback: z.string().trim().regex(/^\d+(\s*-\s*\d+)?$/, "Format estimasi: angka atau rentang, mis. 1 atau 2-3"),
+  midtrans_enabled_payments: text,
+  midtrans_expiry_minutes: int(15, 10080),
+  admin_whatsapp: text,
+  thankyou_wa_text: text,
+}).partial().strict();
+
+export type CheckoutSettingsInput = z.input<typeof checkoutSettingsSchema>;
+
+const KEYS = Object.keys(CHECKOUT_DEFAULTS);
+
+export async function getCheckoutSettings(db: Db): Promise<CheckoutSettings> {
+  const rows = await db.query<{ key: string; value: unknown }>("select key, value from settings where key = any($1)", [KEYS]);
+  const out: Record<string, unknown> = { ...CHECKOUT_DEFAULTS };
+  for (const r of rows) out[r.key] = r.value;
+  return out as CheckoutSettings;
+}
+
+export async function saveCheckoutSettings(db: Db, input: CheckoutSettingsInput): Promise<void> {
+  const s = checkoutSettingsSchema.parse(input);
+  await db.tx(async (t) => {
+    for (const [k, v] of Object.entries(s)) await putSetting(t, k, v);
+  });
+}
+
+export interface CheckoutSecrets {
+  midtrans: { serverKey: string; clientKey: string; production: boolean };
+  rajaongkirKey: string;
+  lincah: { token: string; partnerId: string; webhookSecret: string };
+  siteUrl: string;
+}
+
+type Env = Record<string, string | undefined>;
+
+/** Kunci rahasia dari Environment Variables (hanya kode server). */
+export function checkoutSecrets(env: Env = process.env): CheckoutSecrets {
+  const v = (k: string) => (env[k] ?? "").trim();
+  return {
+    midtrans: { serverKey: v("MIDTRANS_SERVER_KEY"), clientKey: v("MIDTRANS_CLIENT_KEY"), production: v("MIDTRANS_PRODUCTION") === "yes" },
+    rajaongkirKey: v("RAJAONGKIR_API_KEY"),
+    lincah: { token: v("LINCAH_API_TOKEN"), partnerId: v("LINCAH_PARTNER_ID"), webhookSecret: v("LINCAH_WEBHOOK_SECRET") },
+    siteUrl: (v("SITE_URL") || "https://reglowindonesia.com").replace(/\/+$/, ""),
+  };
+}

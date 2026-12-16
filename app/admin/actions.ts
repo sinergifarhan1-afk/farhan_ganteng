@@ -8,6 +8,7 @@ import { db } from "@/lib/db/server";
 import { requireAdmin } from "@/lib/admin/session";
 import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/products";
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
+import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
 import { deleteCategory, saveCategory } from "@/lib/admin/categories";
 import { deleteRoutine, saveRoutine } from "@/lib/admin/routines";
 import { deleteReview, saveReview } from "@/lib/admin/reviews";
@@ -44,6 +45,7 @@ const files = async (list: File[]) => Promise.all(list.map(async (f) => ({ name:
 export const saveProductAction = async (input: ProductInput) => run(() => saveProduct(db(), input), "Produk disimpan.");
 export const deleteProductsAction = async (ids: number[]) => run(() => deleteProducts(db(), ids), "Produk dihapus.");
 export const saveSettingsAction = async (input: SettingsInput) => run(() => saveSettings(db(), input), "Pengaturan disimpan.");
+export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run(() => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
 export const saveCategoryAction = async (input: Parameters<typeof saveCategory>[1]) => run(() => saveCategory(db(), input), "Kategori disimpan.");
 export const deleteCategoryAction = async (id: number) => run(() => deleteCategory(db(), id).then(() => undefined), "Kategori dihapus.");
 export const saveRoutineAction = async (input: Parameters<typeof saveRoutine>[1]) => run(() => saveRoutine(db(), input), "Rutinitas disimpan.");

@@ -9,6 +9,7 @@ const ITEMS = [
   ["/admin/ulasan", "Ulasan"],
   ["/admin/impor", "Impor dari Shopee"],
   ["/admin/pengaturan", "Pengaturan Toko"],
+  ["/admin/pengaturan-checkout", "Pengaturan Checkout"],
 ] as const;
 
 export function Nav() {
@@ -16,7 +17,7 @@ export function Nav() {
   return (
     <nav className="flex flex-col gap-1">
       {ITEMS.map(([href, label]) => {
-        const on = path.startsWith(href);
+        const on = path === href || path.startsWith(href + "/");
         return (
           <Link key={href} href={href} className={`rounded-md px-3 py-2 text-sm ${on ? "bg-brand/10 font-medium text-brand" : "text-zinc-700 hover:bg-zinc-100"}`}>
             {label}
