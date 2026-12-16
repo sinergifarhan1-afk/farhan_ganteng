@@ -1865,6 +1865,32 @@
   var navCount = 0;
   window.addEventListener('hashchange', function () { navCount++; render(); });
 
+  // Pengunjung yang langsung masuk ke halaman produk/keranjang (mis. dari iklan) tidak punya riwayat
+  // toko, jadi tombol/gestur "kembali" HP menutup website. Sisipkan halaman depan toko di riwayat
+  // sebelum halaman ini, supaya "kembali" membuka halaman depan toko.
+  // Dilakukan saat sentuhan/klik pertama: Chrome & browser turunannya melewati entri riwayat yang
+  // dibuat tanpa interaksi pengguna, jadi kalau dibuat saat halaman dimuat, entri itu tidak berguna.
+  (function seedHomeHistory() {
+    var route = function () { return (location.hash || '#/').replace(/^#\/?/, ''); };
+    if (!route() || !window.history || !history.pushState) return;
+    if (history.state && history.state.rgtHome) return; // sudah pernah disisipkan (mis. setelah reload)
+    var done = false;
+    var events = ['pointerup', 'touchend', 'mousedown', 'keydown'];
+    function seed() {
+      if (done) return;
+      done = true;
+      events.forEach(function (ev) { document.removeEventListener(ev, seed, true); });
+      if (!route() || navCount > 0) return; // sudah pindah halaman di dalam toko: riwayat toko sudah ada
+      var here = location.href;
+      try {
+        history.replaceState({ rgtHome: 1 }, '', location.pathname + location.search + '#/');
+        history.pushState({ rgtHome: 1 }, '', here);
+        navCount = 1; // tombol kembali di header memakai history.back()
+      } catch (e) { /* abaikan */ }
+    }
+    events.forEach(function (ev) { document.addEventListener(ev, seed, true); });
+  })();
+
   setInterval(function () {
     var els = app.querySelectorAll('[data-end]');
     var expired = false;
