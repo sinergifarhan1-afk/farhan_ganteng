@@ -1,0 +1,87 @@
+/** Handler HTTP /api/checkout/* yang bisa dites tanpa Next (deps disuntik). Bentuk JSON sama dengan REST plugin. */
+import type { Db } from "@/lib/db/sql";
+import { throttle } from "./orders";
+import { buildLines, packageFromLines } from "./pricing";
+import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
+import { getRates, ShippingError } from "./shipping";
+
+export interface HttpCtx { db: Db; deps: () => Promise<CheckoutDeps> }
+
+const json = (r: Reply) => Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
+const fail = (message: string, status = 400) => json({ status, body: { success: false, message } });
+
+export function clientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for") ?? "";
+  return (fwd.split(",")[0] || req.headers.get("x-real-ip") || "0.0.0.0").trim().slice(0, 64);
+}
+
+const TOO_MANY = "Terlalu banyak permintaan, coba lagi sebentar.";
+
+async function body(req: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const b = await req.json();
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function districts(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "dist", clientIp(req), 120, 600))) return fail(TOO_MANY, 429);
+  const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100);
+  const d = await ctx.deps();
+  try {
+    return json({ status: 200, body: { success: true, data: await d.shipping.searchDistricts(q) } });
+  } catch (e) {
+    const detail = e instanceof ShippingError ? ` (${e.message})` : "";
+    return fail(`Gagal mencari kecamatan. Coba lagi.${detail}`, 502);
+  }
+}
+
+export async function rates(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "rates", clientIp(req), 60, 600))) return fail(TOO_MANY, 429);
+  const b = await body(req);
+  if (!b) return fail("Permintaan tidak valid.");
+  const d = await ctx.deps();
+  const district = String(b.district_code ?? "").trim().slice(0, 30);
+  const label = String(b.district_label ?? "").trim().slice(0, 255);
+  const lines = buildLines(d.products, b.items);
+  if (!district || !lines.length) return fail("Pilih produk dan kecamatan tujuan dulu.");
+  const pkg = packageFromLines(lines, d.settings.lincah_dimension_unit);
+  try {
+    const list = await getRates(d.shipping, d.settings, district, pkg, label);
+    if (!list.length) return fail("Belum ada kurir yang melayani alamat ini.", 404);
+    return json({ status: 200, body: { success: true, data: list, weight_grams: pkg.weight_grams } });
+  } catch (e) {
+    return fail(`Gagal mengambil ongkir: ${e instanceof ShippingError ? e.message : "coba lagi"}`, 502);
+  }
+}
+
+export async function order(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "order", clientIp(req), 10, 600))) return fail("Terlalu banyak percobaan order. Coba lagi 10 menit lagi.", 429);
+  const b = await body(req);
+  if (!b) return fail("Permintaan tidak valid.");
+  return json(await placeOrder(await ctx.deps(), b));
+}
+
+export async function status(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "status", clientIp(req), 240, 600))) return fail(TOO_MANY, 429);
+  return json(await orderStatus(await ctx.deps(), new URL(req.url).searchParams.get("code") ?? ""));
+}
+
+export async function midtransNotify(req: Request, ctx: HttpCtx): Promise<Response> {
+  return json(await handleMidtransNotify(await ctx.deps(), await body(req)));
+}
+
+/** Secret dari header x-lincah-webhook-secret / x-webhook-secret / Bearer / ?secret (sama dengan plugin). */
+export function lincahSecret(req: Request): string {
+  const h = req.headers;
+  const auth = h.get("authorization") ?? "";
+  return h.get("x-lincah-webhook-secret") || h.get("x-webhook-secret")
+    || (/^bearer /i.test(auth) ? auth.slice(7).trim() : "")
+    || new URL(req.url).searchParams.get("secret") || "";
+}
+
+export async function lincahWebhook(req: Request, ctx: HttpCtx): Promise<Response> {
+  return json(await handleLincahWebhook(await ctx.deps(), await body(req), lincahSecret(req)));
+}
