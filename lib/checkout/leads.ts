@@ -137,7 +137,7 @@ export async function saveLead(
   await db.query(
     `insert into checkout_leads (lead_id, customer_name, customer_phone, customer_email, address, district_label, note,
                                  items, subtotal, utm, ip, ua, status, order_code)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9, $10::text::jsonb, $11, $12, $13, $14)
      on conflict (lead_id) do update set
        customer_name = excluded.customer_name, customer_phone = excluded.customer_phone,
        customer_email = excluded.customer_email, address = excluded.address,
