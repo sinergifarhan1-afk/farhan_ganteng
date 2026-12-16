@@ -1,5 +1,6 @@
 /** Handler HTTP /api/checkout/* yang bisa dites tanpa Next (deps disuntik). Bentuk JSON sama dengan REST plugin. */
 import type { Db } from "@/lib/db/sql";
+import { saveLead } from "./leads";
 import { throttle } from "./orders";
 import { buildLines, packageFromLines } from "./pricing";
 import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
@@ -65,6 +66,16 @@ export async function order(req: Request, ctx: HttpCtx): Promise<Response> {
   const b = await body(req);
   if (!b) return fail("Permintaan tidak valid.");
   return json(await placeOrder(await ctx.deps(), b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" }));
+}
+
+/** Simpan otomatis formulir checkout (calon pembeli). Selalu 200 kecuali batas/permintaan rusak: pembeli tidak melihat hasilnya. */
+export async function lead(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "lead", clientIp(req), 60, 600))) return fail(TOO_MANY, 429);
+  const b = await body(req);
+  if (!b) return fail("Permintaan tidak valid.");
+  const d = await ctx.deps();
+  const r = await saveLead(ctx.db, d.products, b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" });
+  return json({ status: 200, body: { success: true, saved: r.saved } });
 }
 
 export async function status(req: Request, ctx: HttpCtx): Promise<Response> {

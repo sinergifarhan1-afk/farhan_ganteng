@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   ["/admin/order", "Order"],
+  ["/admin/calon-pembeli", "Calon Pembeli"],
   ["/admin/produk", "Produk"],
   ["/admin/sesi-live", "Sesi Live"],
   ["/admin/kategori", "Kategori"],

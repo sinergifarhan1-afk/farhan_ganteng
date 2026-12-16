@@ -27,6 +27,7 @@ async function Checkout() {
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />
       <div dangerouslySetInnerHTML={{ __html: CHECKOUT_HTML }} />
       <Script src="/checkout/rgcs.js" strategy="afterInteractive" />
+      <Script src="/checkout/lead.js" strategy="afterInteractive" />
     </>
   );
 }

@@ -12,6 +12,7 @@ import {
 import {
   buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
 } from "./pricing";
+import { markLeadsOrdered } from "./leads";
 import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
@@ -143,6 +144,13 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     });
   } catch {
     return fail("Gagal menyimpan order. Coba lagi.", 500);
+  }
+
+  // Calon pembeli dengan nomor sama jadi "jadi beli". Gagal di sini tidak boleh menggagalkan order.
+  try {
+    await markLeadsOrdered(d.db, phone, order.order_code);
+  } catch {
+    /* abaikan */
   }
 
   if (price.voucher_code && price.voucher_product > 0) {

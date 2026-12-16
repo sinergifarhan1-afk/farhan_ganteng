@@ -40,3 +40,9 @@ test("anon tidak bisa membaca atau menulis order", async () => {
   await expect(asAnon(() => pg.query("insert into orders (order_code, customer_name, customer_phone, address, district_code, items) values ('RGI-Y','A','08','a','1','[]')"))).rejects.toThrow(/permission denied/);
   await expect(asAnon(() => pg.query("select * from api_cache"))).rejects.toThrow(/permission denied/);
 });
+
+test("anon tidak bisa membaca atau menulis calon pembeli", async () => {
+  await pg.exec(`insert into checkout_leads (lead_id, customer_phone) values ('lead-rls-0000000001', '081234567890')`);
+  await expect(asAnon(() => pg.query("select * from checkout_leads"))).rejects.toThrow(/permission denied/);
+  await expect(asAnon(() => pg.query("insert into checkout_leads (lead_id) values ('lead-rls-0000000002')"))).rejects.toThrow(/permission denied/);
+});

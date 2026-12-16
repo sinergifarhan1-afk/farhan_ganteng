@@ -13,6 +13,7 @@ import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout
 import { checkoutDeps } from "@/lib/checkout/deps";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
+import { setLeadContacted } from "@/lib/checkout/leads";
 import { pinProduct, saveLiveSession } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
 import { adminFeed, blockAuthor, clearChat, deleteComment, hostReply } from "@/lib/live/chat";
@@ -78,6 +79,8 @@ export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<Retu
 export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run(() => savePixel(db(), input), "Pixel disimpan.");
 export const deletePixelAction = async (key: string) => run(() => deletePixel(db(), key), "Pixel dihapus.");
 export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run(() => setShipping(db(), id, input), "Pengiriman disimpan.");
+export const setLeadContactedAction = async (id: number, contacted: boolean) =>
+  run(() => setLeadContacted(db(), id, contacted), contacted ? "Ditandai sudah dihubungi." : "Ditandai belum dihubungi.");
 export const syncMidtransAction = async (id: number) => run(async () => syncMidtrans(await checkoutDeps(), id));
 export const shipLincahAction = async (id: number) => run(async () => shipLincah(await checkoutDeps(), id));
 export const trackLincahAction = async (id: number) => run(async () => trackLincah(await checkoutDeps(), id));

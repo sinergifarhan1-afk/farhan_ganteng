@@ -1,0 +1,165 @@
+/**
+ * Calon pembeli: formulir checkout yang sudah diisi disimpan otomatis (sebelum "Buat Pesanan"),
+ * lalu ditandai "jadi beli" begitu order dengan nomor WhatsApp yang sama masuk.
+ */
+import type { Db } from "@/lib/db/sql";
+import { buildLines, normalizePhone, type CheckoutProduct } from "./pricing";
+
+export type LeadStatus = "open" | "contacted" | "ordered";
+export const LEAD_STATUSES: LeadStatus[] = ["open", "contacted", "ordered"];
+
+export interface LeadItem { id: string; name: string; price: number; qty: number }
+
+export interface LeadRow {
+  id: number;
+  lead_id: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  address: string;
+  district_label: string;
+  note: string;
+  items: LeadItem[];
+  subtotal: number;
+  status: LeadStatus;
+  order_code: string;
+  utm: Record<string, string>;
+  created_at: Date;
+  updated_at: Date;
+}
+
+/** Order dengan nomor WhatsApp sama dalam rentang ini dianggap berasal dari calon pembeli yang sama. */
+const MATCH_HOURS = 48;
+
+const str = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
+const oneLine = (v: unknown, max: number) => str(v, max).replace(/\s+/g, " ");
+
+function row(r: Record<string, unknown>): LeadRow {
+  return { ...r, id: Number(r.id), subtotal: Number(r.subtotal) } as unknown as LeadRow;
+}
+
+export type SaveLeadResult = { saved: true } | { saved: false; reason: string };
+
+/** Simpan / perbarui data formulir. Hanya disimpan bila nomor WhatsApp valid (tanpa itu tidak bisa dihubungi). */
+export async function saveLead(
+  db: Db,
+  products: Record<string, CheckoutProduct>,
+  input: Record<string, unknown>,
+  client: { ip: string; ua: string },
+): Promise<SaveLeadResult> {
+  if (str(input.website, 200) !== "") return { saved: false, reason: "honeypot" };
+  const leadId = str(input.lead_id, 64);
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(leadId)) return { saved: false, reason: "lead_id" };
+  const phone = normalizePhone(input.phone);
+  if (!/^08\d{7,12}$/.test(phone)) return { saved: false, reason: "phone" };
+
+  const items: LeadItem[] = buildLines(products, input.items).map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty }));
+  const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
+  const utm: Record<string, string> = {};
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "ttclid"]) {
+    const v = oneLine(input[k], 300);
+    if (v) utm[k] = v;
+  }
+
+  const v = {
+    name: oneLine(input.name, 100),
+    email: oneLine(input.email, 100),
+    address: str(input.address, 500),
+    district: oneLine(input.district_label, 255),
+    note: str(input.note, 500),
+  };
+
+  // Sudah ada order dengan nomor ini baru-baru ini: langsung tercatat "jadi beli".
+  const [ord] = await db.query<{ order_code: string }>(
+    `select order_code from orders where customer_phone = $1 and created_at > now() - make_interval(hours => $2)
+      order by id desc limit 1`,
+    [phone, MATCH_HOURS],
+  );
+
+  await db.query(
+    `insert into checkout_leads (lead_id, customer_name, customer_phone, customer_email, address, district_label, note,
+                                 items, subtotal, utm, ip, ua, status, order_code)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::jsonb, $11, $12, $13, $14)
+     on conflict (lead_id) do update set
+       customer_name = excluded.customer_name, customer_phone = excluded.customer_phone,
+       customer_email = excluded.customer_email, address = excluded.address,
+       district_label = excluded.district_label, note = excluded.note,
+       items = case when jsonb_array_length(excluded.items) > 0 then excluded.items else checkout_leads.items end,
+       subtotal = case when jsonb_array_length(excluded.items) > 0 then excluded.subtotal else checkout_leads.subtotal end,
+       utm = checkout_leads.utm || excluded.utm, ip = excluded.ip, ua = excluded.ua,
+       -- Order lama (lebih dari MATCH_HOURS) di perangkat yang sama: ini belanja baru, mulai lagi dari "belum beli".
+       status = case when excluded.status = 'ordered' then 'ordered'
+                     when checkout_leads.status = 'ordered' then 'open' else checkout_leads.status end,
+       order_code = case when excluded.status = 'ordered' then excluded.order_code
+                         when checkout_leads.status = 'ordered' then '' else checkout_leads.order_code end,
+       created_at = case when checkout_leads.status = 'ordered' then now() else checkout_leads.created_at end,
+       updated_at = now()
+     where checkout_leads.status <> 'ordered' or checkout_leads.updated_at < now() - make_interval(hours => $15)`,
+    [
+      leadId, v.name, phone, v.email, v.address, v.district, v.note, JSON.stringify(items), subtotal, JSON.stringify(utm),
+      client.ip.slice(0, 64), client.ua.slice(0, 400), ord ? "ordered" : "open", ord?.order_code ?? "", MATCH_HOURS,
+    ],
+  );
+  return { saved: true };
+}
+
+/** Dipanggil setelah order tersimpan: calon pembeli dengan nomor sama ditandai "jadi beli". */
+export async function markLeadsOrdered(db: Db, phone: string, orderCode: string): Promise<number> {
+  const rows = await db.query(
+    `update checkout_leads set status = 'ordered', order_code = $2, updated_at = now()
+      where customer_phone = $1 and status <> 'ordered' and updated_at > now() - make_interval(hours => $3)
+      returning id`,
+    [normalizePhone(phone), orderCode, MATCH_HOURS],
+  );
+  return rows.length;
+}
+
+export interface LeadQuery { status?: string; search?: string; page?: number; perPage?: number }
+
+export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number; rows: LeadRow[] }> {
+  const where: string[] = ["true"];
+  const params: unknown[] = [];
+  if (q.status && (LEAD_STATUSES as string[]).includes(q.status)) { params.push(q.status); where.push(`status = $${params.length}`); }
+  if (q.search) {
+    params.push(`%${q.search.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
+    const n = params.length;
+    where.push(`(customer_name ilike $${n} or customer_phone ilike $${n} or address ilike $${n} or district_label ilike $${n} or order_code ilike $${n})`);
+  }
+  const w = where.join(" and ");
+  const perPage = Math.max(1, Math.trunc(q.perPage ?? 30));
+  const page = Math.max(1, Math.trunc(q.page ?? 1));
+  const [c] = await db.query<{ n: number }>(`select count(*)::int n from checkout_leads where ${w}`, params);
+  const rows = await db.query(
+    `select id, lead_id, customer_name, customer_phone, customer_email, address, district_label, note, items, subtotal,
+            status, order_code, utm, created_at, updated_at
+       from checkout_leads where ${w} order by updated_at desc, id desc limit ${perPage} offset ${(page - 1) * perPage}`,
+    params,
+  );
+  return { total: Number(c.n), rows: rows.map(row) };
+}
+
+/** Jumlah per status, 30 hari terakhir (untuk kartu ringkasan admin). */
+export async function leadStats(db: Db): Promise<Record<LeadStatus, number>> {
+  const [r] = await db.query<Record<LeadStatus, number>>(
+    `select count(*) filter (where status = 'open')::int open,
+            count(*) filter (where status = 'contacted')::int contacted,
+            count(*) filter (where status = 'ordered')::int ordered
+       from checkout_leads where updated_at > now() - interval '30 days'`,
+  );
+  return { open: Number(r.open), contacted: Number(r.contacted), ordered: Number(r.ordered) };
+}
+
+/** Admin menandai sudah / belum dihubungi. Status "jadi beli" tidak bisa diubah manual. */
+export async function setLeadContacted(db: Db, id: number, contacted: boolean): Promise<void> {
+  const rows = await db.query(
+    `update checkout_leads set status = $2 where id = $1 and status <> 'ordered' returning id`,
+    [id, contacted ? "contacted" : "open"],
+  );
+  if (!rows.length) throw new Error("Calon pembeli tidak ditemukan atau sudah jadi beli.");
+}
+
+/** Link WhatsApp (wa.me) dari nomor 08xx. */
+export function waLink(phone: string, text = ""): string {
+  const n = normalizePhone(phone).replace(/^0/, "62");
+  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
