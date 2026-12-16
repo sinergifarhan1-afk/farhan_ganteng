@@ -3,6 +3,9 @@ import Script from "next/script";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { cachedStore } from "@/lib/store/cached";
+import { db } from "@/lib/db/server";
+import { publicPixels } from "@/lib/meta/pixels";
+import { MetaPixel } from "@/components/meta-pixel";
 
 export const metadata: Metadata = {
   title: "Reglow Indonesia Official Store",
@@ -13,12 +16,14 @@ export const metadata: Metadata = {
 async function Store() {
   await connection();
   const { json, accent } = await cachedStore();
+  const pixels = (await publicPixels(db())).map((p) => p.id);
   return (
     <>
       <div className="rgt-app" id="rgt-app" style={{ ["--rgt-accent" as string]: accent }}>
         <div className="rgt-loading">Memuat toko…</div>
       </div>
       <script type="application/json" id="rgt-data" dangerouslySetInnerHTML={{ __html: json }} />
+      <MetaPixel ids={pixels} />
       <Script src="/store/toko.js" strategy="afterInteractive" />
     </>
   );

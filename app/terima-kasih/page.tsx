@@ -7,6 +7,8 @@ import { getCheckoutSettings } from "@/lib/checkout/config";
 import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { THANKYOU_HTML } from "@/lib/checkout/markup";
 import { safeJson, thankyouConfig } from "@/lib/checkout/page-config";
+import { publicPixels } from "@/lib/meta/pixels";
+import { MetaPixel } from "@/components/meta-pixel";
 
 export const metadata: Metadata = { title: "Status Pesanan | Reglow Indonesia", robots: { index: false, follow: false } };
 
@@ -18,6 +20,7 @@ async function Thankyou() {
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCT_CONFIG=${safeJson(cfg)};` }} />
       <div dangerouslySetInnerHTML={{ __html: THANKYOU_HTML }} />
+      <MetaPixel ids={(await publicPixels(conn)).map((p) => p.id)} />
       <Script src="/checkout/rgct.js" strategy="afterInteractive" />
     </>
   );
