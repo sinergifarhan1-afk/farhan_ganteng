@@ -16,8 +16,24 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const tab = TABS.some(([k]) => k === sp.status) ? (sp.status as string) : "open";
   const page = Math.max(1, Number(sp.page) || 1);
   const conn = db();
-  const st = await leadStats(conn);
-  const { total, rows } = await queryLeads(conn, { status: tab === "all" ? "" : tab, search: sp.q?.trim(), page, perPage: PER_PAGE });
+  let st: Awaited<ReturnType<typeof leadStats>>;
+  let res: Awaited<ReturnType<typeof queryLeads>>;
+  try {
+    st = await leadStats(conn);
+    res = await queryLeads(conn, { status: tab === "all" ? "" : tab, search: sp.q?.trim(), page, perPage: PER_PAGE });
+  } catch (e) {
+    // Tampilkan kode error database (tanpa detail koneksi) supaya penyebabnya bisa dilacak.
+    const err = e as { code?: string; message?: string };
+    return (
+      <div>
+        <h1 className="mb-3 text-2xl font-bold">Calon Pembeli</h1>
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+          Data calon pembeli belum bisa dibaca. Kode: {err.code ?? "unknown"}. {String(err.message ?? "").slice(0, 200)}
+        </p>
+      </div>
+    );
+  }
+  const { total, rows } = res;
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const href = (o: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
