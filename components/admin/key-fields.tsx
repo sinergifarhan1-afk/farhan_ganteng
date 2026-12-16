@@ -39,7 +39,9 @@ export function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
               <div className="flex gap-2">
                 <input id={k} type="password" autoComplete="new-password" className="inp" value={vals[k] ?? ""}
                   placeholder={st.source === "admin" ? `Tersimpan (••••${st.hint})` : "Belum diisi"}
-                  onChange={(e) => setVals((x) => ({ ...x, [k]: e.target.value }))} />
+                  onChange={(e) => setVals((x) => ({ ...x, [k]: e.target.value }))}
+                  // Kolom ini ada di dalam form pengaturan: Enter menyimpan kunci, bukan form luar.
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (vals[k]) save(); } }} />
                 {st.source === "admin" && (
                   <button type="button" className="btn-danger" disabled={pending}
                     onClick={() => { if (confirm(`Hapus ${LABEL[k]}?`)) save([k]); }}>Hapus</button>
@@ -49,6 +51,9 @@ export function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
           </div>
         );
       })}
+      {Object.values(vals).some(Boolean) && (
+        <p role="alert" className="text-xs font-medium text-amber-800">Kunci belum disimpan. Klik <strong>Simpan kunci</strong> (tombol Simpan Pengaturan tidak menyimpan kunci).</p>
+      )}
       <div className="flex items-center gap-3">
         <button type="button" className="btn-2" disabled={pending || !Object.values(vals).some(Boolean)} onClick={() => save()}>
           {pending ? "Menyimpan…" : "Simpan kunci"}
