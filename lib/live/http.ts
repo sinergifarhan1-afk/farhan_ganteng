@@ -2,6 +2,7 @@
 import { createHmac } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
 import { clientIp } from "@/lib/checkout/http";
+import { throttle } from "@/lib/checkout/orders";
 import { beat, feed, postComment, type ChatDeps } from "./chat";
 import type { LiveStatus } from "./youtube";
 
@@ -32,6 +33,8 @@ export async function getChat(_req: Request, ctx: LiveCtx): Promise<Response> {
 }
 
 export async function postChat(req: Request, ctx: LiveCtx): Promise<Response> {
+  // Batas per IP: hash IP+UA bisa diakali dengan mengganti User-Agent, IP tidak (Vercel menimpa x-forwarded-for).
+  if (!(await throttle(ctx.db, "chat", clientIp(req), 20, 60))) return json({ message: "Tunggu sebentar sebelum mengirim lagi." }, 429, NO_STORE);
   let body: Record<string, unknown> = {};
   try {
     const b = await req.json();
@@ -43,6 +46,7 @@ export async function postChat(req: Request, ctx: LiveCtx): Promise<Response> {
 }
 
 export async function postViewer(req: Request, ctx: LiveCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "viewer", clientIp(req), 60, 60))) return json({ ok: false }, 429, NO_STORE);
   let id: unknown = "";
   try { id = (await req.formData()).get("id"); } catch { /* bukan form */ }
   return json(await beat(await ctx.chat(), id), 200, NO_STORE);

@@ -52,3 +52,18 @@ describe("/api/live", () => {
     expect(visitorHash("garam", "1.2.3.5", "UA")).not.toBe(a);
   });
 });
+
+describe("batas per IP (ganti User-Agent tidak lolos)", () => {
+  it("komentar: maks 20 per menit per IP walau UA berganti", async () => {
+    const send = (i: number) => postChat(req("POST", JSON.stringify({ name: "Spam", text: `isi ${i}` }), { "content-type": "application/json", "user-agent": `UA-${i}` }), ctx);
+    for (let i = 0; i < 20; i++) expect((await send(i)).status).toBe(200);
+    const r = await send(99);
+    expect([r.status, (await r.json()).message]).toEqual([429, "Tunggu sebentar sebelum mengirim lagi."]);
+  });
+  it("penonton: maks 60 sinyal per menit per IP", async () => {
+    const beatReq = (id: string) => { const fd = new FormData(); fd.set("id", id); return new Request("https://x/api/live/viewer", { method: "POST", body: fd, headers: { "x-forwarded-for": "9.9.9.9" } }); };
+    for (let i = 0; i < 60; i++) expect((await (await postViewer(beatReq(`viewer${String(i).padStart(4, "0")}`), ctx)).json()).ok).toBe(true);
+    const r = await postViewer(beatReq("viewer0009"), ctx);
+    expect([r.status, await r.json()]).toEqual([429, { ok: false }]);
+  });
+});

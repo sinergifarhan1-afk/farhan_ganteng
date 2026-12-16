@@ -84,3 +84,12 @@ describe("cache & throttle", () => {
     expect(await throttle(db, "order", "2.2.2.2", 2, 600)).toBe(true);
   });
 });
+
+describe("pembersihan api_cache", () => {
+  it("hapus baris kedaluwarsa > 1 jam, sisakan yang masih berlaku", async () => {
+    const { pruneCache } = await import("@/lib/checkout/orders");
+    await db.query("insert into api_cache (key, value, expires_at) values ('lama', 'true', now() - interval '2 hours'), ('baru', 'true', now() - interval '10 minutes'), ('yt_last', '{}', now() + interval '30 days')");
+    await pruneCache(db);
+    expect((await db.query<{ key: string }>("select key from api_cache order by key")).map((r) => r.key)).toEqual(["baru", "yt_last"]);
+  });
+});

@@ -182,6 +182,7 @@ export async function cacheSet(db: Db, key: string, value: unknown, ttlSeconds: 
      on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at`,
     [key, JSON.stringify(value), ttlSeconds],
   );
+  if (Math.random() < 0.02) await pruneCache(db);
 }
 
 /** Batas request per IP dalam jendela waktu tetap. True = boleh lanjut. */
@@ -216,4 +217,9 @@ export async function cacheClaim(db: Db, key: string, seconds: number): Promise<
     [key, seconds],
   );
   return rows.length > 0;
+}
+
+/** Buang baris api_cache yang sudah kedaluwarsa lebih dari 1 jam (kunci jeda, cache ongkir lama). */
+export async function pruneCache(db: Db): Promise<void> {
+  await db.query("delete from api_cache where expires_at < now() - interval '1 hour'");
 }

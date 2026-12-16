@@ -4,6 +4,7 @@
  */
 import type { Db } from "@/lib/db/sql";
 import { putSetting } from "@/lib/settings";
+import { pruneCache } from "@/lib/checkout/orders";
 
 const KEEP = 80;
 const MAXLEN = 150;
@@ -91,6 +92,7 @@ async function cooldown(d: ChatDeps, who: string, seconds: number): Promise<bool
      on conflict (key) do update set expires_at = excluded.expires_at where api_cache.expires_at <= $3 returning key`,
     [`chat_rl_${who}`, new Date(now.getTime() + seconds * 1000).toISOString(), now.toISOString()],
   );
+  if (Math.random() < 0.02) await pruneCache(d.db);
   return rows.length > 0;
 }
 
