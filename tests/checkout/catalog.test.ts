@@ -59,3 +59,12 @@ test("berat cadangan: weight_default x jumlah produk di SKU", async () => {
   const p = await checkoutProducts(db, now, media);
   expect([p["shp-41"].weight, p["shp-42"].weight, p["shp-43"].weight]).toEqual([400, 400, 200]);
 });
+
+test("berat varian menang atas berat produk; varian tanpa berat pakai berat produk", async () => {
+  const a = await product({ name: "Lotion", weight: 300 });
+  await variant(a, { name: "50ml", weight: 80, shopee_variation_id: "51", position: 0 });
+  await variant(a, { name: "180ml", weight: 200, shopee_variation_id: "52", position: 1 });
+  await variant(a, { name: "Lain", shopee_variation_id: "53", position: 2 });
+  const p = await checkoutProducts(db, now, media);
+  expect([p["shp-51"].weight, p["shp-52"].weight, p["shp-53"].weight]).toEqual([80, 200, 300]);
+});

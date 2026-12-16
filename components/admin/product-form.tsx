@@ -5,7 +5,7 @@ import { deleteProductsAction, saveProductAction } from "@/app/admin/actions";
 import { fromJakartaInput } from "@/lib/time";
 import { ImageUpload, Notice, slugify, Thumb, useAction } from "./ui";
 
-type Variant = { id?: number; name: string; price: number | null; stock: number | null; sku?: string | null; shopee_variation_id?: string | null };
+type Variant = { id?: number; name: string; price: number | null; stock: number | null; weight?: number | null; sku?: string | null; shopee_variation_id?: string | null };
 export type ProductFormValue = {
   id?: number; name: string; slug: string; status: "publish" | "draft"; excerpt?: string | null; description?: string | null;
   price: number; price_original: number; stock: number | null; weight: number | null; flash_price: number; flash_end: string | null;
@@ -90,10 +90,11 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
         {!v.variants.length && <p className="text-sm text-zinc-500">Tanpa varian. ID checkout produk: <code>{v.rgc_id || "—"}</code></p>}
         <div className="space-y-2">
           {v.variants.map((x, i) => (
-            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[1fr_140px_100px_1fr_auto]">
+            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[1fr_140px_100px_110px_1fr_auto]">
               <div><label className="lbl text-xs">Nama varian</label><input className="inp" required value={x.name} onChange={(e) => setVariant(i, { name: e.target.value })} /></div>
               <div><label className="lbl text-xs">Harga (kosong = harga produk)</label><input type="number" min={0} className="inp" value={x.price ?? ""} onChange={(e) => setVariant(i, { price: num(e.target.value) })} /></div>
               <div><label className="lbl text-xs">Stok</label><input type="number" min={0} className="inp" value={x.stock ?? ""} onChange={(e) => setVariant(i, { stock: num(e.target.value) })} /></div>
+              <div><label className="lbl text-xs">Berat (gram)</label><input type="number" min={0} className="inp" placeholder="ikut produk" value={x.weight ?? ""} onChange={(e) => setVariant(i, { weight: num(e.target.value) })} /></div>
               <div><label className="lbl text-xs">ID varian Shopee (checkout shp-…)</label><input className="inp" value={x.shopee_variation_id ?? ""} onChange={(e) => setVariant(i, { shopee_variation_id: e.target.value })} /></div>
               <div className="flex gap-1">
                 <button type="button" className="btn-2 px-2" aria-label="Naikkan" onClick={() => set("variants", move(v.variants, i, -1))}>↑</button>

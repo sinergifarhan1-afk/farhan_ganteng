@@ -104,3 +104,16 @@ test("gerbang proxy: hanya admin yang lolos ke /admin/* (kecuali login)", async 
   expect(adminGate("/admin/loginx", null, list)).toBe("login");
   expect(adminGate("/admin", null, list)).toBe("login");
 });
+
+test("berat varian tersimpan dan terbaca kembali", async () => {
+  const id = await saveProduct(db, {
+    name: "Lotion Uji", slug: "lotion-uji", status: "publish", price: 50000, price_original: 0, stock: null,
+    categories: [], badges: [], rating: 0, sold: 0,
+    variants: [{ name: "50ml", price: null, weight: 80 }, { name: "180ml", price: null, weight: "" }], images: [],
+  });
+  let p = await getProductForEdit(db, id);
+  expect(p!.variants.map((v) => v.weight)).toEqual([80, null]);
+  await saveProduct(db, { ...p!, id, variants: [{ ...p!.variants[0], weight: 90 }, { ...p!.variants[1], weight: 200 }] });
+  p = await getProductForEdit(db, id);
+  expect(p!.variants.map((v) => v.weight)).toEqual([90, 200]);
+});

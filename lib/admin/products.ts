@@ -32,6 +32,7 @@ export const productSchema = z.object({
     name: z.string().trim().min(1, "Nama varian wajib diisi"),
     price: optInt.default(null),
     stock: optInt.default(null),
+    weight: optInt.default(null),
     sku: z.string().nullish(),
     shopee_variation_id: z.string().trim().nullish().transform((v) => v || null),
   })).default([]),
@@ -59,12 +60,12 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
     const keep: number[] = [];
     for (const [i, v] of p.variants.entries()) {
       if (v.id) {
-        await t.query("update product_variants set name=$3, price=$4, stock=$5, sku=$6, shopee_variation_id=$7, position=$8 where id=$1 and product_id=$2",
-          [v.id, id, v.name, v.price, v.stock, v.sku ?? null, v.shopee_variation_id, i]);
+        await t.query("update product_variants set name=$3, price=$4, stock=$5, sku=$6, shopee_variation_id=$7, position=$8, weight=$9 where id=$1 and product_id=$2",
+          [v.id, id, v.name, v.price, v.stock, v.sku ?? null, v.shopee_variation_id, i, v.weight]);
         keep.push(v.id);
       } else {
-        const [r] = await t.query<{ id: number }>("insert into product_variants (product_id, name, price, stock, sku, shopee_variation_id, position) values ($1,$2,$3,$4,$5,$6,$7) returning id",
-          [id, v.name, v.price, v.stock, v.sku ?? null, v.shopee_variation_id, i]);
+        const [r] = await t.query<{ id: number }>("insert into product_variants (product_id, name, price, stock, sku, shopee_variation_id, position, weight) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
+          [id, v.name, v.price, v.stock, v.sku ?? null, v.shopee_variation_id, i, v.weight]);
         keep.push(Number(r.id));
       }
     }
@@ -86,8 +87,8 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
 export async function getProductForEdit(db: Db, id: number) {
   const [p] = await db.query<Record<string, unknown> & { id: number }>("select * from products where id = $1", [id]);
   if (!p) return null;
-  const variants = await db.query<{ id: number; name: string; price: number | null; stock: number | null; sku: string | null; shopee_variation_id: string | null }>(
-    "select id, name, price, stock, sku, shopee_variation_id from product_variants where product_id = $1 order by position, id", [id]);
+  const variants = await db.query<{ id: number; name: string; price: number | null; stock: number | null; weight: number | null; sku: string | null; shopee_variation_id: string | null }>(
+    "select id, name, price, stock, weight, sku, shopee_variation_id from product_variants where product_id = $1 order by position, id", [id]);
   const cats = await db.query<{ category_id: number }>("select category_id from category_product where product_id = $1", [id]);
   const images = await db.query<{ path: string }>("select path from product_images where product_id = $1 and path is not null order by position, id", [id]);
   return {
