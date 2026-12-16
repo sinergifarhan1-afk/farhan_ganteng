@@ -12,6 +12,9 @@ import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout
 import { checkoutDeps } from "@/lib/checkout/deps";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
+import { pinProduct, saveLiveSession } from "@/lib/admin/live";
+import { adminFeed, blockAuthor, clearChat, deleteComment, hostReply } from "@/lib/live/chat";
+import { chatDeps } from "@/lib/live/deps";
 import { deleteCategory, saveCategory } from "@/lib/admin/categories";
 import { deleteRoutine, saveRoutine } from "@/lib/admin/routines";
 import { deleteReview, saveReview } from "@/lib/admin/reviews";
@@ -50,6 +53,26 @@ export const deleteProductsAction = async (ids: number[]) => run(() => deletePro
 export const saveSettingsAction = async (input: SettingsInput) => run(() => saveSettings(db(), input), "Pengaturan disimpan.");
 export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run(() => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
 export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run(() => saveSecrets(db(), input, clear), "Kunci API disimpan.");
+export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
+  run(async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
+export const pinLiveAction = async (id: number) => run(() => pinProduct(db(), id), "Produk ditampilkan di layar live.");
+
+type ChatOp = { op: "list" } | { op: "reply"; text: string } | { op: "delete" | "block"; id: number } | { op: "clear" };
+
+/** Panel komentar Sesi Live (dipanggil tiap 4 detik): tanpa menyegarkan cache toko. */
+export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<ReturnType<typeof adminFeed>>>> {
+  try {
+    await requireAdmin();
+    const d = await chatDeps(db());
+    if (input.op === "reply") await hostReply(d, input.text);
+    else if (input.op === "delete") await deleteComment(d, Number(input.id));
+    else if (input.op === "block") await blockAuthor(d, Number(input.id));
+    else if (input.op === "clear") await clearChat(d);
+    return { ok: true, data: await adminFeed(d) };
+  } catch (e) {
+    return fail(e);
+  }
+}
 export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run(() => setShipping(db(), id, input), "Pengiriman disimpan.");
 export const syncMidtransAction = async (id: number) => run(async () => syncMidtrans(await checkoutDeps(), id));
 export const shipLincahAction = async (id: number) => run(async () => shipLincah(await checkoutDeps(), id));
