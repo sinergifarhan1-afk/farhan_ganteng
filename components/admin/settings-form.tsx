@@ -7,7 +7,7 @@ import { KeyFields, type Keys } from "./key-fields";
 type Voucher = { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null };
 type S = Record<string, unknown> & { vouchers: Voucher[]; banners: { image: string; link: string; title: string }[]; trust_badges: { title: string; text: string }[] };
 
-const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url"];
+const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url", "price_voucher"];
 const TABS = ["Identitas", "Banner", "Voucher", "Penegasan", "Live & Membership"] as const;
 
 export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
@@ -28,12 +28,14 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
     <div><span className="lbl">{label}</span><div className="flex items-end gap-3">{Boolean(s[k]) && <Thumb path={String(s[k])} onRemove={() => set(k, "")} />}<ImageUpload folder={folder} label="Unggah" onUploaded={(p) => set(k, p)} /></div></div>
   );
   const vouchers = s.vouchers ?? [];
+  const priceVoucher = s.price_voucher === undefined || s.price_voucher === null ? "DISKON25" : String(s.price_voucher);
   const setVoucher = (i: number, patch: Partial<Voucher>) => set("vouchers", vouchers.map((v, j) => (j === i ? { ...v, ...patch } : v)));
 
   return (
     <form className="max-w-4xl space-y-4" onSubmit={(e) => {
       e.preventDefault();
       const out = Object.fromEntries(KEYS.map((k) => [k, s[k]]));
+      out.price_voucher = priceVoucher; // belum pernah disimpan = DISKON25 (sama dengan toko)
       exec(() => saveSettingsAction(out as never));
     }}>
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-zinc-200">
@@ -76,6 +78,15 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
 
         {tab === "Voucher" && (
           <div className="space-y-3">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+              <label className="lbl" htmlFor="price_voucher">Voucher untuk harga tampilan</label>
+              <select id="price_voucher" className="inp max-w-xs" value={priceVoucher} onChange={(e) => set("price_voucher", e.target.value)}>
+                <option value="">Tidak dipakai (tampilkan harga normal)</option>
+                {vouchers.filter((v) => v.type === "nominal" || v.type === "persen").map((v) => <option key={v.code} value={v.code}>{v.code}</option>)}
+                {priceVoucher && !vouchers.some((v) => v.code === priceVoucher) && <option value={priceVoucher}>{priceVoucher} (tidak ada di daftar)</option>}
+              </select>
+              <p className="hint">Harga di toko ditampilkan sudah dipotong voucher ini (harga normal dicoret), tanpa melihat min. belanja. Saat checkout, voucher tetap mengikuti min. belanja.</p>
+            </div>
             {vouchers.map((v, i) => (
               <div key={i} className="grid gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-4">
                 <div><label className="lbl text-xs">Kode</label><input className="inp" required value={v.code} onChange={(e) => setVoucher(i, { code: e.target.value })} /></div>

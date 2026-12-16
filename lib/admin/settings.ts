@@ -27,6 +27,8 @@ export const settingsSchema = z.object({
     label: text,
     until: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).default(null),
   })),
+  /** Kode voucher untuk "harga setelah voucher" di toko (tanpa melihat min. belanja). Kosong = mati. */
+  price_voucher: z.string().nullish().transform((v) => (v ?? "").replace(/[^A-Za-z0-9_-]/g, "").toUpperCase()),
   trust_badges: z.array(z.object({ title: z.string().min(1), text })).max(3),
   membership_enabled: z.preprocess((v) => v === true || v === "1" || v === "true", z.boolean()),
   membership_title: text, membership_text: text, membership_url: text,

@@ -98,9 +98,32 @@
     return p.price;
   }
   function hasPrice(p) { return unitPrice(p, 0) > 0; }
-  function discountPct(p, price) {
-    if (!p.original || p.original <= price) return 0;
-    return Math.round((p.original - price) / p.original * 100);
+  // Harga tampilan: harga dikurangi voucher pilihan admin (D.price_voucher), tanpa melihat min. belanja.
+  // Keranjang & checkout tetap memakai unitPrice dan aturan min. belanja voucher.
+  function voucherCut(base) {
+    var v = D.price_voucher;
+    if (!v || !(base > 0)) return 0;
+    var d = v.type === 'persen' ? Math.floor(base * v.value / 100) : v.value;
+    if (v.max > 0 && d > v.max) d = v.max;
+    d = Math.round(d);
+    // Potongan sama atau lebih besar dari harga (produk murah): tampilkan harga normal, jangan Rp0.
+    return d > 0 && d < base ? d : 0;
+  }
+  function showPrice(p, variantIdx) { var base = unitPrice(p, variantIdx); return base - voucherCut(base); }
+  // Harga coret: harga normal (original) bila lebih tinggi, kalau tidak harga sebelum voucher.
+  function strikePrice(p, variantIdx) {
+    var base = unitPrice(p, variantIdx), shown = base - voucherCut(base);
+    var o = p.original > base ? p.original : base;
+    return o > shown ? o : 0;
+  }
+  function voucherNote(p, variantIdx) {
+    var v = D.price_voucher, base = unitPrice(p, variantIdx);
+    return v && voucherCut(base) > 0 ? '<span class="rgt-pv-note">Harga setelah voucher ' + esc(v.code) + '</span>' : '';
+  }
+  function discountPct(p, price, strike) {
+    var o = strike || p.original;
+    if (!o || o <= price) return 0;
+    return Math.round((o - price) / o * 100);
   }
   function countdownText(end) {
     var s = Math.max(0, Math.floor((end - now()) / 1000));
@@ -179,8 +202,8 @@
 
   function card(p, opts) {
     opts = opts || {};
-    var price = unitPrice(p, 0);
-    var pct = discountPct(p, price);
+    var price = showPrice(p, 0), strike = strikePrice(p, 0);
+    var pct = discountPct(p, price, strike);
     var promo = (p.badges || []).filter(function (b) { return !/mall|ori/i.test(b); })[0];
     var mall = (p.badges || []).some(function (b) { return /mall|ori/i.test(b); });
     var out = '<a class="rgt-card" href="#/p/' + encodeURIComponent(p.slug) + '">' +
@@ -192,7 +215,7 @@
       '</div><div class="rgt-card-body">' +
       '<div class="rgt-card-name">' + (mall ? '<span class="rgt-mini-mall">Mall</span>' : '') + esc(p.name) + '</div>' +
       (price > 0 ? '<div class="rgt-card-price"><span><small>Rp</small>' + Math.round(price).toLocaleString('id-ID') + '</span>' +
-      (p.original > price ? '<s>' + rp(p.original) + '</s>' : '') + '</div>' : '<div class="rgt-card-price rgt-noprice">Harga segera tersedia</div>');
+      (strike ? '<s>' + rp(strike) + '</s>' : '') + '</div>' : '<div class="rgt-card-price rgt-noprice">Harga segera tersedia</div>');
     if (opts.flash) {
       var w = Math.max(18, Math.min(96, Math.round(opts.flash * 100)));
       out += '<div class="rgt-soldbar"><i style="width:' + w + '%"></i><span>' + (w > 80 ? 'SEGERA HABIS' : shortNum(p.sold) + ' TERJUAL') + '</span></div>';
@@ -572,7 +595,7 @@
   function pinnedCard() {
     var p = livePinned && bySlug[livePinned];
     if (!p || !p.live) return '';
-    var price = unitPrice(p, 0), pct = discountPct(p, price);
+    var price = showPrice(p, 0), pct = discountPct(p, price, strikePrice(p, 0));
     var no = liveProducts().map(function (x) { return x.slug; }).indexOf(p.slug) + 1;
     return '<div class="rgt-lpin" data-lprod="' + esc(p.slug) + '" role="button" tabindex="0" aria-label="Produk yang sedang ditampilkan: ' + esc(p.name) + '">' +
       '<span class="rgt-lpin-img"><img src="' + esc(img(p)) + '" alt="">' + (no ? '<i>' + no + '</i>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') +
@@ -582,8 +605,7 @@
   }
 
   function liveRow(p, i) {
-    var price = unitPrice(p, 0), pct = discountPct(p, price);
-    var orig = p.original > price ? p.original : 0;
+    var price = showPrice(p, 0), orig = strikePrice(p, 0), pct = discountPct(p, price, orig);
     var meta = [];
     if (p.rating) meta.push('<span class="rgt-star">★</span>' + Number(p.rating).toFixed(1).replace('.', ','));
     if (p.sold) meta.push(shortNum(p.sold) + ' Terjual');
@@ -848,14 +870,14 @@
   }
   function renderQuick() {
     var p = bySlug[quick.slug];
-    var price = unitPrice(p, quick.variant), orig = p.original > price ? p.original : 0;
+    var price = showPrice(p, quick.variant), orig = strikePrice(p, quick.variant);
     var vs = p.variants && p.variants.length ? '<div class="rgt-q-label">Varian</div><div class="rgt-q-vars">' + p.variants.map(function (v, i) {
       return '<button type="button" data-qvar="' + i + '" aria-pressed="' + (i === quick.variant) + '">' + esc(v.name) + '</button>';
     }).join('') + '</div>' : '';
     var max = p.stock == null ? 99 : p.stock;
     liveFull.querySelector('.rgt-qsheet').innerHTML =
       '<button type="button" class="rgt-q-x" data-qclose aria-label="Tutup">&times;</button>' +
-      '<div class="rgt-q-top"><img src="' + esc(img(p)) + '" alt=""><div><b class="rgt-q-price">' + rp(price) + '</b>' + (orig ? ' <s>' + rp(orig) + '</s>' : '') +
+      '<div class="rgt-q-top"><img src="' + esc(img(p)) + '" alt=""><div><b class="rgt-q-price">' + rp(price) + '</b>' + (orig ? ' <s>' + rp(orig) + '</s>' : '') + voucherNote(p, quick.variant) +
       (p.stock != null ? '<small>Stok: ' + p.stock + '</small>' : '') + '<p>' + esc(p.name) + '</p></div></div>' + vs +
       '<div class="rgt-q-row"><span class="rgt-q-label">Jumlah</span><div class="rgt-qty"><button type="button" data-qq="-1" aria-label="Kurangi"' + (quick.qty <= 1 ? ' disabled' : '') + '>−</button><span>' + quick.qty +
       '</span><button type="button" data-qq="1" aria-label="Tambah"' + (quick.qty >= max ? ' disabled' : '') + '>+</button></div></div>' +
@@ -1066,8 +1088,8 @@
   var detailState = { variant: 0, qty: 1 };
 
   function viewDetail(p) {
-    var price = unitPrice(p, detailState.variant);
-    var pct = discountPct(p, price);
+    var price = showPrice(p, detailState.variant), strike = strikePrice(p, detailState.variant);
+    var pct = discountPct(p, price, strike);
     var imgs = p.images && p.images.length ? p.images : [placeholder(p.name)];
     var out = '<div class="rgt-detail">' + header({ title: '', back: true }) +
       '<div class="rgt-gallery">' + imgs.map(function (src) { return '<img src="' + esc(src) + '" alt="' + esc(p.name) + '">'; }).join('') + '</div>' +
@@ -1076,7 +1098,7 @@
       out += '<div class="rgt-flashbar"><span>' + I.bolt + 'FLASH SALE</span><span>Berakhir dalam ' + timerHtml(p.flash_end) + '</span></div>';
     }
     out += '<div class="rgt-dblock"><div class="rgt-dprice"><strong>' + (price > 0 ? rp(price) : 'Harga segera tersedia') + '</strong>' +
-      (p.original > price ? '<s>' + rp(p.original) + '</s>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') + '</div>' +
+      (strike ? '<s>' + rp(strike) + '</s>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') + voucherNote(p, detailState.variant) + '</div>' +
       '<h1 class="rgt-dname">' + badgeHtml({ badges: (p.badges || []).filter(function (b) { return /mall|ori/i.test(b); }) }) + esc(p.name) + '</h1>' +
       '<div class="rgt-dmeta">' + stars(p.rating) + (p.sold ? '<span>' + shortNum(p.sold) + ' terjual</span>' : '') +
       (p.stock != null ? '<span>Stok ' + p.stock + '</span>' : '') + '</div>' +

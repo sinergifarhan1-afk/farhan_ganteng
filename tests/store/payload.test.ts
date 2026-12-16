@@ -49,7 +49,7 @@ test("kategori dihitung tanpa produk habis atau draft, kosong disembunyikan", as
 
 test("payload memuat kunci yang dipakai toko.js", async () => {
   const d = await payload();
-  expect(Object.keys(d).sort()).toEqual(["badge_all", "banners", "categories", "checkout_url", "concerns", "home", "live", "membership", "now", "products", "reviews", "routines", "skin_types", "store", "trust", "vouchers"]);
+  expect(Object.keys(d).sort()).toEqual(["badge_all", "banners", "categories", "checkout_url", "concerns", "home", "live", "membership", "now", "price_voucher", "products", "reviews", "routines", "skin_types", "store", "trust", "vouchers"]);
   expect(d.checkout_url).toBe("https://reglow.test/checkout");
   expect(d.badge_all).toBe("Mall");
   expect(d.vouchers[0].code).toBe("DISKON10");
@@ -107,4 +107,15 @@ test("ulasan per produk: maks 10, yang berfoto/berteks didahulukan, produk lain 
   expect(ofA.some((r) => r.name === "F")).toBe(true);
   expect(ofA.every((r) => r.name === "F" || r.text !== "")).toBe(true);
   expect(d.reviews.filter((r) => r.product === "b").map((r) => r.text)).toEqual(["lama"]);
+});
+
+test("harga tampilan: default DISKON25, bisa diganti atau dimatikan, voucher ongkir/kedaluwarsa diabaikan", async () => {
+  expect((await payload()).price_voucher).toMatchObject({ code: "DISKON25", type: "nominal", value: 25000 });
+  await putSetting(db, "price_voucher", "DISKON10");
+  expect((await payload()).price_voucher?.code).toBe("DISKON10");
+  await putSetting(db, "price_voucher", "");
+  expect((await payload()).price_voucher).toBeNull();
+  await putSetting(db, "vouchers", [{ code: "COD", type: "ongkir_cod", value: 10000, min: 0, max: 0, label: "", until: null }]);
+  await putSetting(db, "price_voucher", "COD");
+  expect((await payload()).price_voucher).toBeNull();
 });

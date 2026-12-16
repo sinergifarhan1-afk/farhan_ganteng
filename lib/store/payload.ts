@@ -68,6 +68,12 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       until: str(v.until),
     }));
 
+  // Harga tampilan = harga dikurangi voucher ini, tanpa melihat min. belanja (keputusan Rene, 16 Des 2026).
+  // Checkout tetap menerapkan voucher sesuai min. belanja. Setting belum pernah disimpan = DISKON25.
+  const pvCode = (s.price_voucher === undefined ? "DISKON25" : str(s.price_voucher)).toUpperCase();
+  const pv = vouchers.find((v) => v.code === pvCode && (v.type === "nominal" || v.type === "persen") && v.value > 0);
+  const price_voucher = pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, max: pv.max } : null;
+
   const routines = await db.query<{ id: number; slug: string; name: string; desc: string | null; image: string | null; concerns: string[]; types: string[] }>(
     "select * from routines order by position, id",
   );
@@ -107,6 +113,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     banners: ((s.banners ?? []) as unknown as { image?: string; link?: string; title?: string }[])
       .filter((b) => b?.image).map((b) => ({ image: media(b.image), link: str(b.link), title: str(b.title) })),
     vouchers,
+    price_voucher,
     membership: { enabled: !!s.membership_enabled, title: str(s.membership_title), text: str(s.membership_text), url: str(s.membership_url) },
     trust: ((s.trust_badges ?? []) as unknown as { title?: string; text?: string }[]).filter((t) => t?.title).slice(0, 3).map((t) => ({ title: str(t.title), text: str(t.text) })),
     routines: routines.map((r) => ({
