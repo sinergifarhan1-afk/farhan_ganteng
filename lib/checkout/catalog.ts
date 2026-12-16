@@ -6,7 +6,7 @@ import type { CheckoutProduct } from "./pricing";
 
 interface ProductRow {
   id: number; name: string; price: number; price_original: number; flash_price: number; flash_end: string | Date | null;
-  rgc_id: string | null; weight: number | null;
+  rgc_id: string | null; weight: number | null; sku: string | null;
 }
 interface VariantRow { product_id: number; name: string; price: number | null; sku: string | null; shopee_variation_id: string | null; weight: number | null }
 
@@ -24,7 +24,7 @@ function itemsInSku(sku: string | null | undefined): number {
  */
 export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: string) => string): Promise<Record<string, CheckoutProduct>> {
   const products = await db.query<ProductRow>(
-    `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight from products
+    `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight, sku from products
       where status = 'publish' and (stock is null or stock <> 0) order by sort_order, id`,
   );
   if (!products.length) return {};
@@ -55,22 +55,22 @@ export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: strin
     // Urutan berat: berat varian, berat produk, lalu weight_default x jumlah produk di SKU.
     const weightFor = (sku: string | null | undefined, own?: number | null) =>
       Number(own) > 0 ? Number(own) : Number(p.weight) > 0 ? Number(p.weight) : weightDefault * itemsInSku(sku);
-    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null): CheckoutProduct => ({
-      id, name, price, weight: weightFor(sku, own), length: 0, width: 0, height: 0,
+    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null, code?: string | null): CheckoutProduct => ({
+      id, name, price, weight: weightFor(sku, own), ...(code ? { sku: code } : {}), length: 0, width: 0, height: 0,
       image: img ? mediaUrl(img) : "", compare_price: Number(p.price_original) || 0, catalog: true,
     });
 
     const rgc = String(p.rgc_id ?? "").trim();
     if (rgc) {
       const price = flash || Number(p.price);
-      if (price > 0) out[rgc] = base(plain(p.name), price, list[0]?.sku, rgc, list[0]?.weight);
+      if (price > 0) out[rgc] = base(plain(p.name), price, list[0]?.sku, rgc, list[0]?.weight, p.sku || list[0]?.sku);
     }
     for (const v of list) {
       if (!v.shopee_variation_id) continue;
       const id = `shp-${v.shopee_variation_id}`;
       if (out[id]) continue;
       const price = flash || (v.price !== null && Number(v.price) > 0 ? Number(v.price) : Number(p.price));
-      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight);
+      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight, v.sku || p.sku);
     }
   }
   return out;

@@ -18,6 +18,7 @@ export const productSchema = z.object({
   flash_price: int().default(0),
   flash_end: z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable()).default(null),
   bpom: z.string().nullish(),
+  sku: z.string().trim().nullish().transform((v) => v || null),
   rgc_id: z.string().nullish(),
   rating: z.coerce.number().min(0).max(5).default(0),
   sold: int().default(0),
@@ -46,7 +47,7 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
   return db.tx(async (t) => {
     const dup = await t.query("select 1 from products where slug = $1 and id <> coalesce($2, -1)", [p.slug, p.id ?? null]);
     if (dup.length) throw new Error("Slug sudah dipakai produk lain.");
-    const cols = ["name", "slug", "status", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
+    const cols = ["name", "slug", "status", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
     const vals = cols.map((c) => (p as Record<string, unknown>)[c] ?? null);
     let id: number;
     if (p.id) {

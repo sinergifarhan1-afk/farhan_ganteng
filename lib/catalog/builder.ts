@@ -5,7 +5,7 @@ export class CatalogError extends Error {}
 
 export interface BuiltVariant { name: string; price: number; sku: string; shopee_variation_id: string; stock: number }
 export interface BuiltProduct {
-  shopee_id: string; name: string; description: string; price: number; stock: number | null; bpom: string;
+  shopee_id: string; sku: string; name: string; description: string; price: number; stock: number | null; bpom: string;
   categories: string[]; badges: string[]; images: string[]; variants: BuiltVariant[]; sort: number;
 }
 type Kind = "basic" | "sales" | "media";
@@ -126,7 +126,7 @@ export function buildCatalog(files: { name: string; data: Uint8Array }[]): Built
     const prices = p.variants.map((v) => v.price).filter((x) => x > 0);
     const main = cats[bundle && cats[1] ? 1 : 0];
     out.push({
-      shopee_id: p.shopee_id, name: p.name, description: p.description,
+      shopee_id: p.shopee_id, sku: p.sku, name: p.name, description: p.description,
       price: prices.length ? Math.min(...prices) : 0,
       stock: p.variants.length ? p.variants.reduce((n, v) => n + v.stock, 0) : null,
       bpom: bp, categories: cats,

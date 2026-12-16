@@ -97,3 +97,13 @@ test("foto berhasil diunggah per batch", async () => {
   expect(uploads[0]).toMatch(/^products\/\d+\/[0-9a-f]{32}\.jpg$/);
   expect(await count("product_images where path is not null")).toBe(Math.min(2, n));
 });
+
+test("SKU induk Shopee disimpan rapi; SKU yang diubah admin dipertahankan", async () => {
+  await importCatalog(db, built);
+  const sku = async (shopee: string) => (await db.query<{ sku: string | null }>("select sku from products where shopee_id = $1", [shopee]))[0].sku;
+  expect(await sku("28204869976")).toBe("RG-IW-20 RG-PG-20 RG-UGSM RG-PCH"); // RGNC 1 RGSR 1 RGSM 1 RGPCH 1
+  expect(await sku("22711607802")).toBe("RG-SPC-90");
+  await db.query("update products set sku = 'MANUAL' where shopee_id = '22711607802'");
+  await importCatalog(db, built);
+  expect(await sku("22711607802")).toBe("MANUAL");
+});

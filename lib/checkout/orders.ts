@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db/sql";
 
 export type PaymentStatus = "pending" | "paid" | "cod" | "failed" | "refunded";
 
-export interface OrderItem { id: string; name: string; price: number; qty: number; weight: number }
+export interface OrderItem { id: string; name: string; price: number; qty: number; weight: number; sku?: string }
 
 export interface NewOrder {
   order_code: string;

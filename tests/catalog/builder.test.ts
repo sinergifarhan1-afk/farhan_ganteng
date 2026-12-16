@@ -27,7 +27,7 @@ test("bundel tidak punya BPOM dan masuk paket-hemat", () => {
 
 test("setiap produk punya bentuk yang dipakai importer", () => {
   const p = buildCatalog(shopeeFiles())[0];
-  expect(Object.keys(p).sort()).toEqual(["badges", "bpom", "categories", "description", "images", "name", "price", "shopee_id", "sort", "stock", "variants"].sort());
+  expect(Object.keys(p).sort()).toEqual(["badges", "bpom", "categories", "description", "images", "name", "price", "shopee_id", "sku", "sort", "stock", "variants"].sort());
   expect(Object.keys(p.variants[0]).sort()).toEqual(["name", "price", "shopee_variation_id", "sku", "stock"]);
 });
 

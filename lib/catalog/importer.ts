@@ -1,3 +1,4 @@
+import { normalizeSku } from "./sku";
 import { config } from "@/lib/config";
 import type { Db } from "@/lib/db/sql";
 import type { BuiltProduct } from "./builder";
@@ -47,9 +48,9 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
   if (!existing) {
     const slug = await uniqueSlug(db, p.name);
     const [row] = await db.query<{ id: number }>(
-      `insert into products (shopee_id, slug, name, description, excerpt, price, stock, sort_order, status, rgc_id, bpom, badges)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,'publish',$9,$10,$11) returning id`,
-      [p.shopee_id, slug, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom, p.badges],
+      `insert into products (shopee_id, slug, name, description, excerpt, price, stock, sort_order, status, rgc_id, bpom, badges, sku)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,'publish',$9,$10,$11,$12) returning id`,
+      [p.shopee_id, slug, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom, p.badges, normalizeSku(p.sku)],
     );
     id = Number(row.id);
   } else {
@@ -58,8 +59,8 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
     const badges = [...new Set([...(existing.badges ?? []).filter((b) => b !== "Clearance"), ...p.badges])];
     await db.query(
       `update products set name=$2, description=$3, excerpt=$4, price=$5, stock=$6, sort_order=$7, status='publish',
-       rgc_id=$8, bpom=$9, badges=$10, updated_at=now() where id=$1`,
-      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges],
+       rgc_id=$8, bpom=$9, badges=$10, sku=coalesce(sku, $11), updated_at=now() where id=$1`,
+      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges, normalizeSku(p.sku)],
     );
   }
 
@@ -71,7 +72,7 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
        on conflict (shopee_variation_id) do update set product_id=excluded.product_id, name=excluded.name, price=excluded.price,
          sku=excluded.sku, stock=excluded.stock, position=excluded.position
        returning id`,
-      [id, v.name !== "" ? v.name : "Standar", v.price || null, v.sku, v.shopee_variation_id, v.stock, i],
+      [id, v.name !== "" ? v.name : "Standar", v.price || null, normalizeSku(v.sku), v.shopee_variation_id, v.stock, i],
     );
     keep.push(Number(row.id));
   }

@@ -117,3 +117,12 @@ test("berat varian tersimpan dan terbaca kembali", async () => {
   p = await getProductForEdit(db, id);
   expect(p!.variants.map((v) => v.weight)).toEqual([90, 200]);
 });
+
+test("SKU produk tersimpan dan terbaca kembali", async () => {
+  const id = await saveProduct(db, {
+    name: "Serum SKU", slug: "serum-sku", status: "publish", price: 50000, price_original: 0, stock: null,
+    categories: [], badges: [], rating: 0, sold: 0, sku: " RG-PG-20 ", variants: [], images: [],
+  });
+  const p = await getProductForEdit(db, id);
+  expect(p!.sku).toBe("RG-PG-20");
+});

@@ -19,7 +19,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const settings = await getCheckoutSettings(conn);
   const wa = o.customer_phone.replace(/^0/, "62");
   const lines: [string, number][] = [
-    ...o.items.map((it) => [`${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),
+    ...o.items.map((it) => [`${it.sku ? `[${it.sku}] ` : ""}${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),
     [`Ongkir ${o.courier_label}`, o.shipping_cost],
   ];
   if (o.voucher_product) lines.push(["Voucher Produk", -o.voucher_product]);

@@ -103,7 +103,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   const rate = rates.find((r) => r.key === rateKey);
   if (!rate) return fail("Pilihan kurir sudah tidak tersedia. Silakan pilih ulang.", 409);
 
-  const items = lines.map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty, weight: l.product.weight }));
+  const items = lines.map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty, weight: l.product.weight, ...(l.product.sku ? { sku: l.product.sku } : {}) }));
   const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
   const now = d.now();
   const price = pricing({

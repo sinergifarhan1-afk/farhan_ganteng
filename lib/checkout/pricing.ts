@@ -8,6 +8,7 @@ export interface CheckoutProduct {
   name: string;
   price: number;
   weight: number; // gram
+  sku?: string; // kode SKU master, untuk gudang
   length: number; // cm
   width: number;
   height: number;

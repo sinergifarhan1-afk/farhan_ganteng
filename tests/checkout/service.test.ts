@@ -54,6 +54,14 @@ describe("placeOrder", () => {
     expect(o.log).toContain("Order COD dibuat. Total ditagih saat paket diterima: Rp187.200.");
   });
 
+  it("SKU produk tersimpan di item order", async () => {
+    const d = deps();
+    d.products = { "shp-1": { ...products["shp-1"], sku: "RG-PG-20" } };
+    const r = await placeOrder(d, body());
+    const o = (await getOrderByCode(db, String(r.body.order_code)))!;
+    expect(o.items).toEqual([{ id: "shp-1", name: "Serum", price: 100000, qty: 2, weight: 200, sku: "RG-PG-20" }]);
+  });
+
   it("online: snap token disimpan dan dikembalikan", async () => {
     const d = deps();
     const r = await placeOrder(d, body({ payment_method: "gopay" }));

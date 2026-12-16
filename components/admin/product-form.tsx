@@ -9,7 +9,7 @@ type Variant = { id?: number; name: string; price: number | null; stock: number 
 export type ProductFormValue = {
   id?: number; name: string; slug: string; status: "publish" | "draft"; excerpt?: string | null; description?: string | null;
   price: number; price_original: number; stock: number | null; weight: number | null; flash_price: number; flash_end: string | null;
-  bpom?: string | null; rgc_id?: string | null; rating: number; sold: number; badges: string[]; favorite: boolean; live: boolean;
+  bpom?: string | null; sku?: string | null; rgc_id?: string | null; rating: number; sold: number; badges: string[]; favorite: boolean; live: boolean;
   live_order: number; sort_order: number; categories: number[]; variants: Variant[]; images: string[];
 };
 
@@ -79,6 +79,11 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
             <label className="lbl" htmlFor="weight">Berat kirim (gram)</label>
             <input id="weight" type="number" min={0} className="inp" value={v.weight ?? ""} onChange={(e) => set("weight", num(e.target.value))} />
           </div>
+          <div>
+            <label className="lbl" htmlFor="sku">Kode SKU</label>
+            <input id="sku" className="inp font-mono" value={v.sku ?? ""} onChange={(e) => set("sku", e.target.value)} />
+            <p className="hint">Kode dari master SKU. Paket: pisahkan dengan spasi, mis. RG-SPC-90 RG-SPB-150 RG-RJ-20.</p>
+          </div>
         </section>
       </div>
 
@@ -90,12 +95,13 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
         {!v.variants.length && <p className="text-sm text-zinc-500">Tanpa varian. ID checkout produk: <code>{v.rgc_id || "—"}</code></p>}
         <div className="space-y-2">
           {v.variants.map((x, i) => (
-            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[1fr_140px_100px_110px_1fr_auto]">
+            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[1fr_140px_100px_110px_1fr_1fr_auto]">
               <div><label className="lbl text-xs">Nama varian</label><input className="inp" required value={x.name} onChange={(e) => setVariant(i, { name: e.target.value })} /></div>
               <div><label className="lbl text-xs">Harga (kosong = harga produk)</label><input type="number" min={0} className="inp" value={x.price ?? ""} onChange={(e) => setVariant(i, { price: num(e.target.value) })} /></div>
               <div><label className="lbl text-xs">Stok</label><input type="number" min={0} className="inp" value={x.stock ?? ""} onChange={(e) => setVariant(i, { stock: num(e.target.value) })} /></div>
               <div><label className="lbl text-xs">Berat (gram)</label><input type="number" min={0} className="inp" placeholder="ikut produk" value={x.weight ?? ""} onChange={(e) => setVariant(i, { weight: num(e.target.value) })} /></div>
               <div><label className="lbl text-xs">ID varian Shopee (checkout shp-…)</label><input className="inp" value={x.shopee_variation_id ?? ""} onChange={(e) => setVariant(i, { shopee_variation_id: e.target.value })} /></div>
+              <div><label className="lbl text-xs">Kode SKU</label><input className="inp font-mono" value={x.sku ?? ""} onChange={(e) => setVariant(i, { sku: e.target.value })} /></div>
               <div className="flex gap-1">
                 <button type="button" className="btn-2 px-2" aria-label="Naikkan" onClick={() => set("variants", move(v.variants, i, -1))}>↑</button>
                 <button type="button" className="btn-2 px-2" aria-label="Turunkan" onClick={() => set("variants", move(v.variants, i, 1))}>↓</button>
