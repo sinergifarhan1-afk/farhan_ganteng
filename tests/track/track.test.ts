@@ -4,12 +4,13 @@ import { createTestDb } from "../db/harness";
 import { browserMap, EVENTS, isOwnedByOrder, metaKind, tiktokName } from "@/lib/track/events";
 import { logEvents, parseBatch } from "@/lib/track/log";
 import { forwardEvents, metaEvent, tiktokEvent } from "@/lib/track/forward";
-import { trackHandler } from "@/lib/track/http";
+import { resetTrackMemory, trackHandler } from "@/lib/track/http";
 import { deleteTiktokPixel, listTiktokPixels, publicTiktokPixels, saveTiktokPixel, tiktokPixelsForAdmin } from "@/lib/track/tiktok-pixels";
 
 let db: Db;
 beforeEach(async () => {
   ({ db } = await createTestDb());
+  resetTrackMemory();
 });
 
 const batch = (events: unknown[], extra: Record<string, unknown> = {}) => ({
@@ -174,5 +175,46 @@ describe("POST /api/track", () => {
     const res = await trackHandler(req("bukan json"), { db, site: "reglow", later: () => {} });
     expect(res.status).toBe(400);
     expect(await db.query("select 1 from visitor_events")).toEqual([]);
+  });
+});
+
+describe("POST /api/track ringan (satu koneksi DB dipakai seluruh situs)", () => {
+  const req = (ip = "9.9.9.9") => new Request("https://x/api/track", { method: "POST", body: JSON.stringify(batch([{ n: "PageView", id: "PV-1", url: "/" }])), headers: { "x-forwarded-for": ip, "user-agent": "UA" } });
+  function counting(inner: Db) {
+    const seen: string[] = [];
+    return { seen, db: { query: (t: string, p?: unknown[]) => { seen.push(t.trim().split(/\s+/).slice(0, 3).join(" ")); return inner.query(t, p as never); }, tx: inner.tx } as Db };
+  }
+
+  it("batas permintaan di memori: tidak menulis ke database, permintaan ke-601 ditolak", async () => {
+    const c = counting(db);
+    const ctx = { db: c.db, site: "reglow", later: () => {} };
+    for (let i = 0; i < 600; i++) expect((await trackHandler(req(), ctx)).status).toBe(204);
+    expect((await trackHandler(req(), ctx)).status).toBe(429);
+    expect((await trackHandler(req("8.8.8.8"), ctx)).status).toBe(204);
+    expect(c.seen.some((q) => /throttle/i.test(q))).toBe(false);
+  });
+
+  it("daftar Pixel dibaca sekali per 5 menit, berurutan; tanpa Pixel tidak ada penerusan", async () => {
+    let t = new Date("2026-12-17T10:00:00Z");
+    const jobs: (() => Promise<void>)[] = [];
+    const sent: string[] = [];
+    const fake = (async (u: string) => { sent.push(u); return new Response("{}"); }) as unknown as typeof fetch;
+    const c = counting(db);
+    const ctx = { db: c.db, site: "reglow", later: (fn: () => Promise<void>) => { jobs.push(fn); }, fetch: fake, now: () => t };
+    const run = async () => { await trackHandler(req(), ctx); while (jobs.length) await jobs.shift()!(); };
+    const pixelReads = () => c.seen.filter((q) => /from (meta|tiktok)_pixels/.test(q) || q.startsWith("select key, pixel")).length;
+
+    await run();
+    expect(sent).toEqual([]);
+    const first = pixelReads();
+    expect(first).toBe(2);
+    await db.query("insert into meta_pixels (key, pixel_id, token) values ('a', '111', 'TOK')");
+    await run();
+    expect(pixelReads()).toBe(first);
+    expect(sent).toEqual([]);
+    t = new Date("2026-12-17T10:06:00Z");
+    await run();
+    expect(pixelReads()).toBe(first + 2);
+    expect(sent).toEqual(["https://graph.facebook.com/v21.0/111/events"]);
   });
 });

@@ -65,11 +65,10 @@ export default async function BehaviorPage({ searchParams }: { searchParams: Pro
   const vid = (sp.pengunjung ?? "").slice(0, 64);
   const conn = db();
   const site = currentStore().id;
-  const [r, visitors, journey] = await Promise.all([
-    behaviorReport(conn, site, days),
-    visitorList(conn, site, days, stage),
-    vid ? visitorJourney(conn, site, vid) : Promise.resolve([]),
-  ]);
+  // Berurutan, bukan Promise.all: seluruh situs berbagi satu koneksi database lewat pooler.
+  const r = await behaviorReport(conn, site, days);
+  const visitors = await visitorList(conn, site, days, stage);
+  const journey = vid ? await visitorJourney(conn, site, vid) : [];
   const total = r.funnel[0].visitors;
 
   return (
