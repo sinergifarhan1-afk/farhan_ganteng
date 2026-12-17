@@ -226,6 +226,12 @@
       contents: o.items.map(function (i) { return { id: i.id, quantity: i.qty }; }),
       num_items: o.items.reduce(function (n, i) { return n + i.qty; }, 0)
     };
+    // Pelacak toko (rgtrack.js): semua Pixel Meta + TikTok + log perilaku, sekali per pesanan di browser ini.
+    if (window.RG_TRACK && window.rgt) {
+      data._order = o.order_code;
+      try { window.rgt('track', 'Purchase', data, { id: 'PUR-' + o.order_code, once: 'PUR-' + o.order_code }); } catch (e) {}
+      return;
+    }
     try {
       if (window.fbq) {
         if (o.pixels && o.pixels.length) {

@@ -214,9 +214,70 @@
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
 
-  function track(event, params) {
-    try { if (window.fbq) window.fbq('track', event, params); } catch (e) { /* abaikan */ }
-    try { if (window.ttq) window.ttq.track(event === 'AddToCart' ? 'AddToCart' : event, params); } catch (e) { /* abaikan */ }
+  // Pelacak toko (rgtrack.js): semua Pixel Meta + TikTok + log perilaku di dashboard admin.
+  function track(event, params, opts) {
+    try { if (window.rgt) window.rgt('track', event, params || {}, opts); } catch (e) { /* abaikan */ }
+  }
+  function productParams(p, variant, qty) {
+    var price = showPrice(p, variant || 0);
+    var o = { content_ids: [String(p.id)], content_name: p.name, content_type: 'product', value: price * (qty || 1), _slug: p.slug };
+    if (qty) o.contents = [{ id: String(p.id), quantity: qty, item_price: price }];
+    var v = p.variants && p.variants[variant];
+    if (v && v.name) o._variant = v.name;
+    if (p.categories && p.categories.length && catBySlug[p.categories[0]]) o.content_category = catBySlug[p.categories[0]].name;
+    return o;
+  }
+
+  // Event per halaman (sekali per perpindahan halaman; render ulang di halaman yang sama tidak dihitung).
+  var trackedHash = null, interestTimer = 0, interestFor = '', reviewsFor = '';
+  var TAB_NAMES = { toko: 'Beranda Toko', produk: 'Semua Produk', kategori: 'Daftar Kategori', rutinitas: 'Rutinitas', membership: 'Membership' };
+  function markInterest(p, why) {
+    if (!p || interestFor === p.slug) return;
+    interestFor = p.slug;
+    clearTimeout(interestTimer);
+    var o = productParams(p, detailState.variant);
+    o._source = why;
+    track('ProductInterest', o);
+  }
+  function markReviews(p) {
+    if (!p || reviewsFor === p.slug) return;
+    reviewsFor = p.slug;
+    track('ViewReviews', { content_ids: [String(p.id)], content_name: p.name, _slug: p.slug });
+  }
+  function trackRoute(r, p0) {
+    if (location.hash === trackedHash) return;
+    trackedHash = location.hash;
+    clearTimeout(interestTimer);
+    if (p0 === 'p' && bySlug[r.parts[1]]) {
+      var p = bySlug[r.parts[1]];
+      track('ViewContent', productParams(p, detailState.variant));
+      // Tertarik: 15 detik di halaman produk, pilih varian, atau buka pilihan beli (sekali per kunjungan halaman).
+      interestFor = ''; reviewsFor = '';
+      interestTimer = setTimeout(function () { if (detailState.slug === p.slug) markInterest(p, 'lama_dilihat'); }, 15000);
+      if (r.parts[2] === 'ulasan') markReviews(p);
+    } else if (p0 === 'kategori' && r.parts[1]) {
+      var c = catBySlug[r.parts[1]];
+      track('ViewCategory', { content_category: c ? c.name : r.parts[1], _tab: 'kategori' });
+    } else if (p0 === 'rutinitas' && routineBySlug[r.parts[1]]) {
+      var rt = routineBySlug[r.parts[1]];
+      track('ViewCategory', { content_category: 'Rutinitas: ' + rt.name, content_type: 'product_group', content_ids: routineProducts(rt).map(function (x) { return String(x.id); }), _tab: 'rutinitas' });
+    } else if (p0 === 'cari') {
+      var q = (r.parts.slice(1).join('/') || '').trim();
+      if (q) track('Search', { search_string: q, content_ids: products.filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase()) !== -1; }).slice(0, 10).map(function (x) { return String(x.id); }) });
+    } else if (p0 === 'keranjang') {
+      var lines = cartLines();
+      track('ViewCart', {
+        content_ids: lines.map(function (l) { return String(bySlug[l.slug].id); }),
+        contents: lines.map(function (l) { return { id: String(bySlug[l.slug].id), quantity: l.qty, item_price: showPrice(bySlug[l.slug], l.variant) }; }),
+        num_items: lines.reduce(function (n, l) { return n + l.qty; }, 0),
+        value: lines.reduce(function (n, l) { return n + showPrice(bySlug[l.slug], l.variant) * l.qty; }, 0)
+      });
+    } else if (p0 === 'kuis') {
+      // kuis: tidak dicatat sebagai katalog
+    } else {
+      var tab = TAB_NAMES[p0 || 'toko'] ? (p0 || 'toko') : 'toko';
+      track('ViewCategory', { content_category: TAB_NAMES[tab], _tab: tab });
+    }
   }
 
   /* ---------- ikon ---------- */
@@ -782,6 +843,7 @@
     document.body.appendChild(el);
     document.documentElement.classList.add('rgt-noscroll');
     liveFull = el;
+    track('ViewLive', { content_category: 'Live', _source: liveNow.kind || '' });
     if (livePop) livePop.style.visibility = 'hidden';
     bindLiveFull(el);
     liveSound(el);
@@ -1332,7 +1394,11 @@
     if (!t) return;
     var p = bySlug[detailState.slug];
     if (t.hasAttribute('data-pd-close')) { closePdSheet(); return; }
-    if (t.hasAttribute('data-pd-var')) { detailState.variant = +t.getAttribute('data-pd-var'); detailState.qty = 1; renderPdSheet(); rerenderKeep(); return; }
+    if (t.hasAttribute('data-pd-var')) {
+      detailState.variant = +t.getAttribute('data-pd-var'); detailState.qty = 1;
+      track('SelectVariant', productParams(p, detailState.variant));
+      renderPdSheet(); rerenderKeep(); return;
+    }
     if (t.hasAttribute('data-pd-qty')) {
       detailState.qty = Math.max(1, Math.min(maxQty(p, detailState.variant), detailState.qty + (+t.getAttribute('data-pd-qty'))));
       renderPdSheet(); return;
@@ -1342,6 +1408,9 @@
         // Beli Sekarang / Beli Dengan Voucher: langsung ke halaman checkout (voucher ikut), tanpa lewat keranjang.
         if (!(unitPrice(p, detailState.variant) > 0)) { toast('Produk ini belum bisa dibeli'); return; }
         var bv = p.variants && p.variants[detailState.variant];
+        var bp = productParams(p, detailState.variant, detailState.qty);
+        bp._source = 'beli_sekarang';
+        track('AddToCart', bp);
         closePdSheet();
         checkout([{ slug: p.slug, variant: detailState.variant, vname: bv ? bv.name : '', qty: detailState.qty, on: true }], true);
         return;
@@ -1364,7 +1433,9 @@
     if (line) line.qty = Math.min(max, line.qty + qty);
     else cart.push({ slug: p.slug, variant: variant, vname: vname, qty: Math.min(max, qty), on: true });
     saveCart();
-    track('AddToCart', { content_name: p.name, content_ids: [String(p.id)], content_type: 'product', value: unitPrice(p, variant) * qty, currency: 'IDR' });
+    var ap = productParams(p, variant, qty);
+    ap._source = liveFull ? 'live' : 'produk';
+    track('AddToCart', ap);
   }
 
   /* ---------- keranjang ---------- */
@@ -1809,7 +1880,11 @@
     list.forEach(function (p) { keep[p.slug] = 1; });
     cart.forEach(function (c) { c.on = !!keep[c.slug]; });
     saveCart();
-    track('AddToCart', { content_name: r.name, content_type: 'product_group', value: setTotal(list), currency: 'IDR' });
+    track('AddToCart', {
+      content_name: r.name, content_type: 'product_group', value: setTotal(list), _source: 'rutinitas',
+      content_ids: list.map(function (p) { return String(p.id); }),
+      contents: list.map(function (p) { return { id: String(p.id), quantity: 1, item_price: unitPrice(p, firstVariant(p)) }; })
+    });
     location.hash = '#/keranjang';
   }
 
@@ -1869,6 +1944,7 @@
     }
 
     lastRoute = p0 + (r.parts[1] ? '/' + r.parts[1] : '');
+    trackRoute(r, p0);
     var wasStore = !!app.querySelector('.rgt-store');
     var prevTabs = app.querySelector('.rgt-tabs');
     var prevTab = prevTabs ? prevTabs.getAttribute('data-tab') : '';
@@ -1997,6 +2073,7 @@
       var cv = (D.vouchers || []).filter(function (x) { return x.code === code; })[0];
       if (claimed.indexOf(code) === -1) {
         claimed.push(code); store.set('rgt_claimed', claimed);
+        track('ClaimVoucher', { _code: code });
         if (cv && !isShip(cv)) { chosenVoucher = code; store.set('rgt_voucher', code); }
         toast('Voucher ' + code + ' berhasil diklaim');
         var all = app.querySelectorAll('[data-claim="' + code + '"]');
@@ -2017,10 +2094,11 @@
       render();
       return;
     }
-    if (t.hasAttribute('data-pd-sheet')) { openPdSheet(t.getAttribute('data-pd-sheet')); return; }
+    if (t.hasAttribute('data-pd-sheet')) { markInterest(bySlug[detailState.slug], 'buka_pilihan'); openPdSheet(t.getAttribute('data-pd-sheet')); return; }
     if (t.hasAttribute('data-pd-desc')) { detailState.descOpen = !detailState.descOpen; rerenderKeep(); return; }
     if (t.hasAttribute('data-variant')) {
       detailState.variant = +t.getAttribute('data-variant');
+      if (bySlug[detailState.slug]) { track('SelectVariant', productParams(bySlug[detailState.slug], detailState.variant)); markInterest(bySlug[detailState.slug], 'pilih_varian'); }
       render();
       return;
     }
@@ -2059,6 +2137,7 @@
     }
     if (t.hasAttribute('data-remove')) {
       var rl = cartLines()[+t.getAttribute('data-remove')];
+      if (rl && bySlug[rl.slug]) track('RemoveFromCart', productParams(bySlug[rl.slug], rl.variant, rl.qty));
       cart = cart.filter(function (c) { return c !== rl; });
       saveCart(); render();
       return;
@@ -2077,6 +2156,7 @@
       openLightbox(+lbp[0], +lbp[1]);
       return;
     }
+    if (t.hasAttribute('data-review-filter') || t.hasAttribute('data-review-load') || t.hasAttribute('data-review-more') || t.hasAttribute('data-lightbox')) markReviews(bySlug[detailState.slug]);
     if (t.hasAttribute('data-review-filter')) { reviewState = { filter: t.getAttribute('data-review-filter'), more: reviewState.more }; rerenderKeep(); return; }
     if (t.hasAttribute('data-review-load')) { loadReviewPage(detailState.slug, reviewState.filter); rerenderKeep(); return; }
     if (t.hasAttribute('data-review-more')) { reviewState.more = true; rerenderKeep(); return; }
@@ -2299,6 +2379,11 @@
       var inp = f.querySelector('input'), text = inp.value.trim();
       if (!text) return;
       chat.busy = true; chatErr('');
+      if (!chat.contacted) {
+        chat.contacted = true;
+        var cp = bySlug[chat.product];
+        track('Contact', cp ? { content_ids: [String(cp.id)], content_name: cp.name, _slug: cp.slug, _source: 'chat' } : { _source: 'chat' });
+      }
       chatFetch('send', { token: chat.token, text: text, product: chat.product }).then(function (d) {
         inp.value = ''; chat.product = ''; chat.busy = false;
         if (!chat.msgs.some(function (x) { return x.id === d.message.id; })) chat.msgs.push(d.message);

@@ -4,6 +4,7 @@ import { refreshMidtransChannelsAction, saveCheckoutSettingsAction } from "@/app
 import type { ActiveInfo } from "@/lib/checkout/active-methods";
 import { KeyFields, type Keys } from "./key-fields";
 import { PixelsPanel } from "./pixels-panel";
+import { TiktokPixelsPanel, type AdminTiktokPixel } from "./tiktok-pixels-panel";
 import type { CheckoutSettings } from "@/lib/checkout/config";
 import { Notice, useAction } from "./ui";
 
@@ -42,7 +43,7 @@ function DistrictPicker({ label, onPick }: { label: string; onPick: (code: strin
 
 type AdminPixel = { key: string; pixel_id: string; test_code: string; token_hint: string };
 
-export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels, active }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[]; active: ActiveInfo | null }) {
+export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels, tiktok, active }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[]; tiktok: AdminTiktokPixel[]; active: ActiveInfo | null }) {
   const [s, setS] = useState<CheckoutSettings>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Pengiriman");
   const { pending, msg, exec } = useAction();
@@ -127,7 +128,7 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
           </div>
         )}
 
-        {tab === "Tracking" && <div className="grid gap-4 sm:grid-cols-2"><PixelsPanel pixels={pixels} /></div>}
+        {tab === "Tracking" && <div className="grid gap-8 sm:grid-cols-2"><h3 className="text-base font-semibold sm:col-span-2">Meta Pixel</h3><PixelsPanel pixels={pixels} /><TiktokPixelsPanel pixels={tiktok} /></div>}
 
         {tab === "Lainnya" && (
           <div className="grid gap-4 sm:grid-cols-2">

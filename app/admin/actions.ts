@@ -22,6 +22,7 @@ import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/
 import { setLeadContacted } from "@/lib/checkout/leads";
 import { pinProduct, saveLiveSession } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
+import { deleteTiktokPixel, saveTiktokPixel } from "@/lib/track/tiktok-pixels";
 import { adminFeed, blockAuthor, clearChat, deleteComment, hostReply } from "@/lib/live/chat";
 import { chatDeps } from "@/lib/live/deps";
 import { adminMessages, adminReply, adminThreads, ChatError, type ChatMessage, type ThreadSummary } from "@/lib/chat/store";
@@ -114,6 +115,8 @@ export async function refreshMidtransChannelsAction(): Promise<Result<ActiveInfo
 }
 export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input, currentStore()), "Pixel disimpan.");
 export const deletePixelAction = async (key: string) => run("checkout", () => deletePixel(db(), key, currentStore()), "Pixel dihapus.");
+export const saveTiktokPixelAction = async (input: Parameters<typeof saveTiktokPixel>[1]) => run("checkout", () => saveTiktokPixel(db(), input, currentStore()), "Pixel TikTok disimpan.");
+export const deleteTiktokPixelAction = async (key: string) => run("checkout", () => deleteTiktokPixel(db(), key, currentStore()), "Pixel TikTok dihapus.");
 export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run("orders", () => setShipping(db(), id, input), "Pengiriman disimpan.");
 export const setLeadContactedAction = async (id: number, contacted: boolean) =>
   run("leads", () => setLeadContacted(db(), id, contacted), contacted ? "Ditandai sudah dihubungi." : "Ditandai belum dihubungi.");

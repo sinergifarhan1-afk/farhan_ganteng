@@ -25,7 +25,7 @@ export function PixelsPanel({ pixels }: { pixels: AdminPixel[] }) {
   );
   return (
     <div className="space-y-4 sm:col-span-2">
-      <p className="text-sm text-zinc-600">Pixel dipasang di halaman toko, checkout, dan terima kasih. Purchase dan InitiateCheckout juga dikirim dari server (Conversions API) dengan ID event yang sama, jadi Meta menghitungnya sekali.</p>
+      <p className="text-sm text-zinc-600">Pixel dipasang di halaman toko, checkout, dan terima kasih. Semua event perilaku (lihat produk, kategori, cari, keranjang, checkout, pembelian, dll.) juga dikirim dari server (Conversions API) ke setiap Pixel yang punya token, dengan ID event yang sama, jadi Meta menghitungnya sekali.</p>
       <table className="w-full text-sm">
         <thead className="text-left text-zinc-600"><tr><th className="py-2">Kunci</th><th>ID Pixel</th><th>Token CAPI</th><th>Kode uji</th><th /></tr></thead>
         <tbody>
