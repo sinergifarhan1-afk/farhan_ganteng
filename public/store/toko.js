@@ -1228,7 +1228,8 @@
     var head = '<div class="rgt-pd-sheet" role="dialog" aria-modal="true" aria-label="' + (pdMode === 'price' ? 'Rincian Harga' : 'Pilih jumlah') + '">';
     var body;
     if (pdMode === 'price') {
-      var normal = p.original > base ? p.original : base, v = D.price_voucher;
+      var vo = p.variants && p.variants[vi] && p.variants[vi].original, orig0 = vo > 0 ? vo : (p.original || 0);
+      var normal = orig0 > base ? orig0 : base, v = D.price_voucher;
       var rows = [['Harga Normal', '', rp(normal), '']];
       if (normal > base) rows.push(['Diskon Produk', '', '-' + rp(normal - base), 'neg']);
       if (cut > 0) rows.push(['Diskon Voucher Toko', 'Voucher ' + v.code + (v.min ? ' · min. belanja ' + rp(v.min) : ''), '-' + rp(cut), 'neg']);
