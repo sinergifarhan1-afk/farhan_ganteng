@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin/session";
 import { Nav } from "@/components/admin/nav";
 import { ROLE_LABEL, type Role } from "@/lib/admin/roles";
 import { logoutAction } from "../actions";
+import { currentStore } from "@/lib/store/site";
 
 async function Gate({ children }: { children: React.ReactNode }) {
   let email: string;
@@ -16,7 +17,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="w-56 shrink-0 border-r border-zinc-200 bg-white p-4">
-        <div className="mb-6 text-lg font-bold">Reglow Admin</div>
+        <div className="mb-6"><div className="text-lg font-bold">Admin Toko</div><div className="text-xs text-zinc-500">{currentStore().label}</div></div>
         <Nav role={role} />
         <form action={logoutAction} className="mt-8 border-t border-zinc-200 pt-4">
           <div className="truncate text-xs text-zinc-500">{email}</div>

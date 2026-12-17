@@ -31,6 +31,7 @@ import { CatalogError } from "@/lib/catalog/builder";
 import { uploadPublic } from "@/lib/storage";
 import { supabaseSession } from "@/lib/supabase/server";
 import { STORE_TAG } from "@/lib/store/cached";
+import { BRANDS, currentStore, isBrand } from "@/lib/store/site";
 
 export type Result<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
@@ -56,7 +57,7 @@ const files = async (list: File[]) => Promise.all(list.map(async (f) => ({ name:
 
 export const saveProductAction = async (input: ProductInput) => run("catalog", () => saveProduct(db(), input), "Produk disimpan.");
 export const deleteProductsAction = async (ids: number[]) => run("catalog", () => deleteProducts(db(), ids), "Produk dihapus.");
-export const saveSettingsAction = async (input: SettingsInput) => run("store", () => saveSettings(db(), input), "Pengaturan disimpan.");
+export const saveSettingsAction = async (input: SettingsInput) => run("store", () => saveSettings(db(), input, currentStore()), "Pengaturan disimpan.");
 export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run("checkout", () => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
 export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run("checkout", () => saveSecrets(db(), input, clear), "Kunci API disimpan.");
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
@@ -79,8 +80,8 @@ export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<Retu
     return fail(e);
   }
 }
-export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input), "Pixel disimpan.");
-export const deletePixelAction = async (key: string) => run("checkout", () => deletePixel(db(), key), "Pixel dihapus.");
+export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input, currentStore()), "Pixel disimpan.");
+export const deletePixelAction = async (key: string) => run("checkout", () => deletePixel(db(), key, currentStore()), "Pixel dihapus.");
 export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run("orders", () => setShipping(db(), id, input), "Pengiriman disimpan.");
 export const setLeadContactedAction = async (id: number, contacted: boolean) =>
   run("leads", () => setLeadContacted(db(), id, contacted), contacted ? "Ditandai sudah dihubungi." : "Ditandai belum dihubungi.");
@@ -132,8 +133,10 @@ export async function previewImportAction(form: FormData): Promise<Result<string
 
 export async function runImportAction(form: FormData): Promise<Result<string>> {
   return run("catalog", async () => {
-    const r = await runImport(db(), await files(xlsxFiles(form)));
-    const base = `Selesai: ${r.created} baru, ${r.updated} diperbarui, ${r.drafted} dijadikan draft.`;
+    const brand = String(form.get("brand") ?? "");
+    if (!isBrand(brand)) throw new Error("Pilih brand toko Shopee asal file.");
+    const r = await runImport(db(), await files(xlsxFiles(form)), brand);
+    const base = `${BRANDS[brand]} selesai: ${r.created} baru, ${r.updated} diperbarui, ${r.drafted} dijadikan draft.`;
     return r.errors.length ? `${base} Gagal: ${r.errors.slice(0, 5).join("; ")}` : base;
   });
 }

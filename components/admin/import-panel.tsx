@@ -2,12 +2,14 @@
 import { useRef, useState } from "react";
 import { downloadImagesAction, importStatsAction, previewImportAction, runImportAction } from "@/app/admin/actions";
 import { Notice, useAction } from "./ui";
+import { BRANDS, BRAND_IDS, type Brand } from "@/lib/store/site";
 
 export function ImportPanel() {
   const form = useRef<HTMLFormElement>(null);
   const cat = useAction();
   const stats = useAction();
   const [preview, setPreview] = useState("");
+  const [brand, setBrand] = useState<Brand>("reglow");
   const [img, setImg] = useState<{ running: boolean; done: number; failed: number; remaining: number } | null>(null);
 
   async function downloadAll() {
@@ -28,15 +30,19 @@ export function ImportPanel() {
         <h2 className="h2">Katalog produk</h2>
         <p className="text-sm text-zinc-600">
           Unggah 3 file dari Shopee Seller Centre → Produk Saya → Mass Update: Informasi Dasar, Informasi Penjualan, dan Informasi Media.
-          Produk dicocokkan lewat ID produk Shopee; rating, terjual, label manual, dan Live tidak diubah. Produk yang tidak ada di file dijadikan draft.
+          Produk dicocokkan lewat ID produk Shopee; rating, terjual, label manual, dan Live tidak diubah. Produk brand yang sama yang tidak ada di file dijadikan draft; produk brand lain tidak disentuh.
         </p>
         <form ref={form} className="space-y-3" onSubmit={(e) => e.preventDefault()}>
+          <label className="lbl" htmlFor="brand">Brand (toko Shopee asal file)</label>
+          <select id="brand" name="brand" className="inp" value={brand} onChange={(e) => { setBrand(e.target.value as Brand); setPreview(""); }}>
+            {BRAND_IDS.map((b) => <option key={b} value={b}>{BRANDS[b]}</option>)}
+          </select>
           <label className="lbl" htmlFor="files">File .xlsx (3 file)</label>
           <input id="files" name="files" type="file" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="inp" onChange={() => setPreview("")} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-2" disabled={cat.pending} onClick={() => cat.exec(() => previewImportAction(new FormData(form.current!)), (d) => setPreview(String(d ?? "")))}>Pratinjau</button>
             <button type="button" className="btn" disabled={cat.pending || !preview} onClick={() => {
-              if (confirm(`Impor katalog dari Shopee?\n\n${preview}\nData produk akan diperbarui; produk yang tidak ada di file dijadikan draft.`)) cat.exec(() => runImportAction(new FormData(form.current!)), () => downloadAll());
+              if (confirm(`Impor katalog ${BRANDS[brand]} dari Shopee?\n\n${preview}\nData produk ${BRANDS[brand]} akan diperbarui; produk ${BRANDS[brand]} yang tidak ada di file dijadikan draft.`)) cat.exec(() => runImportAction(new FormData(form.current!)), () => downloadAll());
             }}>{cat.pending ? "Memproses…" : "Impor"}</button>
           </div>
         </form>

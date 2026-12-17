@@ -12,7 +12,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const cats = (await listCategories(db())).map((c) => ({ id: Number(c.id), name: c.name }));
   const empty: ProductFormValue = {
-    name: "", slug: "", status: "publish", excerpt: "", description: "", price: 0, price_original: 0, stock: null, weight: null,
+    name: "", slug: "", status: "publish", brand: "reglow", excerpt: "", description: "", price: 0, price_original: 0, stock: null, weight: null,
     flash_price: 0, flash_end: null, bpom: "", rgc_id: "", rating: 0, sold: 0, badges: [], favorite: false, live: false,
     live_order: 0, sort_order: 0, categories: [], variants: [], images: [],
   };

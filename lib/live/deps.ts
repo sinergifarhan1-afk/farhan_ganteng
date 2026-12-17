@@ -6,6 +6,7 @@ import type { Db } from "@/lib/db/sql";
 import type { ChatDeps } from "./chat";
 import type { LiveCtx } from "./http";
 import { liveSalt } from "./store";
+import { currentStore } from "@/lib/store/site";
 import { liveStatus, pinnedSlug, type LiveStatus } from "./youtube";
 
 /** Kunci YouTube: Vercel (env) menang, selain itu isian admin. */
@@ -14,13 +15,13 @@ export async function youtubeKey(conn: Db): Promise<string> {
 }
 
 export async function currentLiveStatus(conn: Db, force = false): Promise<LiveStatus> {
-  const s = await getSettings(conn);
+  const s = await getSettings(conn, currentStore());
   if (String(s.live_source) !== "youtube") return { live: false, video_id: "", title: "" };
   return liveStatus({ db: conn, key: await youtubeKey(conn), channel: String(s.yt_channel ?? ""), force });
 }
 
 export async function chatDeps(conn: Db = db()): Promise<ChatDeps> {
-  const s = await getSettings(conn);
+  const s = await getSettings(conn, currentStore());
   return {
     db: conn,
     now: () => new Date(),

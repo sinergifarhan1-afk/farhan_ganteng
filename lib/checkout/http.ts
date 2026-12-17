@@ -74,7 +74,7 @@ export async function lead(req: Request, ctx: HttpCtx): Promise<Response> {
   const b = await body(req);
   if (!b) return fail("Permintaan tidak valid.");
   const d = await ctx.deps();
-  const r = await saveLead(ctx.db, d.products, b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" });
+  const r = await saveLead(ctx.db, d.products, b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "", store: d.site?.id });
   return json({ status: 200, body: { success: true, saved: r.saved } });
 }
 

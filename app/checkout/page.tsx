@@ -11,17 +11,20 @@ import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { CHECKOUT_HTML } from "@/lib/checkout/markup";
 import { checkoutConfig, safeJson } from "@/lib/checkout/page-config";
 import { safePublicPixels } from "@/lib/meta/pixels";
+import { currentStore } from "@/lib/store/site";
 
-export const metadata: Metadata = { title: "Checkout | Reglow Indonesia", robots: { index: false, follow: false } };
+const site = currentStore();
+
+export const metadata: Metadata = { title: `Checkout | ${site.title}`, robots: { index: false, follow: false } };
 
 /** Data checkout (harga, voucher, metode bayar) dibaca saat request. */
 async function Checkout() {
   await connection();
   const conn = db();
   const now = new Date();
-  const [settings, store] = [await getCheckoutSettings(conn), await getSettings(conn)];
-  const products = await checkoutProducts(conn, now, mediaUrl);
-  const cfg = checkoutConfig({ settings, secrets: await loadCheckoutSecrets(conn), products, store, now, pixels: await safePublicPixels(conn) });
+  const [settings, store] = [await getCheckoutSettings(conn), await getSettings(conn, site)];
+  const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
+  const cfg = checkoutConfig({ settings, secrets: await loadCheckoutSecrets(conn), products, store, now, pixels: await safePublicPixels(conn, site) });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />

@@ -1,6 +1,7 @@
 import type { Db } from "@/lib/db/sql";
 import { buildCatalog } from "@/lib/catalog/builder";
 import { importCatalog } from "@/lib/catalog/importer";
+import type { Brand } from "@/lib/store/site";
 
 type Upload = { name: string; data: Uint8Array };
 
@@ -12,6 +13,6 @@ export function previewImport(files: Upload[]): string {
   return `${built.length} produk, ${variants} varian, ${cats} kategori siap diimpor.`;
 }
 
-export function runImport(db: Db, files: Upload[]) {
-  return importCatalog(db, buildCatalog(files));
+export function runImport(db: Db, files: Upload[], brand: Brand = "reglow") {
+  return importCatalog(db, buildCatalog(files), brand);
 }

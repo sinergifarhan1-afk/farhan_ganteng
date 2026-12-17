@@ -53,6 +53,23 @@ npm run build && npm start   # login admin@example.com / rahasia123
   - Impor ulang tidak mengubah rating, terjual, label manual, atau status Live.
 - Setiap kali menyimpan, toko langsung diperbarui.
 
+## Beberapa toko dari satu kode
+
+Satu repo dan satu database Supabase dipakai beberapa toko. Tiap deploy memilih tokonya lewat env `STORE_ID`
+(daftar toko di `lib/store/site.ts`):
+
+| `STORE_ID` | Domain | Brand yang tampil | Awalan order |
+|---|---|---|---|
+| `reglow` (default) | reglowindonesia.com | Reglow | `RGI` |
+| `ceritacantikku` | ceritacantikku.com | Reglow + Amura | `CCK` |
+
+- **Dipakai bersama:** produk, harga, voucher, berat default, moderasi komentar, kunci checkout, akun admin.
+- **Per toko:** brand yang tampil, identitas & tampilan (Pengaturan Toko di `/admin` domain itu), Meta Pixel, awalan kode order.
+- Produk punya kolom `brand` (dipilih di form produk dan saat impor Shopee). Impor file Amura hanya men-draft produk Amura.
+- Daftar Order bisa disaring per toko.
+- Simpan di admin satu domain langsung memperbarui toko itu; toko lain menyusul dalam beberapa menit (cache).
+- Sesi Live (produk yang dipin dan komentar) masih dipakai bersama.
+
 ## Checkout (Fase 2)
 
 Halaman: `/checkout` (dibuka dari keranjang toko lewat `?rg_items=id:qty,...`) dan `/terima-kasih?order=KODE`.

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
+import { BRAND_IDS, type Brand } from "@/lib/store/site";
 
 const int = (min = 0) => z.coerce.number().int().min(min);
 const optInt = z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().min(0).nullable());
@@ -9,6 +10,7 @@ export const productSchema = z.object({
   name: z.string().trim().min(1, "Nama wajib diisi").max(255),
   slug: z.string().trim().min(1).max(255).regex(/^[a-z0-9-]+$/, "Slug hanya huruf kecil, angka, dan tanda -"),
   status: z.enum(["publish", "draft"]),
+  brand: z.enum(BRAND_IDS as [Brand, ...Brand[]]).default("reglow"),
   excerpt: z.string().nullish(),
   description: z.string().nullish(),
   price: int(),
@@ -47,7 +49,7 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
   return db.tx(async (t) => {
     const dup = await t.query("select 1 from products where slug = $1 and id <> coalesce($2, -1)", [p.slug, p.id ?? null]);
     if (dup.length) throw new Error("Slug sudah dipakai produk lain.");
-    const cols = ["name", "slug", "status", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
+    const cols = ["name", "slug", "status", "brand", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
     const vals = cols.map((c) => (p as Record<string, unknown>)[c] ?? null);
     let id: number;
     if (p.id) {
@@ -100,17 +102,18 @@ export async function getProductForEdit(db: Db, id: number) {
   };
 }
 
-export async function listProducts(db: Db, o: { q?: string; status?: string; category?: number } = {}) {
-  return db.query<{ id: number; name: string; price: number; stock: number | null; sold: number; rating: string; status: string; live: boolean; image: string | null; pending_images: number }>(
-    `select p.id, p.name, p.price, p.stock, p.sold, p.rating, p.status, p.live,
+export async function listProducts(db: Db, o: { q?: string; status?: string; category?: number; brand?: string } = {}) {
+  return db.query<{ id: number; name: string; brand: string; price: number; stock: number | null; sold: number; rating: string; status: string; live: boolean; image: string | null; pending_images: number }>(
+    `select p.id, p.name, p.brand, p.price, p.stock, p.sold, p.rating, p.status, p.live,
        (select path from product_images i where i.product_id = p.id and path is not null order by position, id limit 1) image,
        (select count(*)::int from product_images i where i.product_id = p.id and path is null and attempts < 2) pending_images
      from products p
      where ($1::text is null or p.name ilike '%' || $1 || '%')
        and ($2::text is null or p.status = $2)
        and ($3::bigint is null or exists (select 1 from category_product cp where cp.product_id = p.id and cp.category_id = $3))
+       and ($4::text is null or p.brand = $4)
      order by p.sort_order, p.id`,
-    [o.q || null, o.status || null, o.category ?? null],
+    [o.q || null, o.status || null, o.category ?? null, o.brand || null],
   );
 }
 
