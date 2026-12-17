@@ -79,13 +79,12 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
         {tab === "Voucher" && (
           <div className="space-y-3">
             <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-              <label className="lbl" htmlFor="price_voucher">Voucher untuk harga tampilan</label>
-              <select id="price_voucher" className="inp max-w-xs" value={priceVoucher} onChange={(e) => set("price_voucher", e.target.value)}>
-                <option value="">Tidak dipakai (tampilkan harga normal)</option>
-                {vouchers.filter((v) => v.type === "nominal" || v.type === "persen").map((v) => <option key={v.code} value={v.code}>{v.code}</option>)}
-                {priceVoucher && !vouchers.some((v) => v.code === priceVoucher) && <option value={priceVoucher}>{priceVoucher} (tidak ada di daftar)</option>}
+              <label className="lbl" htmlFor="price_voucher">Harga &quot;Dengan Voucher&quot; di toko</label>
+              <select id="price_voucher" className="inp max-w-xs" value={priceVoucher ? "AUTO" : ""} onChange={(e) => set("price_voucher", e.target.value)}>
+                <option value="AUTO">Tampilkan (voucher terbaik yang memenuhi syarat)</option>
+                <option value="">Jangan tampilkan (harga normal)</option>
               </select>
-              <p className="hint">Harga di toko ditampilkan sudah dipotong voucher ini (harga normal dicoret), tanpa melihat min. belanja. Saat checkout, voucher tetap mengikuti min. belanja.</p>
+              <p className="hint">Toko memotong harga produk dengan voucher potongan terbaik yang min. belanjanya terpenuhi untuk 1 pcs, sama seperti di checkout. Contoh: potongan Rp10rb min. belanja Rp60rb hanya tampil di produk seharga Rp60rb ke atas.</p>
             </div>
             {vouchers.map((v, i) => (
               <div key={i} className="grid gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-4">

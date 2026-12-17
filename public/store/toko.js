@@ -134,11 +134,22 @@
     return p.price;
   }
   function hasPrice(p) { return unitPrice(p, 0) > 0; }
-  // Harga tampilan: harga dikurangi voucher pilihan admin (D.price_voucher), tanpa melihat min. belanja.
-  // Keranjang & checkout tetap memakai unitPrice dan aturan min. belanja voucher.
+  // Harga tampilan "Dengan Voucher": voucher toko terbaik yang syaratnya terpenuhi untuk membeli 1 pcs
+  // (mis. potongan Rp10rb min. belanja Rp60rb hanya untuk produk seharga >= Rp60rb), sama dengan checkout.
+  // Admin bisa mematikan tampilan ini (Pengaturan -> Voucher -> Voucher untuk harga tampilan = kosong).
+  function priceVoucher(base) {
+    if (!D.price_voucher || !(base > 0)) return null;
+    var best = null, bestD = 0;
+    shopVouchers().forEach(function (v) {
+      if (v.type !== 'nominal' && v.type !== 'persen') return;
+      var d = voucherDiscount(v, base);
+      if (d > bestD && d < base) { best = v; bestD = d; }
+    });
+    return best;
+  }
   function voucherCut(base) {
-    var v = D.price_voucher;
-    if (!v || !(base > 0)) return 0;
+    var v = priceVoucher(base);
+    if (!v) return 0;
     var d = v.type === 'persen' ? Math.floor(base * v.value / 100) : v.value;
     if (v.max > 0 && d > v.max) d = v.max;
     d = Math.round(d);
@@ -159,7 +170,7 @@
     return o > shown ? o : 0;
   }
   function voucherNote(p, variantIdx) {
-    var v = D.price_voucher, base = unitPrice(p, variantIdx);
+    var base = unitPrice(p, variantIdx), v = priceVoucher(base);
     return v && voucherCut(base) > 0 ? '<span class="rgt-pv-note">Harga setelah voucher ' + esc(v.code) + '</span>' : '';
   }
   function discountPct(p, price, strike) {
@@ -1131,7 +1142,7 @@
   var detailState = { variant: 0, qty: 1 };
 
   /* ---------- halaman produk (tata letak ala marketplace) ---------- */
-  function pvActive(p, variantIdx) { return !!D.price_voucher && voucherCut(unitPrice(p, variantIdx)) > 0; }
+  function pvActive(p, variantIdx) { return voucherCut(unitPrice(p, variantIdx)) > 0; }
   function untilMs(v) {
     if (!v || !v.until) return 0;
     var t = Date.parse(String(v.until).length <= 10 ? v.until + 'T23:59:59+07:00' : v.until);
@@ -1139,7 +1150,7 @@
   }
   function pdVoucherBar(p) {
     if (!pvActive(p, detailState.variant)) return '';
-    var v = D.price_voucher, end = untilMs(v), left = end - now();
+    var v = priceVoucher(unitPrice(p, detailState.variant)), end = untilMs(v), left = end - now();
     var right = end && left > 0 && left < 86400000 ? '<span class="rgt-pd-vbar-end">Berakhir Dalam ' + timerHtml(end) + '</span>'
       : end ? '<span class="rgt-pd-vbar-end">Berlaku s.d. ' + new Date(end).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + '</span>' : '';
     return '<button type="button" class="rgt-pd-vbar" data-pd-sheet="price">' + I.ticket + '<b>Voucher ' + esc(v.label || v.code) + '</b>' + right + '</button>';
@@ -1271,7 +1282,7 @@
     var head = '<div class="rgt-pd-sheet" role="dialog" aria-modal="true" aria-label="' + (pdMode === 'price' ? 'Rincian Harga' : 'Pilih jumlah') + '">';
     var body;
     if (pdMode === 'price') {
-      var normal = p.original > base ? p.original : base, v = D.price_voucher;
+      var normal = p.original > base ? p.original : base, v = priceVoucher(base);
       var rows = [['Harga Normal', '', rp(normal), '']];
       if (normal > base) rows.push(['Diskon Produk', '', '-' + rp(normal - base), 'neg']);
       if (cut > 0) rows.push(['Diskon Voucher Toko', 'Voucher ' + v.code + (v.min ? ' · min. belanja ' + rp(v.min) : ''), '-' + rp(cut), 'neg']);

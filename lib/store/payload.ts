@@ -73,11 +73,15 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       until: str(v.until),
     }));
 
-  // Harga tampilan = harga dikurangi voucher ini, tanpa melihat min. belanja (keputusan Rene, 16 Des 2026).
-  // Checkout tetap menerapkan voucher sesuai min. belanja. Setting belum pernah disimpan = DISKON25.
+  // Harga "Dengan Voucher" di toko. Sejak 17 Des 2026 (permintaan Rene) toko memilih sendiri voucher terbaik yang
+  // syaratnya (min. belanja) terpenuhi untuk 1 pcs, sama dengan checkout; nilai ini hanya penanda fitur aktif.
+  // "AUTO" = aktif; kode voucher lama (mis. DISKON25, default bila belum disimpan) tetap berarti aktif; kosong = mati.
   const pvCode = (s.price_voucher === undefined ? "DISKON25" : str(s.price_voucher)).toUpperCase();
-  const pv = vouchers.find((v) => v.code === pvCode && (v.type === "nominal" || v.type === "persen") && v.value > 0);
-  const price_voucher = pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, min: pv.min, max: pv.max, until: pv.until } : null;
+  const productVouchers = vouchers.filter((v) => (v.type === "nominal" || v.type === "persen") && v.value > 0);
+  const pv = productVouchers.find((v) => v.code === pvCode);
+  const price_voucher = pvCode === "AUTO" && productVouchers.length
+    ? { code: "AUTO", label: "", type: "auto", value: 0, min: 0, max: 0, until: "" }
+    : pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, min: pv.min, max: pv.max, until: pv.until } : null;
 
   const routines = await db.query<{ id: number; slug: string; name: string; desc: string | null; image: string | null; concerns: string[]; types: string[] }>(
     "select * from routines order by position, id",
