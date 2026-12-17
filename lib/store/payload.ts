@@ -98,9 +98,9 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
      where rn <= 10 order by coalesce(reviewed_at, created_at) desc`,
     [site.brands],
   );
-  // Jumlah ulasan asli per produk (semua & berfoto), untuk tombol "Lihat semua ulasan".
-  const counts = await db.query<{ slug: string; all: number; photo: number }>(
-    `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo
+  // Jumlah ulasan asli per produk (semua & berfoto) dan rata-rata bintang, untuk ringkasan dan tombol "Lihat semua ulasan".
+  const counts = await db.query<{ slug: string; all: number; photo: number; avg: string }>(
+    `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo, round(avg(r.rating), 1) avg
        from reviews r join products p on p.id = r.product_id where p.status = 'publish' and p.brand = any($1::text[]) group by p.slug`,
     [site.brands],
   );
@@ -139,7 +139,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       concerns: r.concerns ?? [], types: r.types ?? [],
     })),
     reviews: reviews.map((r) => reviewOut(r, media)),
-    review_counts: Object.fromEntries(counts.map((c) => [c.slug, { all: Number(c.all), photo: Number(c.photo) }])),
+    review_counts: Object.fromEntries(counts.map((c) => [c.slug, { all: Number(c.all), photo: Number(c.photo), avg: Number(c.avg) }])),
     concerns: config.concerns,
     skin_types: config.skin_types,
     categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)

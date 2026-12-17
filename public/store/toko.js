@@ -1150,7 +1150,7 @@
       .filter(function (x) { return x[0]; });
   }
   function pdReviews(p) {
-    var list = reviews.filter(function (rv) { return rv.product === p.slug; });
+    var list = reviews.filter(function (rv) { return rv.product === p.slug && rv.preview !== false; });
     if (!list.length) return '';
     if (reviewState.more) return productReviews(p);
     var photos = [];
@@ -1159,9 +1159,10 @@
       var more = i === 2 && photos.length > 3 ? '<span>+' + (photos.length - 3) + '</span>' : '';
       return '<button type="button" data-lightbox="' + x.key + '" aria-label="Lihat foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy">' + more + '</button>';
     }).join('') + '</div>' : '';
-    var rating = p.rating || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
+    var cnt = reviewCounts[p.slug] || {};
+    var rating = p.rating || cnt.avg || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
     return '<div class="rgt-pd-card" id="rgt-reviews">' +
-      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + list.length + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
+      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + Math.max(cnt.all || 0, list.length) + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
       strip + '<ul class="rgt-review-list">' + list.slice(0, 2).map(reviewItem).join('') + '</ul></div>';
   }
   function pdStoreCard() {
@@ -1674,9 +1675,10 @@
   function productReviews(p) {
     var list = reviews.filter(function (rv) { return rv.product === p.slug && rv.preview !== false; });
     if (!list.length) return '';
-    var avg = list.reduce(function (s, rv) { return s + rv.rating; }, 0) / list.length;
-    var withPhoto = list.filter(function (rv) { return rv.photos.length; });
     var cnt = reviewCounts[p.slug] || {};
+    // Sama dengan ringkasan di halaman produk: rating produk, lalu rata-rata semua ulasan (server).
+    var avg = p.rating || cnt.avg || list.reduce(function (s, rv) { return s + rv.rating; }, 0) / list.length;
+    var withPhoto = list.filter(function (rv) { return rv.photos.length; });
     var totalAll = Math.max(cnt.all || 0, list.length), totalPhoto = Math.max(cnt.photo || 0, withPhoto.length);
     var foto = reviewState.filter === 'foto';
     var total = foto ? totalPhoto : totalAll;
@@ -1695,7 +1697,7 @@
     }
     return '<div class="rgt-dblock" id="rgt-reviews"><div class="rgt-dlabel">Ulasan Pembeli</div>' +
       '<div class="rgt-review-sum"><strong>' + avg.toFixed(1).replace('.', ',') + '</strong><span>/5</span>' +
-      '<span class="rgt-stars" aria-hidden="true">' + starRow(Math.round(avg)) + '</span><small>' + list.length + ' ulasan</small></div>' +
+      '<span class="rgt-stars" aria-hidden="true">' + starRow(Math.round(avg)) + '</span><small>' + totalAll + ' ulasan</small></div>' +
       '<div class="rgt-chips rgt-review-filter"><button type="button" data-review-filter="all" aria-pressed="' + !foto + '" class="' + (!foto ? 'on' : '') + '">Semua (' + totalAll + ')</button>' +
       '<button type="button" data-review-filter="foto" aria-pressed="' + foto + '" class="' + (foto ? 'on' : '') + '"' + (totalPhoto ? '' : ' disabled') + '>Dengan Foto (' + totalPhoto + ')</button></div>' +
       '<ul class="rgt-review-list">' + shown.map(reviewItem).join('') + '</ul>' + more + '</div>';

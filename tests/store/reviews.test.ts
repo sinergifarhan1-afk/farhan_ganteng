@@ -45,7 +45,7 @@ test("produk tidak dikenal / draft: kosong", async () => {
 test("payload toko: jumlah ulasan asli per produk dan id ulasan", async () => {
   const d = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now: new Date() });
   expect(d.reviews.filter((x) => x.product === "serum")).toHaveLength(10);
-  expect(d.review_counts).toEqual({ serum: { all: 25, photo: 5 } });
+  expect(d.review_counts).toEqual({ serum: { all: 25, photo: 5, avg: 5 } });
   expect(typeof d.reviews[0].id).toBe("number");
 });
 
