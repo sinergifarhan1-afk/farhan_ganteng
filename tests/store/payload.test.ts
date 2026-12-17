@@ -49,7 +49,7 @@ test("kategori dihitung tanpa produk habis atau draft, kosong disembunyikan", as
 
 test("payload memuat kunci yang dipakai toko.js", async () => {
   const d = await payload();
-  expect(Object.keys(d).sort()).toEqual(["badge_all", "banners", "categories", "checkout_url", "concerns", "home", "live", "membership", "now", "price_voucher", "products", "reviews", "routines", "skin_types", "store", "trust", "vouchers"]);
+  expect(Object.keys(d).sort()).toEqual(["badge_all", "banners", "categories", "checkout_url", "concerns", "home", "live", "membership", "now", "price_voucher", "products", "review_counts", "reviews", "routines", "skin_types", "store", "trust", "vouchers"]);
   expect(d.checkout_url).toBe("https://reglow.test/checkout");
   expect(d.badge_all).toBe("Mall");
   expect(d.vouchers[0].code).toBe("DISKON10");
