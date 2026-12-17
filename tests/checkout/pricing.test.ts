@@ -14,11 +14,11 @@ const ship = { cod: { value: 10000, min: 0 }, online: { value: 20000, min: 0 } }
 describe("pricing (sama dengan RGC_Settings::pricing)", () => {
   it("COD: voucher terbaik, voucher ongkir COD, biaya layanan setelah voucher", () => {
     expect(pricing({ subtotal: 200000, shipping: 15000, isCod: true, useProd: true, useShip: true, vouchers: tiers, ship, feePercent: 4 }))
-      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", voucher_shipping: 10000, service_fee: 7200, total: 187200 });
+      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 10000, service_fee: 7200, total: 187200 });
   });
   it("online: voucher ongkir maks sebesar ongkir, tanpa biaya layanan", () => {
     expect(pricing({ subtotal: 200000, shipping: 15000, isCod: false, useProd: true, useShip: true, vouchers: tiers, ship, feePercent: 4 }))
-      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", voucher_shipping: 15000, service_fee: 0, total: 175000 });
+      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 15000, service_fee: 0, total: 175000 });
   });
   it("voucher dilepas pembeli = 0", () => {
     const r = pricing({ subtotal: 200000, shipping: 15000, isCod: false, useProd: false, useShip: false, vouchers: tiers, ship, feePercent: 4 });

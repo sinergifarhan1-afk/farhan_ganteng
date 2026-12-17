@@ -63,7 +63,8 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
 
   const today = jakartaDate(o.now);
   const vouchers = ((s.vouchers ?? []) as unknown as Voucher[])
-    .filter((v) => v && v.code && (!v.until || v.until >= today))
+    // Voucher khusus kode tidak dikirim ke browser (kodenya rahasia).
+    .filter((v) => v && v.code && (!v.until || v.until >= today) && !(v as { secret?: unknown }).secret)
     .map((v) => ({
       code: str(v.code).replace(/[^A-Za-z0-9_-]/g, "").toUpperCase(),
       type: ["nominal", "persen", "ongkir_cod", "ongkir_tf"].includes(v.type) ? v.type : "nominal",

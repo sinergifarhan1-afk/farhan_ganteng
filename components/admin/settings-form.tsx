@@ -4,7 +4,7 @@ import { saveSettingsAction } from "@/app/admin/actions";
 import { ImageUpload, Notice, Thumb, useAction } from "./ui";
 import { KeyFields, type Keys } from "./key-fields";
 
-type Voucher = { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null };
+type Voucher = { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null; secret?: boolean };
 type S = Record<string, unknown> & { vouchers: Voucher[]; banners: { image: string; link: string; title: string }[]; trust_badges: { title: string; text: string }[] };
 
 const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url", "price_voucher"];
@@ -96,6 +96,12 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
                 <div><label className="lbl text-xs">Min. belanja</label><input type="number" min={0} className="inp" value={v.min} onChange={(e) => setVoucher(i, { min: Number(e.target.value) })} /></div>
                 <div><label className="lbl text-xs">Maks. potongan (0 = tanpa batas)</label><input type="number" min={0} className="inp" value={v.max} onChange={(e) => setVoucher(i, { max: Number(e.target.value) })} /></div>
                 <div><label className="lbl text-xs">Berlaku sampai</label><input type="date" className="inp" value={v.until ?? ""} onChange={(e) => setVoucher(i, { until: e.target.value || null })} /></div>
+                {(v.type === "nominal" || v.type === "persen") && (
+                  <label className="flex items-center gap-2 text-sm md:col-span-3">
+                    <input type="checkbox" checked={!!v.secret} onChange={(e) => setVoucher(i, { secret: e.target.checked })} />
+                    Khusus kode: tidak dipakai otomatis, pembeli memasukkan kode ini di baris <strong>Voucher Toko</strong> saat checkout
+                  </label>
+                )}
                 <div className="flex items-end"><button type="button" className="btn-danger" onClick={() => set("vouchers", vouchers.filter((_, j) => j !== i))}>Hapus</button></div>
               </div>
             ))}

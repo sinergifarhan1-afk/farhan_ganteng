@@ -30,7 +30,7 @@ export interface Rate { key: string; courier: string; courier_name: string; serv
 const jakartaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
 const int = (v: unknown) => Math.trunc(Number(v) || 0);
 
-interface StoreVoucher { code?: unknown; label?: unknown; type?: unknown; value?: unknown; min?: unknown; max?: unknown; until?: unknown }
+interface StoreVoucher { code?: unknown; label?: unknown; type?: unknown; value?: unknown; min?: unknown; max?: unknown; until?: unknown; secret?: unknown }
 
 function activeVouchers(settings: { vouchers?: unknown }, now: Date): StoreVoucher[] {
   const today = jakartaDate(now);
@@ -39,19 +39,34 @@ function activeVouchers(settings: { vouchers?: unknown }, now: Date): StoreVouch
     .filter((v) => !v.until || String(v.until) >= today);
 }
 
-/** Voucher potongan toko (nominal/persen) yang masih berlaku. */
+const toProductVoucher = (v: StoreVoucher): ProductVoucher => ({
+  code: String(v.code ?? "").replace(/[^A-Za-z0-9_-]/g, "").toUpperCase(),
+  label: String(v.label ?? ""),
+  type: v.type === "persen" ? "persen" as const : "nominal" as const,
+  value: Number(v.value) || 0,
+  min: Math.max(0, int(v.min)),
+  max: Math.max(0, int(v.max)),
+});
+const isSecret = (v: StoreVoucher) => v.secret === true || v.secret === "1" || v.secret === "true";
+
+/** Voucher potongan toko (nominal/persen) yang masih berlaku dan dipakai otomatis (bukan voucher khusus kode). */
 export function productVouchers(settings: { vouchers?: unknown }, now: Date): ProductVoucher[] {
   return activeVouchers(settings, now)
-    .filter((v) => v.type === "nominal" || v.type === "persen")
-    .map((v) => ({
-      code: String(v.code ?? "").replace(/[^A-Za-z0-9_-]/g, "").toUpperCase(),
-      label: String(v.label ?? ""),
-      type: v.type === "persen" ? "persen" as const : "nominal" as const,
-      value: Number(v.value) || 0,
-      min: Math.max(0, int(v.min)),
-      max: Math.max(0, int(v.max)),
-    }))
+    .filter((v) => (v.type === "nominal" || v.type === "persen") && !isSecret(v))
+    .map(toProductVoucher)
     .filter((v) => v.value > 0);
+}
+
+/** Voucher khusus kode: hanya berlaku bila pembeli memasukkan kodenya di baris Voucher Toko. */
+export function codeVoucher(settings: { vouchers?: unknown }, now: Date, raw: unknown):
+  { ok: true; voucher: ProductVoucher } | { ok: false; message: string } {
+  const code = String(raw ?? "").trim().replace(/[^A-Za-z0-9_-]/g, "").toUpperCase();
+  const all = activeVouchers(settings, now).filter((v) => v.type === "nominal" || v.type === "persen");
+  const hit = code ? all.find((v) => toProductVoucher(v).code === code) : undefined;
+  if (hit && !isSecret(hit)) return { ok: false, message: "Voucher ini sudah otomatis terpasang di baris Voucher." };
+  const v = hit ? toProductVoucher(hit) : null;
+  if (!v || v.value <= 0) return { ok: false, message: "Kode voucher tidak ditemukan atau sudah berakhir." };
+  return { ok: true, voucher: v };
 }
 
 /** Voucher ongkir toko: ongkir_cod untuk COD, ongkir_tf untuk bayar online. */
@@ -96,6 +111,8 @@ export interface PricingInput {
   vouchers: ProductVoucher[];
   ship: ShipVouchers;
   feePercent: number;
+  /** Voucher khusus kode yang dimasukkan pembeli (ditambahkan ke voucher otomatis). */
+  code?: ProductVoucher | null;
 }
 
 /**
@@ -103,13 +120,17 @@ export interface PricingInput {
  * biaya layanan HANYA untuk COD dari (produk + ongkir) SETELAH voucher.
  */
 export function pricing(i: PricingInput) {
-  const [vProd, code] = i.useProd ? bestProductVoucher(i.vouchers, i.subtotal) : [0, ""];
+  const [vAuto, code] = i.useProd ? bestProductVoucher(i.vouchers, i.subtotal) : [0, ""];
+  // Kode voucher: min. belanja dihitung dari subtotal; potongan tidak melebihi sisa harga produk.
+  const vCode = i.code ? Math.min(voucherAmount(i.code, i.subtotal), i.subtotal - vAuto) : 0;
+  const vProd = vAuto + vCode;
   const sv = i.isCod ? i.ship.cod : i.ship.online;
   const vShip = i.useShip && i.subtotal >= sv.min ? Math.min(i.shipping, sv.value) : 0;
   const fee = i.isCod ? serviceFee(i.feePercent, i.subtotal - vProd, i.shipping - vShip) : 0;
   return {
     voucher_product: vProd,
     voucher_code: code,
+    code_discount: vCode,
     voucher_shipping: vShip,
     service_fee: fee,
     total: i.subtotal - vProd + i.shipping - vShip + fee,
