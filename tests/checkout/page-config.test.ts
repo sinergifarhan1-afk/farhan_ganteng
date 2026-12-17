@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { checkoutConfig, safeJson, thankyouConfig } from "@/lib/checkout/page-config";
 import { CHECKOUT_DEFAULTS } from "@/lib/checkout/config";
 
@@ -44,4 +44,9 @@ describe("RGCT_CONFIG", () => {
       waText: "Halo admin, saya sudah order {kode}", shopUrl: "/",
     });
   });
+});
+
+test("stok produk ikut ke halaman checkout bila dibatasi", () => {
+  const c = checkoutConfig({ settings: CHECKOUT_DEFAULTS, secrets, products: { "shp-1": { ...products["shp-1"], stock: 3 } }, store, now });
+  expect(c.products[0]).toMatchObject({ id: "shp-1", stock: 3 });
 });

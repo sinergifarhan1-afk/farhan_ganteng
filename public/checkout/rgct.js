@@ -243,10 +243,12 @@
     try { if (window.ttq) window.ttq.track('CompletePayment', { value: o.total, currency: 'IDR' }); } catch (e) {}
   }
 
+  // Cek status tiap 5 detik selama ~10 menit pertama, lalu tiap 30 detik selama halaman masih menunggu.
+  function pollDelay() { return polls > 120 ? 30000 : 5000; }
   function schedulePoll(o) {
     clearTimeout(pollTimer);
-    if (o.payment_status !== 'pending' || polls > 120) return; // maks. ~10 menit
-    pollTimer = setTimeout(function () { polls++; load(true); }, 5000);
+    if (o.payment_status !== 'pending') return;
+    pollTimer = setTimeout(function () { polls++; load(true); }, pollDelay());
   }
 
   function load(silent) {
@@ -255,7 +257,9 @@
       if (silent && order && o.payment_status === order.payment_status) return schedulePoll(o);
       render(o);
     }).catch(function (e) {
-      if (!silent) renderError(e.message);
+      if (!silent) return renderError(e.message);
+      // Sinyal putus sesaat: jangan berhenti, coba lagi nanti (dan langsung saat koneksi kembali).
+      if (order) schedulePoll(order);
     });
   }
 
@@ -319,6 +323,11 @@
         });
       }).catch(function (err) { msg(err.message); });
     }
+  });
+
+  window.addEventListener('online', function () {
+    if (!order) load(false); // halaman pertama gagal dimuat karena offline
+    else if (order.payment_status === 'pending') load(true);
   });
 
   document.addEventListener('visibilitychange', function () {

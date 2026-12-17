@@ -19,7 +19,10 @@ export const productSchema = z.object({
   flash_end: z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable()).default(null),
   bpom: z.string().nullish(),
   sku: z.string().trim().nullish().transform((v) => v || null),
-  rgc_id: z.string().nullish(),
+  // ID checkout: dirapikan jadi huruf kecil; hanya huruf kecil, angka, - dan _ (sama dengan yang dibaca halaman checkout).
+  rgc_id: z.string().nullish()
+    .transform((v) => (v ?? "").trim().toLowerCase() || null)
+    .refine((v) => v === null || /^[a-z0-9_-]+$/.test(v), "ID checkout hanya boleh huruf kecil, angka, tanda - dan _ (tanpa spasi atau titik)."),
   rating: z.coerce.number().min(0).max(5).default(0),
   sold: int().default(0),
   badges: z.array(z.string().trim().min(1)).default([]),
@@ -47,6 +50,23 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
   return db.tx(async (t) => {
     const dup = await t.query("select 1 from products where slug = $1 and id <> coalesce($2, -1)", [p.slug, p.id ?? null]);
     if (dup.length) throw new Error("Slug sudah dipakai produk lain.");
+    // Kode kembar akan saling menimpa di checkout: tolak di sini dengan pesan yang jelas.
+    if (p.rgc_id) {
+      const [other] = await t.query<{ name: string }>("select name from products where lower(rgc_id) = $1 and id <> coalesce($2, -1) limit 1", [p.rgc_id, p.id ?? null]);
+      if (other) throw new Error(`ID checkout "${p.rgc_id}" sudah dipakai produk "${other.name}".`);
+    }
+    const shopeeIds = p.variants.map((v) => v.shopee_variation_id).filter((v): v is string => !!v);
+    const seen = new Set<string>();
+    for (const sid of shopeeIds) {
+      if (seen.has(sid)) throw new Error(`ID variasi Shopee "${sid}" dipakai dua kali di produk ini.`);
+      seen.add(sid);
+    }
+    if (shopeeIds.length) {
+      const [other] = await t.query<{ name: string; sid: string }>(
+        `select p.name, v.shopee_variation_id sid from product_variants v join products p on p.id = v.product_id
+          where v.shopee_variation_id = any($1::text[]) and v.product_id <> coalesce($2, -1) limit 1`, [shopeeIds, p.id ?? null]);
+      if (other) throw new Error(`ID variasi Shopee "${other.sid}" sudah dipakai produk "${other.name}".`);
+    }
     const cols = ["name", "slug", "status", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
     const vals = cols.map((c) => (p as Record<string, unknown>)[c] ?? null);
     let id: number;

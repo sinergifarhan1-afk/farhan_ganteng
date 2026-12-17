@@ -33,6 +33,9 @@
     useProd: true,
     useShip: true,
     pending: null,
+    pendingKey: '',
+    attempt: '',
+    attemptKey: '',
     busy: false
   };
 
@@ -57,6 +60,7 @@
         if (!res.ok || data.success === false) {
           var err = new Error((data && data.message) || 'Terjadi kesalahan. Coba lagi.');
           err.status = res.status;
+          err.data = data;
           throw err;
         }
         return data;
@@ -176,6 +180,14 @@
   // ------------------------------------------------------------------
   // Produk
   // ------------------------------------------------------------------
+  function productById(id) {
+    var low = String(id || '').toLowerCase();
+    return CFG.products.filter(function (p) { return p.id === id; })[0] ||
+      CFG.products.filter(function (p) { return String(p.id).toLowerCase() === low; })[0] || null;
+  }
+  // Maks. 50 per produk, atau sisa stok bila lebih sedikit.
+  function maxQty(p) { return p && p.stock != null ? Math.max(0, Math.min(50, p.stock)) : 50; }
+
   // Keranjang dari Reglow Toko: ?rg_items=id:qty,id:qty
   var FROM_CART = (function () {
     var raw = '';
@@ -183,9 +195,13 @@
     if (!raw) return null;
     var out = {}, n = 0;
     raw.split(',').forEach(function (part) {
-      var m = /^([a-z0-9_-]+):(\d{1,3})$/.exec(part.trim().toLowerCase());
-      if (!m || !CFG.products.some(function (p) { return p.id === m[1]; })) return;
-      out[m[1]] = Math.min(50, (out[m[1]] || 0) + parseInt(m[2], 10));
+      // Kode produk dibaca tanpa peduli huruf besar/kecil; jumlah 0 diabaikan.
+      var m = /^([^:\s]+):(\d{1,3})$/.exec(part.trim());
+      if (!m) return;
+      var qty = parseInt(m[2], 10);
+      var p = productById(m[1]);
+      if (!p || !(qty > 0)) return;
+      out[p.id] = Math.min(maxQty(p), (out[p.id] || 0) + qty);
       n++;
     });
     return n ? out : null;
@@ -215,7 +231,7 @@
         '<div class="rgcs-pbottom"><span class="rgcs-prices"><span class="rgcs-price">' + rupiah(p.price) + '</span>' + strike + '</span>' +
         '<div class="rgcs-qty">' +
           '<button type="button" data-step="-1" aria-label="Kurangi">&minus;</button>' +
-          '<input type="number" min="0" max="50" value="0" inputmode="numeric" aria-label="Jumlah ' + esc(p.name) + '">' +
+          '<input type="number" min="0" max="' + maxQty(p) + '" value="0" inputmode="numeric" aria-label="Jumlah ' + esc(p.name) + '">' +
           '<button type="button" data-step="1" aria-label="Tambah">+</button>' +
         '</div></div></div></div>';
     }).join('');
@@ -242,7 +258,7 @@
   }
 
   function setQty(id, qty, silent) {
-    qty = Math.max(0, Math.min(50, qty));
+    qty = Math.max(0, Math.min(maxQty(productById(id)), qty));
     state.qty[id] = qty;
     var row = root.querySelector('.rgcs-product[data-id="' + id + '"]');
     if (row) {
@@ -825,10 +841,18 @@
 
     setBusy(true);
 
-    // Popup ditutup sebelumnya dan data tidak berubah: pakai token yang sama.
-    if (state.pending && !isCod()) {
+    // Sidik pesanan: data yang menentukan isi pesanan. Selama sama, klik ulang memakai pesanan yang sama.
+    var key = JSON.stringify([cartItems(), state.rateKey, state.pay, state.useProd, state.useShip, state.addrSaved,
+      ['name', 'phone', 'email', 'address', 'note'].map(function (n) { return field(n).value.trim(); })]);
+
+    // Pesanan sudah dibuat tapi jendela pembayaran belum terbuka/ditutup: buka lagi pesanan yang sama.
+    if (state.pending && state.pendingKey === key && !isCod()) {
       return loadSnap().then(function () { openSnap(state.pending); })
-        .catch(function (e2) { setBusy(false); showMessage(e2.message); });
+        .catch(function (e2) { setBusy(false); showMessage(e2.message + ' Klik Buat Pesanan lagi untuk mencoba.'); });
+    }
+    if (state.attemptKey !== key) {
+      state.attempt = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      state.attemptKey = key;
     }
 
     var body = Object.assign({
@@ -840,7 +864,12 @@
       district_label: state.district.label,
       note: field('note').value.trim(),
       website: field('website').value,
-      items: cartItems(),
+      // Harga yang dilihat pembeli ikut dikirim: bila berubah di server, pembeli diminta memeriksa ulang.
+      items: cartItems().map(function (i) {
+        var p = productById(i.id);
+        return { id: i.id, qty: i.qty, price: p ? p.price : undefined, name: p ? p.name : '' };
+      }),
+      attempt: state.attempt,
       rate_key: state.rateKey,
       use_voucher_product: state.useProd,
       use_voucher_shipping: state.useShip,
@@ -855,11 +884,7 @@
         trackOrderCreated(res);
         trackPurchase(res);
         finish(res, 'cod');
-      }).catch(function (e2) {
-        setBusy(false);
-        if (e2.status === 409) loadRates();
-        showMessage(e2.message);
-      });
+      }).catch(orderFailed);
     }
 
     // Snap dimuat bersamaan supaya cepat; kalau server membuat VA langsung, Snap tidak dipakai.
@@ -868,16 +893,45 @@
       trackOrderCreated(res);
       // Transfer bank (VA): nomor VA tampil di halaman pembayaran toko.
       if (res.payment && res.payment.number) return finish(res, 'pending');
+      // Simpan dulu: bila jendela pembayaran gagal terbuka, klik ulang membuka pesanan yang sama.
+      state.pending = res;
+      state.pendingKey = key;
       return snapReady.then(function (err) {
-        if (err instanceof Error) throw err;
-        state.pending = res;
+        if (err instanceof Error) throw new Error(err.message + ' Pesananmu sudah tersimpan, klik Buat Pesanan lagi untuk membuka pembayaran.');
         openSnap(res);
       });
-    }).catch(function (e2) {
-      setBusy(false);
-      if (e2.status === 409) loadRates();
-      showMessage(e2.message);
+    }).catch(orderFailed);
+  }
+
+  function orderFailed(e2) {
+    setBusy(false);
+    if (e2.data && e2.data.code === 'cart_changed') return applyCartChanges(e2.data);
+    if (e2.status === 409) loadRates();
+    showMessage(e2.message);
+  }
+
+  // Harga/stok berubah di server: perbarui tampilan dan minta pembeli memeriksa lalu menekan Buat Pesanan lagi.
+  function applyCartChanges(data) {
+    (data.changes || []).forEach(function (c) {
+      var p = productById(c.id);
+      if (c.type === 'price' && p) p.price = c.price;
+      if (c.type === 'stock' && p) p.stock = c.stock;
+      if (c.type === 'gone') {
+        if (p) p.stock = 0;
+        state.qty[p ? p.id : c.id] = 0;
+      }
     });
+    state.pending = null;
+    CFG.products.forEach(function (p) {
+      var row = root.querySelector('.rgcs-product[data-id="' + p.id + '"]');
+      if (!row) return;
+      if (p.stock === 0) { row.style.display = 'none'; return; }
+      row.querySelector('.rgcs-price').textContent = rupiah(p.price);
+      row.querySelector('input').max = maxQty(p);
+    });
+    Object.keys(state.qty).forEach(function (id) { setQty(id, state.qty[id], true); });
+    loadRates();
+    showMessage(data.message || 'Ada perubahan pada pesananmu. Periksa lagi lalu tekan Buat Pesanan.', 'warn');
   }
 
   // Data penerima/catatan berubah setelah order dibuat: buat order baru saat bayar lagi.

@@ -2,7 +2,7 @@
 import type { Db } from "@/lib/db/sql";
 import { saveLead } from "./leads";
 import { throttle } from "./orders";
-import { buildLines, packageFromLines } from "./pricing";
+import { buildLines, normalizePhone, packageFromLines } from "./pricing";
 import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
 import { districtLabel, getRates, rememberDistricts, ShippingError } from "./shipping";
 
@@ -62,9 +62,14 @@ export async function rates(req: Request, ctx: HttpCtx): Promise<Response> {
 }
 
 export async function order(req: Request, ctx: HttpCtx): Promise<Response> {
-  if (!(await throttle(ctx.db, "order", clientIp(req), 10, 600))) return fail("Terlalu banyak percobaan order. Coba lagi 10 menit lagi.", 429);
+  // Banyak pembeli seluler berbagi satu IP: batas per IP longgar, ditambah batas per nomor WhatsApp.
+  if (!(await throttle(ctx.db, "order", clientIp(req), 60, 600))) return fail("Terlalu banyak percobaan order. Coba lagi 10 menit lagi.", 429);
   const b = await body(req);
   if (!b) return fail("Permintaan tidak valid.");
+  const phone = normalizePhone(b.phone);
+  if (/^08\d{7,12}$/.test(phone) && !(await throttle(ctx.db, "order-wa", phone, 8, 600))) {
+    return fail("Terlalu banyak pesanan dari nomor WhatsApp ini. Coba lagi 10 menit lagi.", 429);
+  }
   return json(await placeOrder(await ctx.deps(), b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" }));
 }
 
