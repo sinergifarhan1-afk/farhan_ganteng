@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { mediaUrl } from "@/lib/store/media";
 import { checkoutProducts } from "./catalog";
 import { getCheckoutSettings } from "./config";
+import { withActiveChannels } from "./active-methods";
 import { loadCheckoutSecrets } from "./secrets";
 import type { HttpCtx } from "./http";
 import { midtrans } from "./midtrans";
@@ -18,11 +19,12 @@ import { currentStore } from "@/lib/store/site";
 export async function checkoutDeps(): Promise<CheckoutDeps> {
   const conn = db();
   const now = new Date();
-  const settings = await getCheckoutSettings(conn);
   const site = currentStore();
   const store = await getSettings(conn, site);
   const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
   const secrets = await loadCheckoutSecrets(conn);
+  // Metode yang tidak aktif di akun Midtrans ditolak saat order (sama dengan yang tampil di checkout).
+  const settings = await withActiveChannels(conn, await getCheckoutSettings(conn), secrets.midtrans);
   return {
     db: conn,
     now: () => new Date(),

@@ -6,6 +6,7 @@ import { secretStatus, storedSecrets } from "@/lib/checkout/secrets";
 import { pixelsForAdmin } from "@/lib/meta/pixels";
 import { currentStore } from "@/lib/store/site";
 import { CheckoutSettingsForm } from "@/components/admin/checkout-settings-form";
+import { activeChannelsInfo } from "@/lib/checkout/active-methods";
 
 export default async function CheckoutSettingsPage() {
   await connection();
@@ -17,7 +18,7 @@ export default async function CheckoutSettingsPage() {
   return (
     <div>
       <h1 className="h1">Pengaturan Checkout</h1>
-      <CheckoutSettingsForm initial={s} keys={keys} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn, currentStore())} />
+      <CheckoutSettingsForm initial={s} keys={keys} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn, currentStore())} active={await activeChannelsInfo(conn)} />
     </div>
   );
 }

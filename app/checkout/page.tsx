@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { mediaUrl } from "@/lib/store/media";
 import { checkoutProducts } from "@/lib/checkout/catalog";
 import { getCheckoutSettings } from "@/lib/checkout/config";
+import { withActiveChannels } from "@/lib/checkout/active-methods";
 import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { CHECKOUT_HTML } from "@/lib/checkout/markup";
 import { checkoutConfig, safeJson } from "@/lib/checkout/page-config";
@@ -22,9 +23,12 @@ async function Checkout() {
   await connection();
   const conn = db();
   const now = new Date();
-  const [settings, store] = [await getCheckoutSettings(conn), await getSettings(conn, site)];
+  const secrets = await loadCheckoutSecrets(conn);
+  // Hanya metode yang aktif di akun Midtrans (dibaca dari Midtrans, disimpan 6 jam).
+  const settings = await withActiveChannels(conn, await getCheckoutSettings(conn), secrets.midtrans);
+  const store = await getSettings(conn, site);
   const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
-  const cfg = checkoutConfig({ settings, secrets: await loadCheckoutSecrets(conn), products, store, now, pixels: await safePublicPixels(conn, site) });
+  const cfg = checkoutConfig({ settings, secrets, products, store, now, pixels: await safePublicPixels(conn, site) });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />

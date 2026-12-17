@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { saveCheckoutSettingsAction } from "@/app/admin/actions";
+import { refreshMidtransChannelsAction, saveCheckoutSettingsAction } from "@/app/admin/actions";
+import type { ActiveInfo } from "@/lib/checkout/active-methods";
 import { KeyFields, type Keys } from "./key-fields";
 import { PixelsPanel } from "./pixels-panel";
 import type { CheckoutSettings } from "@/lib/checkout/config";
@@ -41,7 +42,7 @@ function DistrictPicker({ label, onPick }: { label: string; onPick: (code: strin
 
 type AdminPixel = { key: string; pixel_id: string; test_code: string; token_hint: string };
 
-export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[] }) {
+export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels, active }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[]; active: ActiveInfo | null }) {
   const [s, setS] = useState<CheckoutSettings>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Pengiriman");
   const { pending, msg, exec } = useAction();
@@ -119,7 +120,8 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
             <p className="text-sm sm:col-span-2">Mode Midtrans: <strong>{production ? "Production" : "Sandbox"}</strong> <span className="text-zinc-500">(diatur di Vercel: MIDTRANS_PRODUCTION)</span></p>
             {chk("cod_enabled", "Aktifkan COD (bayar di tempat)")}
             {txt("service_fee_percent", "Biaya layanan COD (%)", { type: "number", hint: "Hanya untuk COD, dari (produk + ongkir) setelah voucher, dibulatkan ke atas." })}
-            {txt("midtrans_enabled_payments", "Metode Midtrans yang ditampilkan", { hint: "Kosong = semua. mis. other_qris,gopay,bca_va" })}
+            <MidtransChannels initial={active} />
+            {txt("midtrans_enabled_payments", "Batasi metode yang ditampilkan (opsional)", { hint: "Kosong = semua metode yang aktif di Midtrans. Isi untuk menyembunyikan sebagian, mis. other_qris,gopay,bca_va" })}
             {txt("midtrans_expiry_minutes", "Batas waktu bayar (menit)", { type: "number" })}
             <div className="sm:col-span-2"><span className="lbl">URL notifikasi Midtrans</span><code className="text-xs">{siteUrl}/api/checkout/midtrans-notify</code><p className="hint">Dikirim otomatis per transaksi; pengaturan dashboard Midtrans tidak perlu diubah.</p></div>
           </div>
@@ -140,5 +142,33 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
         <div className="flex-1"><Notice msg={msg} /></div>
       </div>
     </form>
+  );
+}
+
+/** Metode yang aktif di akun Midtrans: dibaca otomatis tiap 6 jam, atau sekarang lewat tombol. */
+function MidtransChannels({ initial }: { initial: ActiveInfo | null }) {
+  const [info, setInfo] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function refresh() {
+    setBusy(true); setErr("");
+    const r = await refreshMidtransChannelsAction();
+    setBusy(false);
+    if (r.ok && r.data) setInfo(r.data); else if (!r.ok) setErr(r.error);
+  }
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 sm:col-span-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="lbl mb-0">Metode yang tampil di checkout (aktif di Midtrans)</span>
+        <button type="button" className="btn-2" onClick={refresh} disabled={busy}>{busy ? "Mengambil…" : "Ambil dari Midtrans"}</button>
+      </div>
+      {info ? (
+        <p className="mt-2 text-sm">
+          {info.labels.length ? info.labels.join(", ") : "Tidak ada metode yang dikenali; checkout menampilkan semua metode."}
+          <span className="block text-xs text-zinc-500">Diambil {new Date(info.at).toLocaleString("id-ID")}. Diperbarui otomatis tiap 6 jam.</span>
+        </p>
+      ) : <p className="mt-2 text-sm text-zinc-600">Belum pernah diambil. Checkout akan mengambilnya otomatis saat dibuka, atau klik tombol di atas.</p>}
+      {err && <p role="alert" className="mt-1 text-sm text-red-700">{err}</p>}
+    </div>
   );
 }
