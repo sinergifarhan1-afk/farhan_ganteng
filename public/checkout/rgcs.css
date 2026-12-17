@@ -322,3 +322,11 @@ body.rgcs-lock { overflow: hidden; }
 .rgcs-upsell-bar { height: 6px; margin: 12px 0; border-radius: 3px; background: #f1e3de; overflow: hidden; }
 .rgcs-upsell-bar i { display: block; height: 100%; background: var(--rgcs-accent); border-radius: 3px; transition: width .3s; }
 .rgcs-upsell-btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--rgcs-accent); border-radius: 6px; color: var(--rgcs-accent); font-size: 15px; text-decoration: none; background: #fff; }
+
+/* Ikon voucher di harga & ongkir (seperti Shopee) + opsi pengiriman */
+.rgcs-vico { display: inline-block; vertical-align: -3px; margin-left: 3px; color: var(--rgcs-accent); }
+.rgcs-price { display: inline-flex; align-items: center; }
+.rgcs-shipopt.is-sel .rgcs-shipopt-eta { color: var(--rgcs-ship-line); }
+.rgcs-shipopt:not(.is-sel) .rgcs-shipopt-eta { color: #222; }
+.rgcs-shipopt-cost { display: inline-flex; align-items: center; gap: 2px; }
+.rgcs-shipopt.is-sel .rgcs-shipopt-cost .rgcs-vico { color: var(--rgcs-ship-line); }
