@@ -25,7 +25,12 @@ export interface ProductVoucher { code: string; label: string; type: "nominal" |
 export interface ShipVoucher { value: number; min: number }
 export interface ShipVouchers { cod: ShipVoucher; online: ShipVoucher }
 
-export interface Rate { key: string; courier: string; courier_name: string; service: string; service_name: string; cost: number; etd: string }
+export type ShipGroup = "reguler" | "hemat" | "nextday";
+export interface Rate {
+  key: string; courier: string; courier_name: string; service: string; service_name: string; cost: number; etd: string;
+  /** Opsi pengiriman yang dilihat pembeli (diisi groupRates). */
+  group?: ShipGroup; group_label?: string;
+}
 
 const jakartaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
 const int = (v: unknown) => Math.trunc(Number(v) || 0);
@@ -225,4 +230,27 @@ export function normalizePhone(phone: unknown): string {
   if (d.startsWith("62")) d = "0" + d.slice(2);
   else if (d.startsWith("8")) d = "0" + d;
   return d;
+}
+
+/**
+ * Opsi pengiriman ala Shopee: pembeli memilih Reguler / Hemat / Next Day, kurirnya dipilih otomatis
+ * (tarif termurah di tiap opsi). Disepakati Rene 17 Des 2026:
+ * Reguler = J&T EZ, JNE REG, JNE CTC (+ layanan lain yang tak dikenal) · Next Day = JNE YES, JNE CTCYES ·
+ * Hemat = JNE OKE, JNE JTR (hanya bila lebih murah dari Reguler) · same day (SPS, CTCSPS) tidak ditampilkan.
+ */
+const SHIP_LABEL: Record<ShipGroup, string> = { reguler: "Reguler", hemat: "Hemat", nextday: "Next Day" };
+const NEXTDAY = new Set(["YES", "CTCYES"]);
+const HEMAT = new Set(["OKE", "JTR"]);
+const SAMEDAY = new Set(["SPS", "CTCSPS"]);
+
+export function groupRates(rates: Rate[]): Rate[] {
+  const best: Partial<Record<ShipGroup, Rate>> = {};
+  for (const r of rates) {
+    const svc = (r.service !== "" ? r.service : r.service_name).toUpperCase().replace(/\s+/g, "");
+    if (SAMEDAY.has(svc)) continue;
+    const g: ShipGroup = NEXTDAY.has(svc) ? "nextday" : HEMAT.has(svc) ? "hemat" : "reguler";
+    if (!best[g] || r.cost < best[g]!.cost) best[g] = r;
+  }
+  if (best.hemat && best.reguler && best.hemat.cost >= best.reguler.cost) delete best.hemat;
+  return (["reguler", "hemat", "nextday"] as const).filter((g) => best[g]).map((g) => ({ ...best[g]!, group: g, group_label: SHIP_LABEL[g] }));
 }

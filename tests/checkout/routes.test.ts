@@ -42,7 +42,7 @@ describe("/api/checkout", () => {
 
   it("rates: data + berat, kosong = 404, error penyedia = 502", async () => {
     const r = await rates(post("/rates", { district_code: "1", items: [{ id: "a", qty: 2 }] }), ctx);
-    expect(await r.json()).toEqual({ success: true, data: [{ ...rate, etd: "2-4" }], weight_grams: 200 });
+    expect(await r.json()).toEqual({ success: true, data: [{ ...rate, etd: "2-4", group: "reguler", group_label: "Reguler" }], weight_grams: 200 });
     expect((await rates(post("/rates", { district_code: "", items: [] }), ctx)).status).toBe(400);
     const empty = makeCtx({ shipping: { searchDistricts: async () => [], rates: async () => [] } });
     expect((await rates(post("/rates", { district_code: "1", items: [{ id: "a", qty: 1 }] }), empty)).status).toBe(404);

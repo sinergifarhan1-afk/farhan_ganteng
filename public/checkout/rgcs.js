@@ -237,10 +237,10 @@
       var thumb = p.image
         ? '<img class="rgcs-thumb" src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy" width="72" height="72">'
         : '<span class="rgcs-thumb" aria-hidden="true">' + esc(p.name.charAt(0)) + '</span>';
-      var strike = p.compare > p.price ? '<s class="rgcs-strike">' + rupiah(p.compare) + '</s>' : '';
+      var strike = p.compare > p.price ? '<s class="rgcs-strike" data-rgcs-pstrike>' + rupiah(p.compare) + '</s>' : '<s class="rgcs-strike" data-rgcs-pstrike hidden></s>';
       return '<div class="rgcs-product is-off" data-id="' + esc(p.id) + '">' + thumb +
         '<div class="rgcs-pinfo"><span class="rgcs-pname">' + esc(p.name) + '</span>' +
-        '<div class="rgcs-pbottom"><span class="rgcs-prices"><span class="rgcs-price">' + rupiah(p.price) + '</span>' + strike + '</span>' +
+        '<div class="rgcs-pbottom"><span class="rgcs-prices"><span class="rgcs-price" data-rgcs-pprice>' + rupiah(p.price) + '</span>' + strike + '</span>' +
         '<div class="rgcs-qty">' +
           '<button type="button" data-step="-1" aria-label="Kurangi">&minus;</button>' +
           '<input type="number" min="0" max="' + maxQty(p) + '" value="0" inputmode="numeric" aria-label="Jumlah ' + esc(p.name) + '">' +
@@ -463,18 +463,28 @@
       ? d1.getDate() + ' - ' + d2.getDate() + ' ' + BULAN[d2.getMonth()]
       : d1.getDate() + ' ' + BULAN[d1.getMonth()] + ' - ' + d2.getDate() + ' ' + BULAN[d2.getMonth()];
   }
-  function rateName(r) { return (r.courier_name + ' ' + r.service_name).toUpperCase(); }
+  // Pembeli melihat nama opsi (Reguler / Hemat / Next Day); kurir dipilih otomatis oleh server.
+  function rateName(r) { return r.group_label || (r.courier_name + ' ' + r.service_name).toUpperCase(); }
+  function vIcon() {
+    return '<svg class="rgcs-vico" viewBox="0 0 24 24" width="16" height="16" aria-label="Voucher dipakai"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2" d="M10 7v10"/></svg>';
+  }
+  // Potongan gratis ongkir yang berlaku untuk tarif r (sama dengan pricing(), tapi untuk opsi yang belum dipilih juga).
+  function shipCutFor(r) {
+    var shipMin = (isCod() ? V.shipCodMin : V.shipOnlineMin) || 0;
+    return state.useShip && subtotal() >= shipMin ? Math.min(r.cost, (isCod() ? V.shipCod : V.shipOnline) || 0) : 0;
+  }
   function truck() {
     return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 5h11v9H3zM14 8h4l3 3v3h-7zM6.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>';
   }
-  function rateCard(r, selected, cut) {
+  function rateCard(r, selected) {
     var when = eta(r);
-    var cost = selected && cut > 0
-      ? '<s>' + rupiah(r.cost) + '</s> ' + rupiah(Math.max(0, r.cost - cut))
+    var cut = shipCutFor(r);
+    var cost = cut > 0
+      ? '<s>' + rupiah(r.cost) + '</s> ' + rupiah(Math.max(0, r.cost - cut)) + (selected ? vIcon() : '')
       : rupiah(r.cost);
     return '<button type="button" class="rgcs-shipopt' + (selected ? ' is-sel' : '') + '" data-rate="' + esc(r.key) + '">' +
       '<span class="rgcs-shipopt-l">' +
-        '<span class="rgcs-shipopt-eta">' + (selected ? '' : truck()) + esc(when ? when : 'Estimasi menyusul') + '</span>' +
+        '<span class="rgcs-shipopt-eta">' + (selected ? truck() : '') + esc(when ? when : 'Estimasi menyusul') + '</span>' +
         '<span class="rgcs-shipopt-name">' + esc(rateName(r)) + '</span></span>' +
       '<span class="rgcs-shipopt-cost">' + cost + '</span></button>';
   }
@@ -484,9 +494,8 @@
     if (!state.rates.length) return;
     if (cut == null) cut = pricing().vShip;
     var sel = state.rates.filter(function (r) { return r.key === state.rateKey; })[0];
-    var list = state.rates.slice(0, 2);
-    if (sel && list.indexOf(sel) === -1) list = [sel, state.rates[0]];
-    wrap.innerHTML = list.map(function (r) { return rateCard(r, sel && r.key === sel.key, cut); }).join('');
+    // Reguler / Hemat / Next Day: maksimal 3 opsi, semua ditampilkan.
+    wrap.innerHTML = state.rates.slice(0, 3).map(function (r) { return rateCard(r, sel && r.key === sel.key); }).join('');
   }
 
   function resetRates(msg) {
@@ -787,8 +796,25 @@
     box.hidden = false;
   }
 
+  // Harga per produk setelah voucher (dibagi proporsional) + ikon voucher + harga coret, seperti Shopee.
+  function renderProductPrices(P) {
+    var disc = (P.vProd || 0) + (P.vCode || 0);
+    CFG.products.forEach(function (p) {
+      var row = root.querySelector('.rgcs-product[data-id="' + p.id + '"]');
+      if (!row) return;
+      var priceEl = row.querySelector('[data-rgcs-pprice]'), strikeEl = row.querySelector('[data-rgcs-pstrike]');
+      if (!priceEl) return;
+      var on = (state.qty[p.id] || 0) > 0 && disc > 0 && P.sub > 0;
+      var shown = on ? p.price - Math.round(disc * p.price / P.sub) : p.price;
+      priceEl.innerHTML = rupiah(shown) + (on ? vIcon() : '');
+      var from = p.compare > p.price ? p.compare : (on ? p.price : 0);
+      if (strikeEl) { strikeEl.textContent = from ? rupiah(from) : ''; strikeEl.hidden = !from; }
+    });
+  }
+
   function updateSummary() {
     var P = pricing();
+    renderProductPrices(P);
     var sub = P.sub, ship = P.ship, fee = P.fee;
     var save = savings();
     renderVouchers(P);
