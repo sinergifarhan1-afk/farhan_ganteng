@@ -42,7 +42,7 @@ test("varian, kategori, gambar, dan stok tak terbatas", () => {
   const s = store(product({
     stock: null, rating: 4.9, sold: 1200,
     variants: [
-      { name: "20ml", price: 99000, shopee_variation_id: "555", position: 0 },
+      { name: "20ml", price: 99000, price_original: 118800, shopee_variation_id: "555", position: 0 },
       { name: "50ml", price: null, shopee_variation_id: null, position: 1 },
     ],
     categories: ["sunscreen"],
@@ -52,8 +52,8 @@ test("varian, kategori, gambar, dan stok tak terbatas", () => {
   expect(s.rating).toBe(4.9);
   expect(s.sold).toBe(1200);
   expect(s.variants).toEqual([
-    { name: "20ml", price: 99000, rgc_id: "shp-555" },
-    { name: "50ml", price: null, rgc_id: "" },
+    { name: "20ml", price: 99000, original: 118800, rgc_id: "shp-555" },
+    { name: "50ml", price: null, original: 0, rgc_id: "" },
   ]);
   expect(s.categories).toEqual(["sunscreen"]);
   expect(s.images).toEqual(["https://cdn.test/products/1/a.jpg"]);
