@@ -1,3 +1,4 @@
+import { REVIEW_KEYWORDS, publicKeywords } from "./review-keywords";
 import { config } from "@/lib/config";
 import type { Db } from "@/lib/db/sql";
 import type { ImageRow, ProductRow, VariantRow } from "@/lib/db/types";
@@ -104,10 +105,13 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     [site.brands],
   );
   // Jumlah ulasan asli per produk (semua & berfoto) dan rata-rata bintang, untuk ringkasan dan tombol "Lihat semua ulasan".
-  const counts = await db.query<{ slug: string; all: number; photo: number; avg: string }>(
-    `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo, round(avg(r.rating), 1) avg
+  // Ditambah hitungan per bintang (s1..s5) dan per kata kunci (k_<key>) untuk halaman Penilaian & Ulasan.
+  const counts = await db.query<Record<string, unknown> & { slug: string; all: number; photo: number; avg: string }>(
+    `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo, round(avg(r.rating), 1) avg,
+       ${[1, 2, 3, 4, 5].map((n) => `count(*) filter (where r.rating = ${n})::int s${n}`).join(", ")},
+       ${REVIEW_KEYWORDS.map((k, i) => `count(*) filter (where coalesce(r.text, '') ~* $${i + 2})::int k_${k.key}`).join(", ")}
        from reviews r join products p on p.id = r.product_id where p.status = 'publish' and p.brand = any($1::text[]) group by p.slug`,
-    [site.brands],
+    [site.brands, ...REVIEW_KEYWORDS.map((k) => k.re)],
   );
 
   return {
@@ -144,7 +148,12 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       concerns: r.concerns ?? [], types: r.types ?? [],
     })),
     reviews: reviews.map((r) => reviewOut(r, media)),
-    review_counts: Object.fromEntries(counts.map((c) => [c.slug, { all: Number(c.all), photo: Number(c.photo), avg: Number(c.avg) }])),
+    review_counts: Object.fromEntries(counts.map((c) => [c.slug, {
+      all: Number(c.all), photo: Number(c.photo), avg: Number(c.avg),
+      stars: [1, 2, 3, 4, 5].map((n) => Number(c[`s${n}`] ?? 0)),
+      kw: Object.fromEntries(REVIEW_KEYWORDS.map((k) => [k.key, Number(c[`k_${k.key}`] ?? 0)])),
+    }])),
+    review_keywords: publicKeywords(),
     concerns: config.concerns,
     skin_types: config.skin_types,
     categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)
