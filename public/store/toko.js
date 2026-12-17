@@ -1087,50 +1087,193 @@
   /* ---------- detail produk ---------- */
   var detailState = { variant: 0, qty: 1 };
 
-  function viewDetail(p) {
-    var price = showPrice(p, detailState.variant), strike = strikePrice(p, detailState.variant);
-    var pct = discountPct(p, price, strike);
-    var imgs = p.images && p.images.length ? p.images : [placeholder(p.name)];
-    var out = '<div class="rgt-detail">' + header({ title: '', back: true }) +
-      '<div class="rgt-gallery">' + imgs.map(function (src) { return '<img src="' + esc(src) + '" alt="' + esc(p.name) + '">'; }).join('') + '</div>' +
-      (imgs.length > 1 ? '<div class="rgt-gallery-count">1/' + imgs.length + '</div>' : '');
-    if (flashActive(p)) {
-      out += '<div class="rgt-flashbar"><span>' + I.bolt + 'FLASH SALE</span><span>Berakhir dalam ' + timerHtml(p.flash_end) + '</span></div>';
-    }
-    out += '<div class="rgt-dblock"><div class="rgt-dprice"><strong>' + (price > 0 ? rp(price) : 'Harga segera tersedia') + '</strong>' +
-      (strike ? '<s>' + rp(strike) + '</s>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') + voucherNote(p, detailState.variant) + '</div>' +
-      '<h1 class="rgt-dname">' + badgeHtml({ badges: (p.badges || []).filter(function (b) { return /mall|ori/i.test(b); }) }) + esc(p.name) + '</h1>' +
-      '<div class="rgt-dmeta">' + stars(p.rating) + (p.sold ? '<span>' + shortNum(p.sold) + ' terjual</span>' : '') +
-      (p.stock != null ? '<span>Stok ' + p.stock + '</span>' : '') + '</div>' +
-      '<div class="rgt-dbadges">' + badgeHtml({ badges: (p.badges || []).filter(function (b) { return !/mall|ori/i.test(b); }) }) + '</div>' +
-      (p.bpom ? '<div class="rgt-bpom">' + I.badge + 'No. BPOM <b>' + esc(p.bpom) + '</b></div>' : '') + '</div>';
-    if ((D.trust || []).length) out += '<div class="rgt-dblock rgt-trust-block">' + trustStrip('compact') + '</div>';
+  /* ---------- halaman produk (tata letak ala marketplace) ---------- */
+  function pvActive(p, variantIdx) { return !!D.price_voucher && voucherCut(unitPrice(p, variantIdx)) > 0; }
+  function untilMs(v) {
+    if (!v || !v.until) return 0;
+    var t = Date.parse(String(v.until).length <= 10 ? v.until + 'T23:59:59+07:00' : v.until);
+    return isNaN(t) ? 0 : t;
+  }
+  function pdVoucherBar(p) {
+    if (!pvActive(p, detailState.variant)) return '';
+    var v = D.price_voucher, end = untilMs(v), left = end - now();
+    var right = end && left > 0 && left < 86400000 ? '<span class="rgt-pd-vbar-end">Berakhir Dalam ' + timerHtml(end) + '</span>'
+      : end ? '<span class="rgt-pd-vbar-end">Berlaku s.d. ' + new Date(end).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + '</span>' : '';
+    return '<button type="button" class="rgt-pd-vbar" data-pd-sheet="price">' + I.ticket + '<b>Voucher ' + esc(v.label || v.code) + '</b>' + right + '</button>';
+  }
+  function storeStats() {
+    var sold = products.reduce(function (n, x) { return n + (x.sold || 0); }, 0);
+    return [[D.store.rating || '', 'Penilaian'], [String(products.length), 'Produk'], [sold ? shortNum(sold) : '', 'Terjual']]
+      .filter(function (x) { return x[0]; });
+  }
+  function pdReviews(p) {
+    var list = reviews.filter(function (rv) { return rv.product === p.slug; });
+    if (!list.length) return '';
+    if (reviewState.more) return productReviews(p);
+    var photos = [];
+    list.forEach(function (rv) { rv.photos.forEach(function (ph, j) { photos.push({ src: ph, key: reviews.indexOf(rv) + ':' + j }); }); });
+    var strip = photos.length ? '<div class="rgt-pd-rphotos">' + photos.slice(0, 3).map(function (x, i) {
+      var more = i === 2 && photos.length > 3 ? '<span>+' + (photos.length - 3) + '</span>' : '';
+      return '<button type="button" data-lightbox="' + x.key + '" aria-label="Lihat foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy">' + more + '</button>';
+    }).join('') + '</div>' : '';
+    var rating = p.rating || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
+    return '<div class="rgt-pd-card" id="rgt-reviews">' +
+      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + list.length + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
+      strip + '<ul class="rgt-review-list">' + list.slice(0, 2).map(reviewItem).join('') + '</ul></div>';
+  }
+  function pdStoreCard() {
+    var s = D.store, label = (D.badge_all || '').trim();
+    var logo = s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '<span>' + esc((s.name || 'R').charAt(0)) + '</span>';
+    return '<div class="rgt-pd-card rgt-pd-store"><div class="rgt-pd-store-top"><span class="rgt-pd-store-logo">' + logo + '</span>' +
+      '<div class="rgt-pd-store-name"><b>' + esc(s.name || '') + '</b>' + (label ? '<span class="rgt-badge rgt-badge-mall">' + esc(label) + '</span>' : '') + '</div>' +
+      '<a class="rgt-pd-visit" href="#/">Kunjungi</a></div>' +
+      '<ul class="rgt-pd-store-stats">' + storeStats().map(function (x) { return '<li><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></li>'; }).join('') + '</ul></div>';
+  }
+  function pdSpecs(p) {
+    var rows = [['Merek', (D.store.name || 'Reglow').split(' ')[0]], ['No. BPOM', p.bpom || ''], ['Stok', p.stock != null ? String(p.stock) : ''],
+      ['Kategori', (p.categories || []).map(function (c) { var k = (D.categories || []).filter(function (x) { return x.slug === c; })[0]; return k ? k.name : ''; }).filter(Boolean).join(', ')]];
+    return '<dl class="rgt-pd-specs">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
+  }
 
-    if ((D.vouchers || []).length) {
-      out += '<div class="rgt-dblock"><div class="rgt-dlabel">Voucher Toko</div><div class="rgt-hscroll rgt-vouchers">' +
-        D.vouchers.map(function (v) { return voucherCard(v, true); }).join('') + '</div></div>';
-    }
-    if (p.variants && p.variants.length) {
-      out += '<div class="rgt-dblock"><div class="rgt-dlabel">Pilih Varian</div><div class="rgt-chips">' +
-        p.variants.map(function (v, i) { return '<button type="button" data-variant="' + i + '" aria-pressed="' + (i === detailState.variant) + '" class="' + (i === detailState.variant ? 'on' : '') + '">' + esc(v.name) + '</button>'; }).join('') + '</div></div>';
-    }
-    out += '<div class="rgt-dblock rgt-qty-row"><div class="rgt-dlabel">Jumlah</div>' + qtyControl(detailState.qty, 'd') + '</div>';
-    out += '<div class="rgt-dblock"><div class="rgt-dlabel">Deskripsi Produk</div><div class="rgt-desc">' + (p.description || esc(p.excerpt)) + '</div></div>';
+  function viewDetail(p) {
+    var vi = detailState.variant;
+    var price = showPrice(p, vi), strike = strikePrice(p, vi), base = unitPrice(p, vi);
+    var pct = discountPct(p, price, strike), withV = pvActive(p, vi);
+    var imgs = p.images && p.images.length ? p.images : [placeholder(p.name)];
+    var mall = (D.badge_all || '').trim();
+    var out = '<div class="rgt-detail rgt-pd">' +
+      '<div class="rgt-pd-media"><div class="rgt-gallery">' + imgs.map(function (src) { return '<img src="' + esc(src) + '" alt="' + esc(p.name) + '">'; }).join('') + '</div>' +
+      (imgs.length > 1 ? '<div class="rgt-gallery-count">1/' + imgs.length + '</div>' : '') + '</div>' +
+      '<div class="rgt-pd-top"><button type="button" class="rgt-pd-ico" data-back aria-label="Kembali">' + I.back + '</button>' +
+      '<a class="rgt-pd-ico rgt-cart-btn" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a></div>';
+    if (flashActive(p)) out += '<div class="rgt-flashbar"><span>' + I.bolt + 'FLASH SALE</span><span>Berakhir dalam ' + timerHtml(p.flash_end) + '</span></div>';
+    else out += pdVoucherBar(p);
+
+    out += '<div class="rgt-pd-card rgt-pd-main">' +
+      '<button type="button" class="rgt-pd-pricerow" data-pd-sheet="price"' + (price > 0 ? '' : ' disabled') + '>' +
+      '<span class="rgt-pd-price">' + (price > 0 ? rp(price) : 'Harga segera tersedia') + '</span>' +
+      (withV ? '<span class="rgt-pd-with">' + I.ticket + 'Dengan Voucher</span>' : '') +
+      (p.sold ? '<span class="rgt-pd-sold">' + shortNum(p.sold) + ' Terjual</span>' : '') + '</button>' +
+      (price > 0 && (strike || withV) ? '<button type="button" class="rgt-pd-chips" data-pd-sheet="price">' +
+        (strike ? '<s>' + rp(strike) + '</s>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') +
+        (withV ? '<span>Diskon ' + rbShort(base - price) + '</span>' : '') + I.chev + '</button>' : '') +
+      '<h1 class="rgt-pd-name">' + (mall ? '<span class="rgt-badge rgt-badge-mall">' + esc(mall) + '</span>' : '') + esc(p.name) + '</h1>' +
+      '<div class="rgt-pd-meta">' + stars(p.rating) + (p.stock != null ? '<span>Stok ' + p.stock + '</span>' : '') + '</div></div>';
+
+    var trust = (D.trust || []).map(function (x) { return x.title; });
+    out += '<div class="rgt-pd-card rgt-pd-rows">' +
+      '<div class="rgt-pd-row">' + I.truck + '<span><b class="rgt-pd-green">Estimasi tiba 1–2 hari</b><small>Ongkir dihitung saat checkout sesuai alamat</small></span></div>' +
+      (trust.length ? '<div class="rgt-pd-row">' + I.shield + '<span>' + trust.map(esc).join(' • ') + '</span></div>' : '') +
+      (p.bpom ? '<div class="rgt-pd-row">' + I.badge + '<span>No. BPOM <b>' + esc(p.bpom) + '</b></span></div>' : '') +
+      (p.variants && p.variants.length ? '<button type="button" class="rgt-pd-row rgt-pd-rowbtn" data-pd-sheet="buy">' + I.bag + '<span>Pilih Varian <small>' +
+        esc(p.variants[vi] ? p.variants[vi].name : '') + ' · ' + p.variants.length + ' pilihan</small></span>' + I.chev + '</button>' : '') + '</div>';
+
+    out += pdReviews(p);
+    out += pdStoreCard();
+    var picks = products.filter(function (x) { return x.slug !== p.slug; }).sort(function (a, b) { return (b.sold || 0) - (a.sold || 0); }).slice(0, 10);
+    if (picks.length) out += '<div class="rgt-pd-card"><div class="rgt-pd-head"><b>Pilihan Toko</b><a class="rgt-pd-link" href="#/produk">Lihat Semua' + I.chev + '</a></div>' + hscroll(picks) + '</div>';
+
+    var open = !!detailState.descOpen;
+    out += '<div class="rgt-pd-card"><div class="rgt-pd-head"><b>Spesifikasi & Deskripsi</b></div>' + pdSpecs(p) +
+      '<div class="rgt-desc rgt-pd-desc' + (open ? ' open' : '') + '">' + (p.description || esc(p.excerpt)) + '</div>' +
+      '<button type="button" class="rgt-pd-more" data-pd-desc aria-expanded="' + open + '">' + (open ? 'Sembunyikan' : 'Selengkapnya') + I.down + '</button></div>';
     var inRoutines = routines.filter(function (r) { return r.steps.some(function (st) { return st.product === p.slug; }); });
-    if (inRoutines.length) {
-      out += '<div class="rgt-dblock"><div class="rgt-dlabel">Bagian dari Rutinitas</div>' + inRoutines.map(routineCard).join('') + '</div>';
-    }
-    out += productReviews(p);
-    var related = products.filter(function (x) { return x.slug !== p.slug && x.categories.some(function (c) { return p.categories.indexOf(c) !== -1; }); }).slice(0, 10);
-    if (related.length) out += section('Produk Serupa', '', hscroll(related));
+    if (inRoutines.length) out += '<div class="rgt-pd-card"><div class="rgt-pd-head"><b>Bagian dari Rutinitas</b></div>' + inRoutines.map(routineCard).join('') + '</div>';
+
+    var related = products.filter(function (x) { return x.slug !== p.slug && x.categories.some(function (c) { return p.categories.indexOf(c) !== -1; }); });
+    if (related.length < 4) related = related.concat(products.filter(function (x) { return x.slug !== p.slug && related.indexOf(x) === -1; }));
+    out += '<div class="rgt-pd-like"><div class="rgt-pd-like-title">Kamu Mungkin Juga Suka</div>' + grid(related.slice(0, 10)) + '</div>';
     out += '<div class="rgt-spacer"></div>';
+
     var soldOut = p.stock === 0 || !(price > 0);
-    out += '<div class="rgt-buybar">' +
-      (D.store.chat_url ? '<a class="rgt-buy-chat" href="' + esc(D.store.chat_url) + '" target="_blank" rel="noopener">' + I.chat + '<span>Chat</span></a>' : '') +
-      '<button type="button" class="rgt-buy-cart" data-add="' + esc(p.slug) + '"' + (soldOut ? ' disabled' : '') + '>' + I.cart + '<span>+ Keranjang</span></button>' +
-      '<button type="button" class="rgt-buy-now" data-buynow="' + esc(p.slug) + '"' + (soldOut ? ' disabled' : '') + '>' + (p.stock === 0 ? 'Stok Habis' : !(price > 0) ? 'Belum Tersedia' : 'Beli Sekarang') + '</button>' +
-      '</div></div>';
+    out += '<div class="rgt-buybar rgt-pd-bar">' +
+      (D.store.chat_url ? '<a class="rgt-pd-barico" href="' + esc(D.store.chat_url) + '" target="_blank" rel="noopener" aria-label="Chat penjual">' + I.chat + '</a>' : '') +
+      '<button type="button" class="rgt-pd-barico" data-pd-sheet="cart" aria-label="Masukkan keranjang"' + (soldOut ? ' disabled' : '') + '>' + I.cart + '</button>' +
+      '<button type="button" class="rgt-pd-buy" data-pd-sheet="buy"' + (soldOut ? ' disabled' : '') + '>' +
+      (p.stock === 0 ? 'Stok Habis' : !(price > 0) ? 'Belum Tersedia' : '<span>' + (withV ? 'Beli Dengan Voucher' : 'Beli Sekarang') + '</span><b>' + rp(price) + '</b>') +
+      '</button></div></div>';
     return out;
+  }
+
+  /* lembar bawah halaman produk: rincian harga / pilih varian & jumlah */
+  var pdSheet = null, pdMode = '';
+  function openPdSheet(mode) {
+    var p = bySlug[detailState.slug];
+    if (!p) return;
+    if (mode === 'cart' && !(p.variants && p.variants.length)) {
+      if (addToCart(p, 0, 1) !== false) toast('Dimasukkan ke Keranjang');
+      return;
+    }
+    pdMode = mode;
+    if (!pdSheet) {
+      pdSheet = document.createElement('div');
+      pdSheet.className = 'rgt-pd-sheetwrap';
+      pdSheet.addEventListener('click', onPdSheetClick);
+      pdSheet.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePdSheet(); });
+      document.body.appendChild(pdSheet);
+    }
+    renderPdSheet();
+    pdSheet.classList.add('on');
+    var f = pdSheet.querySelector('[data-pd-go], [data-pd-close]');
+    if (f) f.focus();
+  }
+  function closePdSheet() {
+    if (!pdSheet) return;
+    pdSheet.classList.remove('on');
+    pdSheet.innerHTML = '';
+  }
+  function renderPdSheet() {
+    var p = bySlug[detailState.slug], vi = detailState.variant;
+    var price = showPrice(p, vi), base = unitPrice(p, vi), strike = strikePrice(p, vi), cut = base - price;
+    var head = '<div class="rgt-pd-sheet" role="dialog" aria-modal="true" aria-label="' + (pdMode === 'price' ? 'Rincian Harga' : 'Pilih jumlah') + '">';
+    var body;
+    if (pdMode === 'price') {
+      var normal = p.original > base ? p.original : base, v = D.price_voucher;
+      var rows = [['Harga Normal', '', rp(normal), '']];
+      if (normal > base) rows.push(['Diskon Produk', '', '-' + rp(normal - base), 'neg']);
+      if (cut > 0) rows.push(['Diskon Voucher Toko', 'Voucher ' + v.code + (v.min ? ' · min. belanja ' + rp(v.min) : ''), '-' + rp(cut), 'neg']);
+      body = '<div class="rgt-pd-sheet-title">Rincian Harga<button type="button" class="rgt-pd-x" data-pd-close aria-label="Tutup">&times;</button></div>' +
+        '<dl class="rgt-pd-breakdown">' + rows.map(function (r) {
+          return '<div><dt>' + esc(r[0]) + (r[1] ? '<small>' + esc(r[1]) + '</small>' : '') + '</dt><dd class="' + r[3] + '">' + r[2] + '</dd></div>';
+        }).join('') + '<div class="rgt-pd-est"><dt>Perkiraan Harga<small>*Harga akhir ditampilkan saat Checkout' + (cut > 0 && v.min ? '. Voucher berlaku untuk belanja min. ' + rp(v.min) : '') + '</small></dt><dd>' + rp(price) + '</dd></div></dl>';
+    } else {
+      var max = p.stock == null ? 99 : p.stock;
+      var vs = p.variants && p.variants.length ? '<div class="rgt-q-label">Varian</div><div class="rgt-q-vars">' + p.variants.map(function (x, i) {
+        return '<button type="button" data-pd-var="' + i + '" aria-pressed="' + (i === vi) + '">' + esc(x.name) + '</button>';
+      }).join('') + '</div>' : '';
+      body = '<button type="button" class="rgt-pd-x rgt-pd-x-abs" data-pd-close aria-label="Tutup">&times;</button>' +
+        '<div class="rgt-q-top"><img src="' + esc(img(p)) + '" alt=""><div><b class="rgt-q-price">' + rp(price) + '</b>' +
+        (cut > 0 ? '<span class="rgt-pd-with">' + I.ticket + 'Dengan Voucher</span>' : '') + (strike ? ' <s>' + rp(strike) + '</s>' : '') +
+        (p.stock != null ? '<small>Stok: ' + p.stock + '</small>' : '') + '</div></div>' + vs +
+        '<div class="rgt-q-row"><span class="rgt-q-label">Jumlah</span><div class="rgt-qty"><button type="button" data-pd-qty="-1" aria-label="Kurangi"' + (detailState.qty <= 1 ? ' disabled' : '') + '>−</button><span>' + detailState.qty +
+        '</span><button type="button" data-pd-qty="1" aria-label="Tambah"' + (detailState.qty >= max ? ' disabled' : '') + '>+</button></div></div>' +
+        '<button type="button" class="rgt-pd-go" data-pd-go>' + (pdMode === 'cart' ? 'Masukkan Keranjang' : 'Beli Sekarang') + '</button>';
+    }
+    pdSheet.innerHTML = '<div class="rgt-pd-scrim" data-pd-close></div>' + head + body + '</div>';
+  }
+  function onPdSheetClick(e) {
+    var t = e.target.closest('button, [data-pd-close]');
+    if (!t) return;
+    var p = bySlug[detailState.slug];
+    if (t.hasAttribute('data-pd-close')) { closePdSheet(); return; }
+    if (t.hasAttribute('data-pd-var')) { detailState.variant = +t.getAttribute('data-pd-var'); detailState.qty = 1; renderPdSheet(); rerenderKeep(); return; }
+    if (t.hasAttribute('data-pd-qty')) {
+      var max = p.stock == null ? 99 : p.stock;
+      detailState.qty = Math.max(1, Math.min(max, detailState.qty + (+t.getAttribute('data-pd-qty'))));
+      renderPdSheet(); return;
+    }
+    if (t.hasAttribute('data-pd-go')) {
+      var mode = pdMode;
+      if (addToCart(p, detailState.variant, detailState.qty) === false) return;
+      closePdSheet();
+      if (mode === 'buy') {
+        cart.forEach(function (c) { c.on = c.slug === p.slug && c.variant === detailState.variant; });
+        saveCart();
+        location.hash = '#/keranjang';
+      } else {
+        toast('Dimasukkan ke Keranjang');
+      }
+    }
   }
 
   function qtyControl(q, key) {
@@ -1750,6 +1893,8 @@
       render();
       return;
     }
+    if (t.hasAttribute('data-pd-sheet')) { openPdSheet(t.getAttribute('data-pd-sheet')); return; }
+    if (t.hasAttribute('data-pd-desc')) { detailState.descOpen = !detailState.descOpen; rerenderKeep(); return; }
     if (t.hasAttribute('data-variant')) {
       detailState.variant = +t.getAttribute('data-variant');
       render();
@@ -1863,7 +2008,7 @@
   }, true);
 
   var navCount = 0;
-  window.addEventListener('hashchange', function () { navCount++; render(); });
+  window.addEventListener('hashchange', function () { navCount++; closePdSheet(); render(); });
 
   // Pengunjung yang langsung masuk ke halaman produk/keranjang (mis. dari iklan) tidak punya riwayat
   // toko, jadi tombol/gestur "kembali" HP menutup website. Sisipkan halaman depan toko di riwayat
