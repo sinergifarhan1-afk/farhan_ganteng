@@ -2284,16 +2284,22 @@
     var prevTab = prevTabs ? prevTabs.getAttribute('data-tab') : '';
     var prevInk = prevTabs ? prevTabs.querySelector('.rgt-tab-ink') : null;
     var prevInkBox = prevInk ? { l: prevInk.offsetLeft, w: prevInk.offsetWidth } : null;
-    app.innerHTML = html;
-    applyPullHint();
-    placeInk(prevInkBox);
-    var newTabs = app.querySelector('.rgt-tabs');
-    var newTab = newTabs ? newTabs.getAttribute('data-tab') : '';
-    if (prevTab && newTab && prevTab !== newTab) {
-      var order = tabList().map(function (x) { return x[0]; });
-      var body = app.querySelector('.rgt-body');
-      if (body) body.classList.add(order.indexOf(newTab) > order.indexOf(prevTab) ? 'rgt-in-right' : 'rgt-in-left');
+    // Pindah antar tab toko: sampul & baris tab tetap, hanya isi tab yang diganti.
+    var swapped = isStore && wasStore && swapTab(html, prevTab);
+    if (!swapped) {
+      endTabAnim();
+      app.innerHTML = html;
+      placeInk(prevInkBox);
+      var newTabs = app.querySelector('.rgt-tabs');
+      var newTab = newTabs ? newTabs.getAttribute('data-tab') : '';
+      if (prevTab && newTab && prevTab !== newTab && !reducedMotion()) {
+        var order = tabList().map(function (x) { return x[0]; });
+        var body = app.querySelector('.rgt-body');
+        if (body) body.classList.add(order.indexOf(newTab) > order.indexOf(prevTab) ? 'rgt-in-right' : 'rgt-in-left');
+      }
     }
+    rememberTab(isStore ? html : '');
+    applyPullHint();
     onScrollBar();
     watchReviewMore();
     if (rvx.search && !rvx.q && app.querySelector('[data-rv-qform] input') && renderedHashChanged) app.querySelector('[data-rv-qform] input').focus();
@@ -2306,6 +2312,8 @@
     if (!isStore) {
       var anchor = null;
       window.scrollTo(0, Math.max(0, (anchor || app).getBoundingClientRect().top + window.pageYOffset - (anchor ? 60 : 0)));
+    } else if (swapped) {
+      // Posisi gulir sudah diatur swapTab.
     } else if (wasStore) {
       // Pindah tab: posisikan tab di atas layar, jangan lompat ke paling atas.
       var tabsEl = app.querySelector('.rgt-tabs');
@@ -2313,6 +2321,97 @@
     } else if (lastStoreScroll) {
       window.scrollTo(0, lastStoreScroll);
     }
+  }
+
+
+  /* Perpindahan tab toko (Toko / Produk / Kategori / ...): hanya isi tab (.rgt-body) yang diganti,
+     isi lama bergeser keluar sambil memudar dan isi baru masuk dari arah tab. Posisi gulir tiap tab
+     diingat, dan isi tab yang tidak berubah dipakai ulang tanpa digambar ulang. */
+  var BODY_OPEN = '<div class="rgt-body">', BODY_CLOSE = '</div></div>';
+  var tabScroll = {}, bodyCache = {}, tabCur = null, tabAnim = null;
+  function reducedMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  // Bagian halaman toko sebelum isi tab, dengan tanda tab aktif dihapus: kalau sama, sampul & baris tab tidak perlu digambar ulang.
+  function tabShell(html) {
+    var i = html.indexOf(BODY_OPEN);
+    return i === -1 ? '' : html.slice(0, i).replace(/ class="(?:on)?"| aria-current="page"| data-tab="[^"]*"/g, '');
+  }
+  function tabBody(html) {
+    var i = html.indexOf(BODY_OPEN);
+    return i === -1 ? null : html.slice(i + BODY_OPEN.length, html.length - BODY_CLOSE.length);
+  }
+  function tabOf(html) { var m = /<nav class="rgt-tabs"[^>]* data-tab="([^"]*)"/.exec(html); return m ? m[1] : ''; }
+  function rememberTab(html) {
+    var body = app.querySelector('.rgt-store > .rgt-body');
+    tabCur = html && body ? { tab: tabOf(html), shell: tabShell(html), body: tabBody(html), el: body } : null;
+  }
+  // Selesaikan animasi yang masih berjalan (mis. pengunjung menekan tab lain dengan cepat).
+  function endTabAnim() {
+    if (!tabAnim) return;
+    var a = tabAnim; tabAnim = null;
+    a.anims.forEach(function (x) { try { x.cancel(); } catch (e) { /* abaikan */ } });
+    if (a.old && a.old.parentNode) a.old.remove();
+    if (a.old) a.old.removeAttribute('style');
+  }
+  // Batas gulir saat isi tab tepat di bawah baris tab yang menempel di atas layar.
+  function tabAnchor(store, nav) {
+    var top = parseFloat(getComputedStyle(nav).top) || 0;
+    var body = store.querySelector('.rgt-body');
+    return body.getBoundingClientRect().top + window.pageYOffset - nav.offsetHeight - top;
+  }
+  function swapTab(html, prevTab) {
+    var store = app.querySelector('.rgt-store'), nav = store && store.querySelector('.rgt-tabs');
+    var old = store && store.querySelector('.rgt-store > .rgt-body');
+    var next = tabOf(html), inner = tabBody(html);
+    if (!nav || !old || !tabCur || tabCur.el !== old || !next || inner === null || tabCur.shell !== tabShell(html)) return false;
+    endTabAnim();
+    var y = window.pageYOffset, anchor = tabAnchor(store, nav), same = next === prevTab;
+    tabScroll[prevTab] = y;
+    if (!same) bodyCache[prevTab] = { body: tabCur.body, el: old };
+    var c = !same && bodyCache[next];
+    var fresh;
+    if (c && c.body === inner && c.el !== old) { fresh = c.el; fresh.removeAttribute('style'); fresh.className = 'rgt-body'; }
+    else { fresh = document.createElement('div'); fresh.className = 'rgt-body'; fresh.innerHTML = inner; }
+    // Tandai tab aktif di baris tab yang sama; garis bawah meluncur ke tab baru.
+    var href = (tabList().filter(function (x) { return x[0] === next; })[0] || [])[2];
+    nav.setAttribute('data-tab', next);
+    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
+      var on = a.getAttribute('href') === href;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    placeInk(null);
+    // Gulir: sampul masih terlihat → tetap di tempat. Sudah lewat → ke posisi terakhir tab itu (minimal di bawah baris tab).
+    // Tab pendek bisa membuat halaman tidak bisa digulir sampai batas itu; anggap tetap "menempel".
+    var stuck = y >= Math.min(anchor, document.documentElement.scrollHeight - window.innerHeight) - 4;
+    var target = y;
+    if (same) target = y > anchor ? anchor : y;
+    else if (stuck) target = Math.max(anchor, tabScroll[next] || 0);
+    var animate = !same && !reducedMotion() && typeof fresh.animate === 'function';
+    if (!animate) {
+      old.replaceWith(fresh);
+      if (target !== y) window.scrollTo(0, target);
+      return true;
+    }
+    // Isi lama tetap di posisi layarnya sambil keluar; isi baru masuk dari arah tab.
+    var order = tabList().map(function (x) { return x[0]; });
+    var dir = order.indexOf(next) > order.indexOf(prevTab) ? 1 : -1;
+    var oldTop = old.offsetTop, fromX = old.style.transform || 'none', fromO = old.style.opacity || '1';
+    if (getComputedStyle(store).position === 'static') store.style.position = 'relative';
+    old.parentNode.insertBefore(fresh, old);
+    old.style.transition = 'none';
+    old.style.position = 'absolute'; old.style.left = '0'; old.style.right = '0';
+    old.style.pointerEvents = 'none'; old.setAttribute('aria-hidden', 'true');
+    if (target !== y) window.scrollTo(0, target);
+    old.style.top = (oldTop + (window.pageYOffset - y)) + 'px';
+    var inFrom = fresh === (c && c.el) ? 20 : 28;
+    var outA = old.animate([{ opacity: fromO, transform: fromX }, { opacity: 0, transform: 'translateX(' + (-dir * 28) + 'px)' }],
+      { duration: 160, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    var inA = fresh.animate([{ opacity: 0, transform: 'translateX(' + (dir * inFrom) + 'px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    var anim = tabAnim = { old: old, anims: [outA, inA] };
+    // Animasi keluar memakai fill "forwards": batalkan setelah selesai supaya isi tab ini tampil normal saat dipakai ulang.
+    outA.onfinish = function () { if (tabAnim === anim) { tabAnim = null; old.remove(); outA.cancel(); old.removeAttribute('style'); } };
+    return true;
   }
 
   // Garis bawah tab bergeser dari tab lama ke tab baru.
@@ -2334,23 +2433,67 @@
 
   // Geser kiri/kanan di isi tab untuk pindah tab.
   (function swipeTabs() {
-    var x0 = null, y0 = 0, t0 = 0;
+    // Isi tab ikut bergerak bersama jari, garis bawah tab ikut bergeser; lepas cukup jauh/cepat → pindah tab.
+    var x0 = null, y0 = 0, t0 = 0, lock = '', dx = 0, body = null, nav = null, list = null, i = -1;
+    function inkAt(k) { var a = nav.querySelectorAll('a')[k]; return a ? { l: a.offsetLeft + a.offsetWidth * 0.2, w: a.offsetWidth * 0.6 } : null; }
+    function reset(animated) {
+      if (body) {
+        body.style.transition = animated ? 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s' : '';
+        body.style.transform = ''; body.style.opacity = '';
+        var b = body;
+        if (animated) setTimeout(function () { if (!tabAnim || tabAnim.old !== b) b.style.transition = ''; }, 260);
+      }
+      var ink = nav && nav.querySelector('.rgt-tab-ink');
+      if (ink) { ink.style.transition = ''; placeInk(null); }
+    }
     app.addEventListener('touchstart', function (e) {
-      if (!e.target.closest('.rgt-store .rgt-body') || e.target.closest('.rgt-hscroll, .rgt-banners, .rgt-sortbar, input, textarea')) { x0 = null; return; }
+      x0 = null; lock = ''; dx = 0;
+      if (e.touches.length !== 1 || !e.target.closest('.rgt-store .rgt-body') || e.target.closest('.rgt-hscroll, .rgt-banners, .rgt-sortbar, input, textarea')) return;
+      body = app.querySelector('.rgt-store > .rgt-body'); nav = app.querySelector('.rgt-tabs');
+      if (!body || !nav || tabAnim) return;
+      list = tabList().map(function (x) { return x[0]; });
+      i = list.indexOf(nav.getAttribute('data-tab'));
+      if (i === -1) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
     }, { passive: true });
-    app.addEventListener('touchend', function (e) {
+    app.addEventListener('touchmove', function (e) {
       if (x0 === null) return;
-      var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-      x0 = null;
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 600) return;
-      var nav = app.querySelector('.rgt-tabs');
-      if (!nav) return;
-      var list = tabList(), cur = nav.getAttribute('data-tab');
-      var i = list.map(function (x) { return x[0]; }).indexOf(cur);
-      var next = list[i + (dx < 0 ? 1 : -1)];
-      if (i !== -1 && next) location.hash = next[2];
+      var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!lock) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        lock = Math.abs(mx) > Math.abs(my) * 1.3 ? 'x' : 'y';
+        if (lock === 'y') { x0 = null; return; }
+      }
+      dx = mx;
+      var k = i + (dx < 0 ? 1 : -1), has = k >= 0 && k < list.length;
+      var w = Math.max(1, app.clientWidth);
+      var move = has ? dx * 0.5 : dx * 0.15;
+      if (reducedMotion()) return;
+      body.style.transition = 'none';
+      body.style.transform = 'translateX(' + move + 'px)';
+      body.style.opacity = String(1 - Math.min(0.5, Math.abs(move) / w));
+      var ink = nav.querySelector('.rgt-tab-ink'), a = inkAt(i), b = has ? inkAt(k) : null;
+      if (ink && a && b) {
+        var f = Math.min(1, Math.abs(dx) / (w * 0.6));
+        ink.style.transition = 'none';
+        ink.style.transform = 'translateX(' + (a.l + (b.l - a.l) * f) + 'px)';
+        ink.style.width = (a.w + (b.w - a.w) * f) + 'px';
+      }
     }, { passive: true });
+    function end(e) {
+      if (x0 === null) return;
+      if (lock === 'x' && e.changedTouches && e.changedTouches[0]) dx = e.changedTouches[0].clientX - x0;
+      x0 = null;
+      if (lock !== 'x') return;
+      var dt = Math.max(1, Date.now() - t0), k = i + (dx < 0 ? 1 : -1);
+      var go = k >= 0 && k < list.length && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / dt > 0.35));
+      if (!go) { reset(true); return; }
+      var ink = nav.querySelector('.rgt-tab-ink');
+      if (ink) ink.style.transition = '';
+      location.hash = tabList()[k][2];
+    }
+    app.addEventListener('touchend', end, { passive: true });
+    app.addEventListener('touchcancel', function () { if (x0 !== null && lock === 'x') reset(true); x0 = null; }, { passive: true });
   })();
 
   // Bar cari putih muncul setelah header sampul lewat.
