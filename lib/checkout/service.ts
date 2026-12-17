@@ -10,7 +10,7 @@ import {
   addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, savePaymentInfo, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
 } from "./orders";
 import {
-  buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
+  buildLines, normalizePhone, packageFromLines, pricing, productKey, productVouchers, shipVouchers, type CheckoutProduct, type Line,
 } from "./pricing";
 import { markLeadsOrdered } from "./leads";
 import { districtLabel, getRates } from "./shipping";
@@ -80,6 +80,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   if (!isCod && !midtransReady(d.secrets)) return fail("Pembayaran belum dikonfigurasi.", 503);
 
   const lines = buildLines(d.products, input.items);
+  const changed = cartChanges(d.products, input.items, lines);
   const errors: string[] = [];
   if (Array.from(name).length < 2) errors.push("Nama wajib diisi.");
   if (!/^08\d{7,12}$/.test(phone)) errors.push("Nomor WhatsApp tidak valid.");
@@ -88,6 +89,24 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   if (!lines.length) errors.push("Pilih minimal 1 produk.");
   if (!rateKey) errors.push("Pilih kurir pengiriman.");
   if (errors.length) return fail(errors.join(" "));
+
+  // Harga, stok, atau ketersediaan berubah sejak pembeli membuka checkout: jangan buat pesanan diam-diam.
+  if (changed.length) {
+    return {
+      status: 409,
+      body: {
+        success: false, code: "cart_changed", changes: changed,
+        message: "Ada perubahan pada pesananmu: " + changed.map((c) => c.text).join("; ") + ". Periksa lagi lalu tekan Buat Pesanan untuk melanjutkan.",
+      },
+    };
+  }
+
+  // Klik ulang "Buat Pesanan" (mis. jendela pembayaran gagal terbuka): pakai pesanan yang sudah dibuat.
+  const attempt = oneLine(input.attempt, 64);
+  if (attempt) {
+    const again = await replayAttempt(d, attempt, phone);
+    if (again) return again;
+  }
 
   // Kode kecamatan harus pernah muncul di hasil pencarian server; labelnya diambil dari sana.
   const label = await districtLabel(d.db, d.settings.shipping_provider, district);
@@ -129,6 +148,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     ip: client.ip.slice(0, 64),
     ua: client.ua.slice(0, 400),
     url: /^https?:\/\//.test(page) ? page : "",
+    ...(attempt ? { attempt } : {}),
   };
 
   let order: OrderRow;
@@ -190,6 +210,63 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   queueCapi(d, order.id, ["InitiateCheckout"]);
   await addLog(d.db, order.id, `Order dibuat, menunggu pembayaran${method ? ` (${PAY_METHODS[method].label})` : ""}.`, now);
   return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total });
+}
+
+export interface CartChange { id: string; type: "price" | "gone" | "stock"; price?: number; stock?: number; text: string }
+
+/**
+ * Bandingkan isi keranjang dari browser dengan data server. Harga hanya dibandingkan bila browser mengirimnya
+ * (halaman checkout lama tidak mengirim harga).
+ */
+export function cartChanges(products: Record<string, CheckoutProduct>, raw: unknown, lines: Line[]): CartChange[] {
+  const out: CartChange[] = [];
+  const seen = new Set<string>();
+  for (const it of Array.isArray(raw) ? raw : []) {
+    if (!it || typeof it !== "object") continue;
+    const r = it as { id?: unknown; qty?: unknown; price?: unknown; name?: unknown };
+    if (Math.trunc(Number(r.qty) || 0) <= 0) continue;
+    const key = productKey(products, r.id);
+    if (key === null) {
+      const id = oneLine(r.id, 60);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const name = oneLine(r.name, 100) || "Salah satu produk";
+      out.push({ id, type: "gone", text: `${name}: sudah habis atau tidak tersedia lagi` });
+      continue;
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const p = products[key];
+    const sent = Math.round(Number(r.price));
+    if (r.price !== undefined && r.price !== null && r.price !== "" && Number.isFinite(sent) && sent !== p.price) {
+      out.push({ id: key, type: "price", price: p.price, text: `${p.name}: harga berubah dari ${rupiah(sent)} menjadi ${rupiah(p.price)}` });
+    }
+  }
+  for (const l of lines) {
+    const stock = l.product.stock;
+    if (stock !== undefined && stock !== null && l.qty > stock) {
+      out.push({ id: l.product.id, type: "stock", stock, text: `${l.product.name}: stok tersisa ${stock}` });
+    }
+  }
+  return out;
+}
+
+/** Pesanan dari percobaan yang sama (masih menunggu bayar / COD, maks. 1 jam): kembalikan lagi, jangan buat baru. */
+async function replayAttempt(d: CheckoutDeps, attempt: string, phone: string): Promise<Reply | null> {
+  const since = new Date(d.now().getTime() - 60 * 60_000).toISOString();
+  const [row] = await d.db.query<{ order_code: string }>(
+    `select order_code from orders where tracking->>'attempt' = $1 and customer_phone = $2 and created_at >= $3
+       and payment_status in ('pending', 'cod') order by id desc limit 1`,
+    [attempt, phone, since],
+  );
+  if (!row) return null;
+  const o = await getOrderByCode(d.db, row.order_code);
+  if (!o) return null;
+  if (o.payment_status === "cod") return ok({ cod: true, order_code: o.order_code, total: o.total });
+  const va = vaInfo(o);
+  if (va) return ok({ order_code: o.order_code, total: o.total, payment: va });
+  if (o.snap_token) return ok({ order_code: o.order_code, token: o.snap_token, redirect_url: "", total: o.total });
+  return null;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -336,8 +413,22 @@ export async function handleMidtransNotify(d: CheckoutDeps, payload: unknown): P
 
   const gross = Math.round(Number(status.gross_amount ?? 0));
   if (gross !== order.total) {
-    await addLog(d.db, order.id, `PERINGATAN: nominal Midtrans ${gross} tidak sama dengan total order ${order.total}.`, d.now());
-    return fail("Nominal tidak cocok.");
+    // Jawab 200 supaya Midtrans tidak terus mengirim ulang; status order tidak diubah, cukup dicatat sekali.
+    const warn = `PERINGATAN: nominal Midtrans ${gross} tidak sama dengan total order ${order.total}.`;
+    if (!order.log.includes(warn)) await addLog(d.db, order.id, `${warn} Status tidak diubah, cek manual di dashboard Midtrans.`, d.now());
+    return ok({ message: "amount mismatch" });
+  }
+
+  const ts = str(status.transaction_status, 40);
+  if (ts === "partial_refund" || ts === "refund") {
+    const refunded = Math.round(Number(status.refund_amount ?? 0));
+    const full = ts === "refund" && (refunded <= 0 || refunded >= order.total);
+    const text = full
+      ? `Refund penuh ${rupiah(refunded > 0 ? refunded : order.total)}.`
+      : `Refund sebagian ${rupiah(refunded)} dari total ${rupiah(order.total)}.`;
+    if (full) await updateOrder(d.db, order.id, { payment_status: "refunded" });
+    if (!order.log.includes(text)) await addLog(d.db, order.id, text, d.now());
+    return ok({});
   }
 
   const mapped = mapStatus(status);
@@ -348,9 +439,6 @@ export async function handleMidtransNotify(d: CheckoutDeps, payload: unknown): P
     if (await setPaymentStatusUnlessPaid(d.db, order.id, mapped, ptype)) {
       await addLog(d.db, order.id, `Status pembayaran: ${str(status.transaction_status, 40) || mapped}`, d.now());
     }
-  } else {
-    await updateOrder(d.db, order.id, { payment_status: "refunded" });
-    await addLog(d.db, order.id, "Dana dikembalikan (refund).", d.now());
   }
   return ok({});
 }

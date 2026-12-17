@@ -26,7 +26,7 @@ test("produk publish dengan rgc_id, gambar pertama, harga coret", async () => {
   const id = await product({ name: "Serum", rgc_id: "rgl-serum", weight: 150 });
   await db.query("insert into product_images (product_id, path, position) values ($1,'b.jpg',1),($1,'a.jpg',0),($1,null,2)", [id]);
   const p = await checkoutProducts(db, now, media);
-  expect(p["rgl-serum"]).toEqual({ id: "rgl-serum", name: "Serum", price: 50000, weight: 150, length: 0, width: 0, height: 0, image: "https://cdn.test/a.jpg", compare_price: 80000, catalog: true });
+  expect(p["rgl-serum"]).toEqual({ id: "rgl-serum", name: "Serum", price: 50000, weight: 150, length: 0, width: 0, height: 0, image: "https://cdn.test/a.jpg", compare_price: 80000, catalog: true, stock: 5 });
 });
 
 test("stok 0 dan draft tidak bisa dipesan", async () => {

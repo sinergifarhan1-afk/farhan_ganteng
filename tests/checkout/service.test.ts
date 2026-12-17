@@ -125,12 +125,12 @@ describe("notifikasi Midtrans", () => {
     expect(o.lincah_no_order).toBe("LC-1");
   });
 
-  it("nominal beda ditolak", async () => {
+  it("nominal beda: status tidak berubah (dijawab 200 agar tidak dikirim ulang)", async () => {
     const d = deps();
     const code = await onlineOrder(d);
     (d.midtrans.getStatus as ReturnType<typeof vi.fn>).mockResolvedValue({ transaction_status: "settlement", gross_amount: "1000.00" });
     const r = await handleMidtransNotify(d, notify(code, "1000.00"));
-    expect(r.status).toBe(400);
+    expect(r.status).toBe(200);
     expect((await getOrderByCode(db, code))?.payment_status).toBe("pending");
   });
 

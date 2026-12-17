@@ -32,8 +32,8 @@ describe("/api/checkout", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("percobaan order ke-11 dari IP sama = 429", async () => {
-    for (let i = 0; i < 10; i++) await order(post("/order", "x"), ctx);
+  it("percobaan order ke-61 dari IP sama = 429", async () => {
+    for (let i = 0; i < 60; i++) await order(post("/order", "x"), ctx);
     const r = await order(post("/order", "x"), ctx);
     expect(r.status).toBe(429);
     expect((await r.json()).message).toBe("Terlalu banyak percobaan order. Coba lagi 10 menit lagi.");

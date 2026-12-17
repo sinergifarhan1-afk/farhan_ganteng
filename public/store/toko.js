@@ -9,7 +9,11 @@
   var D;
   try { D = JSON.parse(dataEl.textContent); } catch (e) { app.innerHTML = '<p>Data toko tidak bisa dibaca.</p>'; return; }
 
-  var products = (D.products || []).filter(function (p) { return p.stock !== 0; });
+  // Produk habis tidak tampil; produk yang semua variannya habis juga dianggap habis.
+  var products = (D.products || []).filter(function (p) {
+    if (p.stock === 0) return false;
+    return !(p.variants && p.variants.length && p.variants.every(function (v) { return v.stock === 0; }));
+  });
   // Jumlah per kategori dihitung dari produk yang tampil (produk habis tidak dihitung).
   (D.categories || []).forEach(function (c) {
     c.count = products.filter(function (p) { return p.categories.indexOf(c.slug) !== -1; }).length;
@@ -27,7 +31,24 @@
     get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* mode privat */ } }
   };
-  var cart = store.get('rgt_cart', []);
+  // Batas jumlah per produk sama dengan halaman checkout.
+  var MAX_QTY = 50;
+  var cart = cleanCart(store.get('rgt_cart', []));
+  // Data keranjang di HP pembeli bisa rusak (versi lama, diubah ekstensi, dll.): buang yang tidak valid
+  // supaya toko tetap terbuka normal.
+  function cleanCart(raw) {
+    if (!Array.isArray(raw)) { store.set('rgt_cart', []); return []; }
+    var out = [];
+    raw.forEach(function (c) {
+      if (!c || typeof c !== 'object' || typeof c.slug !== 'string' || !c.slug) return;
+      var qty = Math.floor(Number(c.qty));
+      var variant = Math.floor(Number(c.variant) || 0);
+      if (!(qty > 0)) return;
+      out.push({ slug: c.slug, variant: variant >= 0 ? variant : 0, vname: typeof c.vname === 'string' ? c.vname : '', qty: Math.min(MAX_QTY, qty), on: c.on !== false });
+    });
+    if (out.length !== raw.length) store.set('rgt_cart', out);
+    return out;
+  }
   var claimed = store.get('rgt_claimed', []);
   var followed = store.get('rgt_follow', false);
   var chosenVoucher = store.get('rgt_voucher', '');
@@ -41,6 +62,21 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* ---------- stok & jumlah ---------- */
+  // Stok varian bila diatur, selain itu stok produk (null = tidak dibatasi).
+  function stockOf(p, i) {
+    var v = p && p.variants && p.variants[i];
+    if (v && v.stock != null) return v.stock;
+    return p && p.stock != null ? p.stock : null;
+  }
+  function maxQty(p, i) { var s = stockOf(p, i); return s == null ? MAX_QTY : Math.min(MAX_QTY, s); }
+  // Varian pertama yang masih ada stoknya.
+  function firstVariant(p) {
+    if (!p || !p.variants || !p.variants.length) return 0;
+    for (var i = 0; i < p.variants.length; i++) if (p.variants[i].stock !== 0) return i;
+    return 0;
+  }
+  function stockLabel(p, i) { var s = stockOf(p, i); return s != null ? '<small>Stok: ' + s + '</small>' : ''; }
   function rp(n) { return 'Rp' + Math.round(n || 0).toLocaleString('id-ID'); }
   function rbShort(n) { n = Math.round(n || 0); return 'Rp' + (n >= 1000 ? String(+(n / 1000).toFixed(1)).replace('.', ',') + 'RB' : n); }
   function shortNum(n) {
@@ -869,7 +905,7 @@
   function openQuick(slug, mode) {
     var p = bySlug[slug];
     if (!p || !liveFull) return;
-    quick = { slug: slug, variant: 0, qty: 1, mode: mode };
+    quick = { slug: slug, variant: firstVariant(p), qty: 1, mode: mode };
     renderQuick();
     liveFull.classList.add('quick-on');
     liveFull.querySelector('.rgt-qsheet').setAttribute('aria-hidden', 'false');
@@ -878,13 +914,14 @@
     var p = bySlug[quick.slug];
     var price = showPrice(p, quick.variant), orig = strikePrice(p, quick.variant);
     var vs = p.variants && p.variants.length ? '<div class="rgt-q-label">Varian</div><div class="rgt-q-vars">' + p.variants.map(function (v, i) {
+      if (v.stock === 0) return ''; // varian habis tidak ditampilkan
       return '<button type="button" data-qvar="' + i + '" aria-pressed="' + (i === quick.variant) + '">' + esc(v.name) + '</button>';
     }).join('') + '</div>' : '';
-    var max = p.stock == null ? 99 : p.stock;
+    var max = maxQty(p, quick.variant);
     liveFull.querySelector('.rgt-qsheet').innerHTML =
       '<button type="button" class="rgt-q-x" data-qclose aria-label="Tutup">&times;</button>' +
       '<div class="rgt-q-top"><img src="' + esc(img(p)) + '" alt=""><div><b class="rgt-q-price">' + rp(price) + '</b>' + (orig ? ' <s>' + rp(orig) + '</s>' : '') + voucherNote(p, quick.variant) +
-      (p.stock != null ? '<small>Stok: ' + p.stock + '</small>' : '') + '<p>' + esc(p.name) + '</p></div></div>' + vs +
+      stockLabel(p, quick.variant) + '<p>' + esc(p.name) + '</p></div></div>' + vs +
       '<div class="rgt-q-row"><span class="rgt-q-label">Jumlah</span><div class="rgt-qty"><button type="button" data-qq="-1" aria-label="Kurangi"' + (quick.qty <= 1 ? ' disabled' : '') + '>−</button><span>' + quick.qty +
       '</span><button type="button" data-qq="1" aria-label="Tambah"' + (quick.qty >= max ? ' disabled' : '') + '>+</button></div></div>' +
       '<div class="rgt-q-actions"><button type="button" class="rgt-q-cart" data-qgo="cart">' + I.cart + 'Masukkan Keranjang</button>' +
@@ -962,9 +999,9 @@
         return;
       }
       var qv = t.closest('[data-qvar]');
-      if (qv) { quick.variant = +qv.getAttribute('data-qvar'); renderQuick(); return; }
+      if (qv) { quick.variant = +qv.getAttribute('data-qvar'); quick.qty = Math.min(quick.qty, maxQty(bySlug[quick.slug], quick.variant)); renderQuick(); return; }
       var qq = t.closest('[data-qq]');
-      if (qq) { quick.qty = Math.max(1, quick.qty + (+qq.getAttribute('data-qq'))); renderQuick(); return; }
+      if (qq) { quick.qty = Math.max(1, Math.min(maxQty(bySlug[quick.slug], quick.variant), quick.qty + (+qq.getAttribute('data-qq')))); renderQuick(); return; }
       var go = t.closest('[data-qgo]');
       if (go) {
         var p = bySlug[quick.slug];
@@ -1243,14 +1280,15 @@
           return '<div><dt>' + esc(r[0]) + (r[1] ? '<small>' + esc(r[1]) + '</small>' : '') + '</dt><dd class="' + r[3] + '">' + r[2] + '</dd></div>';
         }).join('') + '<div class="rgt-pd-est"><dt>Perkiraan Harga<small>*Harga akhir ditampilkan saat Checkout' + (cut > 0 && v.min ? '. Voucher berlaku untuk belanja min. ' + rp(v.min) : '') + '</small></dt><dd>' + rp(price) + '</dd></div></dl>';
     } else {
-      var max = p.stock == null ? 99 : p.stock;
+      var max = maxQty(p, vi);
       var vs = p.variants && p.variants.length ? '<div class="rgt-q-label">Varian</div><div class="rgt-q-vars">' + p.variants.map(function (x, i) {
+        if (x.stock === 0) return ''; // varian habis tidak ditampilkan
         return '<button type="button" data-pd-var="' + i + '" aria-pressed="' + (i === vi) + '">' + esc(x.name) + '</button>';
       }).join('') + '</div>' : '';
       body = '<button type="button" class="rgt-pd-x rgt-pd-x-abs" data-pd-close aria-label="Tutup">&times;</button>' +
         '<div class="rgt-q-top"><img src="' + esc(img(p)) + '" alt=""><div><b class="rgt-q-price">' + rp(price) + '</b>' +
         (cut > 0 ? '<span class="rgt-pd-with">' + I.ticket + 'Dengan Voucher</span>' : '') + (strike ? ' <s>' + rp(strike) + '</s>' : '') +
-        (p.stock != null ? '<small>Stok: ' + p.stock + '</small>' : '') + '</div></div>' + vs +
+        stockLabel(p, vi) + '</div></div>' + vs +
         '<div class="rgt-q-row"><span class="rgt-q-label">Jumlah</span><div class="rgt-qty"><button type="button" data-pd-qty="-1" aria-label="Kurangi"' + (detailState.qty <= 1 ? ' disabled' : '') + '>−</button><span>' + detailState.qty +
         '</span><button type="button" data-pd-qty="1" aria-label="Tambah"' + (detailState.qty >= max ? ' disabled' : '') + '>+</button></div></div>' +
         '<button type="button" class="rgt-pd-go" data-pd-go>' + (pdMode === 'cart' ? 'Masukkan Keranjang' : 'Beli Sekarang') + '</button>';
@@ -1264,8 +1302,7 @@
     if (t.hasAttribute('data-pd-close')) { closePdSheet(); return; }
     if (t.hasAttribute('data-pd-var')) { detailState.variant = +t.getAttribute('data-pd-var'); detailState.qty = 1; renderPdSheet(); rerenderKeep(); return; }
     if (t.hasAttribute('data-pd-qty')) {
-      var max = p.stock == null ? 99 : p.stock;
-      detailState.qty = Math.max(1, Math.min(max, detailState.qty + (+t.getAttribute('data-pd-qty'))));
+      detailState.qty = Math.max(1, Math.min(maxQty(p, detailState.variant), detailState.qty + (+t.getAttribute('data-pd-qty'))));
       renderPdSheet(); return;
     }
     if (t.hasAttribute('data-pd-go')) {
@@ -1291,7 +1328,7 @@
     if (!(unitPrice(p, variant) > 0)) { toast('Produk ini belum bisa dibeli'); return false; }
     var vname = p.variants && p.variants[variant] ? p.variants[variant].name : '';
     var line = cart.filter(function (c) { return c.slug === p.slug && c.variant === variant; })[0];
-    var max = p.stock == null ? 99 : p.stock;
+    var max = maxQty(p, variant);
     if (line) line.qty = Math.min(max, line.qty + qty);
     else cart.push({ slug: p.slug, variant: variant, vname: vname, qty: Math.min(max, qty), on: true });
     saveCart();
@@ -1687,8 +1724,9 @@
     var list = routineProducts(r, coreOnly).filter(function (p) { return p.stock !== 0 && hasPrice(p); });
     if (!list.length) { toast('Produk rutinitas belum tersedia'); return; }
     list.forEach(function (p) {
-      var line = cart.filter(function (c) { return c.slug === p.slug && c.variant === 0; })[0];
-      if (!line) cart.push({ slug: p.slug, variant: 0, vname: p.variants && p.variants[0] ? p.variants[0].name : '', qty: 1, on: true });
+      var fv = firstVariant(p);
+      var line = cart.filter(function (c) { return c.slug === p.slug && c.variant === fv; })[0];
+      if (!line) cart.push({ slug: p.slug, variant: fv, vname: p.variants && p.variants[fv] ? p.variants[fv].name : '', qty: 1, on: true });
     });
     var keep = {};
     list.forEach(function (p) { keep[p.slug] = 1; });
@@ -1716,7 +1754,7 @@
     var html, isStore = true;
 
     if (p0 === 'p' && bySlug[r.parts[1]]) {
-      if (!detailState.slug || detailState.slug !== r.parts[1]) { detailState = { slug: r.parts[1], variant: 0, qty: 1 }; reviewState = { filter: 'all', more: false }; }
+      if (!detailState.slug || detailState.slug !== r.parts[1]) { detailState = { slug: r.parts[1], variant: firstVariant(bySlug[r.parts[1]]), qty: 1 }; reviewState = { filter: 'all', more: false }; }
       html = viewDetail(bySlug[r.parts[1]]);
       isStore = false;
     } else if (p0 === 'rutinitas' && routineBySlug[r.parts[1]]) {
@@ -1913,14 +1951,14 @@
       var delta = +t.getAttribute('data-qty');
       if (qk === 'd') {
         var dp = bySlug[detailState.slug];
-        var dmax = dp && dp.stock != null ? dp.stock : 99;
+        var dmax = dp ? maxQty(dp, detailState.variant) : MAX_QTY;
         detailState.qty = Math.max(1, Math.min(dmax, detailState.qty + delta));
         box.querySelector('span').textContent = detailState.qty;
       } else {
         var line = cartLines()[+qk.slice(1)];
         if (line) {
           var lp = bySlug[line.slug];
-          var lmax = lp.stock != null ? lp.stock : 99;
+          var lmax = maxQty(lp, line.variant);
           line.qty = Math.max(1, Math.min(lmax, line.qty + delta));
           saveCart(); render();
         }

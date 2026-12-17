@@ -15,6 +15,8 @@ export interface CheckoutProduct {
   image: string;
   compare_price: number;
   catalog: boolean;
+  /** Sisa stok; tidak ada / null = tidak dibatasi. */
+  stock?: number | null;
 }
 
 export interface Line { product: CheckoutProduct; qty: number }
@@ -114,15 +116,24 @@ export function pricing(i: PricingInput) {
   };
 }
 
+/** Kunci produk checkout untuk id dari browser, tidak peka huruf besar/kecil. null = tidak dikenal. */
+export function productKey(products: Record<string, CheckoutProduct>, raw: unknown): string | null {
+  const id = String(raw ?? "").trim();
+  if (!id) return null;
+  if (Object.prototype.hasOwnProperty.call(products, id)) return id;
+  const low = id.toLowerCase();
+  return Object.keys(products).find((k) => k.toLowerCase() === low) ?? null;
+}
+
 /** Input items [{id, qty}] -> baris tervalidasi. Id tak dikenal / qty <= 0 dibuang, id sama digabung, maks 50. */
 export function buildLines(products: Record<string, CheckoutProduct>, raw: unknown): Line[] {
   if (!Array.isArray(raw)) return [];
   const lines = new Map<string, Line>();
   for (const it of raw) {
     if (!it || typeof it !== "object") continue;
-    const id = String((it as { id?: unknown }).id ?? "");
+    const id = productKey(products, (it as { id?: unknown }).id);
     const qty = Math.trunc(Number((it as { qty?: unknown }).qty) || 0);
-    if (qty <= 0 || !Object.prototype.hasOwnProperty.call(products, id)) continue;
+    if (qty <= 0 || id === null) continue;
     const cur = lines.get(id);
     if (cur) cur.qty = Math.min(50, cur.qty + qty);
     else lines.set(id, { product: products[id], qty: Math.min(qty, 50) });

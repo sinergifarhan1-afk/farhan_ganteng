@@ -160,7 +160,7 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.live} onChange={(e) => set("live", e.target.checked)} /> Tampil di keranjang Live</label>
           <div><label className="lbl" htmlFor="live_order">Urutan di Live</label><input id="live_order" type="number" className="inp" value={v.live_order} onChange={(e) => set("live_order", Number(e.target.value))} /></div>
           <div><label className="lbl" htmlFor="sort_order">Urutan di toko</label><input id="sort_order" type="number" className="inp" value={v.sort_order} onChange={(e) => set("sort_order", Number(e.target.value))} /></div>
-          <div><label className="lbl" htmlFor="rgc_id">ID checkout (produk tanpa varian)</label><input id="rgc_id" className="inp" value={v.rgc_id ?? ""} onChange={(e) => set("rgc_id", e.target.value)} /></div>
+          <div><label className="lbl" htmlFor="rgc_id">ID checkout (produk tanpa varian)</label><input id="rgc_id" className="inp" value={v.rgc_id ?? ""} onChange={(e) => set("rgc_id", e.target.value.toLowerCase())} aria-describedby="rgc_id_hint" /><p id="rgc_id_hint" className="mt-1 text-xs text-zinc-500">Huruf kecil, angka, tanda - atau _. Tidak boleh sama dengan produk lain.</p></div>
         </div>
       </section>
 
