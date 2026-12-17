@@ -17,7 +17,7 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    window.location.href = "/admin/produk";
+    window.location.href = "/admin"; // halaman awal sesuai role
   }
 
   return (

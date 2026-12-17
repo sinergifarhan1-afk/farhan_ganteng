@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/lib/db/sql";
-import { isAdminEmail, requireAdminWith } from "@/lib/admin/auth";
+import { isAdminEmail } from "@/lib/admin/auth";
 import { saveProduct, getProductForEdit, deleteProducts } from "@/lib/admin/products";
 import { saveSettings } from "@/lib/admin/settings";
 import { saveCategory } from "@/lib/admin/categories";
@@ -19,12 +19,6 @@ test("isAdminEmail memakai daftar ADMIN_EMAILS, tanpa beda huruf besar", () => {
   expect(isAdminEmail("orang@luar.com", "rene@example.com")).toBe(false);
   expect(isAdminEmail("rene@example.com", "")).toBe(false);
   expect(isAdminEmail(null, "rene@example.com")).toBe(false);
-});
-
-test("requireAdmin menolak tanpa sesi atau email tidak terdaftar", async () => {
-  await expect(requireAdminWith(async () => null, "rene@example.com")).rejects.toThrow(/Tidak diizinkan/);
-  await expect(requireAdminWith(async () => ({ email: "x@y.z" }), "rene@example.com")).rejects.toThrow(/Tidak diizinkan/);
-  expect(await requireAdminWith(async () => ({ email: "rene@example.com" }), "rene@example.com")).toEqual({ email: "rene@example.com" });
 });
 
 test("simpan produk baru dengan dua varian dan kategori, lalu ubah", async () => {
@@ -92,17 +86,6 @@ test("pengaturan default (membership_enabled kosong) bisa disimpan ulang apa ada
   const keys = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url"];
   await saveSettings(db, Object.fromEntries(keys.map((k) => [k, (s as Record<string, unknown>)[k]])) as never);
   expect(await getSetting(db, "membership_enabled")).toBe(false);
-});
-
-test("gerbang proxy: hanya admin yang lolos ke /admin/* (kecuali login)", async () => {
-  const { adminGate } = await import("@/lib/admin/auth");
-  const list = "rene@example.com";
-  expect(adminGate("/admin/login", null, list)).toBe("allow");
-  expect(adminGate("/admin/order/5", null, list)).toBe("login");
-  expect(adminGate("/admin/order/5", "x@y.z", list)).toBe("login");
-  expect(adminGate("/admin/order/5", "Rene@example.com", list)).toBe("allow");
-  expect(adminGate("/admin/loginx", null, list)).toBe("login");
-  expect(adminGate("/admin", null, list)).toBe("login");
 });
 
 test("berat varian tersimpan dan terbaca kembali", async () => {

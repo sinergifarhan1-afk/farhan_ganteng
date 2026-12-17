@@ -1,21 +1,33 @@
+import { can, permForPath, type Perm, type Role } from "./roles";
+
 export class AdminError extends Error {}
 
 /** Email ada di daftar ADMIN_EMAILS (dipisah koma, tanpa beda huruf besar). */
 export function isAdminEmail(email: string | null | undefined, list: string | undefined): boolean {
   if (!email) return false;
-  const allowed = (list ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return allowed.includes(email.trim().toLowerCase());
+  return envAdmins(list).includes(email.trim().toLowerCase());
 }
 
-/** Inti requireAdmin: dapat diuji tanpa Next.js. */
-export async function requireAdminWith(getUser: () => Promise<{ email?: string | null } | null>, list: string | undefined): Promise<{ email: string }> {
+/** Email superadmin bawaan dari env ADMIN_EMAILS (huruf kecil, urut sesuai env). */
+export const envAdmins = (list: string | undefined) => (list ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+
+/** Inti requireAdmin: dapat diuji tanpa Next.js. Tanpa `perm`, cukup punya role apa pun. */
+export async function requireAdminWith(
+  getUser: () => Promise<{ email?: string | null } | null>,
+  getRole: (email: string) => Promise<Role | null>,
+  perm?: Perm,
+): Promise<{ email: string; role: Role }> {
   const user = await getUser();
-  if (!user || !isAdminEmail(user.email, list)) throw new AdminError("Tidak diizinkan. Silakan masuk sebagai admin.");
-  return { email: user.email! };
+  const email = user?.email?.trim().toLowerCase();
+  const role = email ? await getRole(email) : null;
+  if (!email || !role) throw new AdminError("Tidak diizinkan. Silakan masuk sebagai admin.");
+  if (perm && !can(role, perm)) throw new AdminError("Akun Anda tidak punya akses untuk tindakan ini.");
+  return { email, role };
 }
 
-/** Keputusan proxy untuk /admin/*: halaman login selalu boleh, selain itu hanya email admin. */
-export function adminGate(pathname: string, email: string | null | undefined, list: string | undefined): "allow" | "login" {
+/** Keputusan proxy untuk /admin/*: login selalu boleh; tanpa role -> login; role tanpa hak halaman -> forbidden. */
+export function adminGate(pathname: string, role: Role | null): "allow" | "login" | "forbidden" {
   if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) return "allow";
-  return isAdminEmail(email, list) ? "allow" : "login";
+  if (!role) return "login";
+  return can(role, permForPath(pathname)) ? "allow" : "forbidden";
 }

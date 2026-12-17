@@ -10,7 +10,7 @@ import { OrderActions, StatusPill } from "@/components/admin/order-actions";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  await requireAdmin(); // data pembeli: cek admin di halaman juga, bukan hanya di layout
+  await requireAdmin("orders"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const conn = db();

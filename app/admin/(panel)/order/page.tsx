@@ -11,7 +11,7 @@ const PER_PAGE = 30;
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
   await connection();
-  await requireAdmin(); // data pembeli: cek admin di halaman juga, bukan hanya di layout
+  await requireAdmin("orders"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const sp = await searchParams;
   const status = TABS.some(([k]) => k === sp.status) ? (sp.status ?? "") : "";
   const page = Math.max(1, Number(sp.page) || 1);

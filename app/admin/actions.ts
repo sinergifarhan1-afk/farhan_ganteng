@@ -7,6 +7,9 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { db } from "@/lib/db/server";
 import { requireAdmin } from "@/lib/admin/session";
+import { can, ROLE_LABEL, type Perm, type Role } from "@/lib/admin/roles";
+import { removeAccount, saveAccount } from "@/lib/admin/accounts";
+import { createLoginUser } from "@/lib/admin/login-user";
 import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/products";
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
 import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
@@ -37,10 +40,10 @@ function fail(e: unknown): { ok: false; error: string } {
   return { ok: false, error: "Terjadi kesalahan." };
 }
 
-/** Jalankan aksi admin: cek admin, jalankan, segarkan cache toko. */
-async function run<T>(fn: () => Promise<T>, message?: string): Promise<Result<T>> {
+/** Jalankan aksi admin: cek role punya hak `perm`, jalankan, segarkan cache toko. */
+async function run<T>(perm: Perm, fn: () => Promise<T>, message?: string): Promise<Result<T>> {
   try {
-    await requireAdmin();
+    await requireAdmin(perm);
     const data = await fn();
     updateTag(STORE_TAG); // toko langsung menampilkan perubahan
     return { ok: true, data, message };
@@ -51,21 +54,21 @@ async function run<T>(fn: () => Promise<T>, message?: string): Promise<Result<T>
 
 const files = async (list: File[]) => Promise.all(list.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
 
-export const saveProductAction = async (input: ProductInput) => run(() => saveProduct(db(), input), "Produk disimpan.");
-export const deleteProductsAction = async (ids: number[]) => run(() => deleteProducts(db(), ids), "Produk dihapus.");
-export const saveSettingsAction = async (input: SettingsInput) => run(() => saveSettings(db(), input), "Pengaturan disimpan.");
-export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run(() => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
-export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run(() => saveSecrets(db(), input, clear), "Kunci API disimpan.");
+export const saveProductAction = async (input: ProductInput) => run("catalog", () => saveProduct(db(), input), "Produk disimpan.");
+export const deleteProductsAction = async (ids: number[]) => run("catalog", () => deleteProducts(db(), ids), "Produk dihapus.");
+export const saveSettingsAction = async (input: SettingsInput) => run("store", () => saveSettings(db(), input), "Pengaturan disimpan.");
+export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) => run("checkout", () => saveCheckoutSettings(db(), input), "Pengaturan checkout disimpan.");
+export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run("checkout", () => saveSecrets(db(), input, clear), "Kunci API disimpan.");
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
-  run(async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
-export const pinLiveAction = async (id: number) => run(() => pinProduct(db(), id), "Produk ditampilkan di layar live.");
+  run("live", async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
+export const pinLiveAction = async (id: number) => run("live", () => pinProduct(db(), id), "Produk ditampilkan di layar live.");
 
 type ChatOp = { op: "list" } | { op: "reply"; text: string } | { op: "delete" | "block"; id: number } | { op: "clear" };
 
 /** Panel komentar Sesi Live (dipanggil tiap 4 detik): tanpa menyegarkan cache toko. */
 export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<ReturnType<typeof adminFeed>>>> {
   try {
-    await requireAdmin();
+    await requireAdmin("live");
     const d = await chatDeps(db());
     if (input.op === "reply") await hostReply(d, input.text);
     else if (input.op === "delete") await deleteComment(d, Number(input.id));
@@ -76,27 +79,28 @@ export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<Retu
     return fail(e);
   }
 }
-export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run(() => savePixel(db(), input), "Pixel disimpan.");
-export const deletePixelAction = async (key: string) => run(() => deletePixel(db(), key), "Pixel dihapus.");
-export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run(() => setShipping(db(), id, input), "Pengiriman disimpan.");
+export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input), "Pixel disimpan.");
+export const deletePixelAction = async (key: string) => run("checkout", () => deletePixel(db(), key), "Pixel dihapus.");
+export const setShippingAction = async (id: number, input: Parameters<typeof setShipping>[2]) => run("orders", () => setShipping(db(), id, input), "Pengiriman disimpan.");
 export const setLeadContactedAction = async (id: number, contacted: boolean) =>
-  run(() => setLeadContacted(db(), id, contacted), contacted ? "Ditandai sudah dihubungi." : "Ditandai belum dihubungi.");
-export const syncMidtransAction = async (id: number) => run(async () => syncMidtrans(await checkoutDeps(), id));
-export const shipLincahAction = async (id: number) => run(async () => shipLincah(await checkoutDeps(), id));
-export const trackLincahAction = async (id: number) => run(async () => trackLincah(await checkoutDeps(), id));
-export const saveCategoryAction = async (input: Parameters<typeof saveCategory>[1]) => run(() => saveCategory(db(), input), "Kategori disimpan.");
-export const deleteCategoryAction = async (id: number) => run(() => deleteCategory(db(), id).then(() => undefined), "Kategori dihapus.");
-export const saveRoutineAction = async (input: Parameters<typeof saveRoutine>[1]) => run(() => saveRoutine(db(), input), "Rutinitas disimpan.");
-export const deleteRoutineAction = async (id: number) => run(() => deleteRoutine(db(), id).then(() => undefined), "Rutinitas dihapus.");
-export const saveReviewAction = async (input: Parameters<typeof saveReview>[1]) => run(() => saveReview(db(), input), "Ulasan disimpan.");
-export const deleteReviewAction = async (id: number) => run(() => deleteReview(db(), id).then(() => undefined), "Ulasan dihapus.");
+  run("leads", () => setLeadContacted(db(), id, contacted), contacted ? "Ditandai sudah dihubungi." : "Ditandai belum dihubungi.");
+export const syncMidtransAction = async (id: number) => run("orders", async () => syncMidtrans(await checkoutDeps(), id));
+export const shipLincahAction = async (id: number) => run("orders", async () => shipLincah(await checkoutDeps(), id));
+export const trackLincahAction = async (id: number) => run("orders", async () => trackLincah(await checkoutDeps(), id));
+export const saveCategoryAction = async (input: Parameters<typeof saveCategory>[1]) => run("catalog", () => saveCategory(db(), input), "Kategori disimpan.");
+export const deleteCategoryAction = async (id: number) => run("catalog", () => deleteCategory(db(), id).then(() => undefined), "Kategori dihapus.");
+export const saveRoutineAction = async (input: Parameters<typeof saveRoutine>[1]) => run("catalog", () => saveRoutine(db(), input), "Rutinitas disimpan.");
+export const deleteRoutineAction = async (id: number) => run("catalog", () => deleteRoutine(db(), id).then(() => undefined), "Rutinitas dihapus.");
+export const saveReviewAction = async (input: Parameters<typeof saveReview>[1]) => run("reviews", () => saveReview(db(), input), "Ulasan disimpan.");
+export const deleteReviewAction = async (id: number) => run("reviews", () => deleteReview(db(), id).then(() => undefined), "Ulasan dihapus.");
 
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** Unggah satu gambar (produk, banner, logo, ulasan). Mengembalikan path di bucket. */
 export async function uploadImageAction(form: FormData): Promise<Result<string>> {
   try {
-    await requireAdmin();
+    const { role } = await requireAdmin();
+    if (!(["catalog", "store", "reviews"] as const).some((p) => can(role, p))) throw new Error("Akun Anda tidak punya akses untuk tindakan ini.");
     const file = form.get("file");
     const folder = String(form.get("folder") ?? "uploads").replace(/[^a-z0-9-]/g, "") || "uploads";
     if (!(file instanceof File)) throw new Error("Pilih file gambar.");
@@ -119,7 +123,7 @@ function xlsxFiles(form: FormData): File[] {
 
 export async function previewImportAction(form: FormData): Promise<Result<string>> {
   try {
-    await requireAdmin();
+    await requireAdmin("catalog");
     return { ok: true, data: previewImport(await files(xlsxFiles(form))) };
   } catch (e) {
     return e instanceof CatalogError ? { ok: false, error: e.message } : fail(e);
@@ -127,7 +131,7 @@ export async function previewImportAction(form: FormData): Promise<Result<string
 }
 
 export async function runImportAction(form: FormData): Promise<Result<string>> {
-  return run(async () => {
+  return run("catalog", async () => {
     const r = await runImport(db(), await files(xlsxFiles(form)));
     const base = `Selesai: ${r.created} baru, ${r.updated} diperbarui, ${r.drafted} dijadikan draft.`;
     return r.errors.length ? `${base} Gagal: ${r.errors.slice(0, 5).join("; ")}` : base;
@@ -136,11 +140,11 @@ export async function runImportAction(form: FormData): Promise<Result<string>> {
 
 /** Unduh satu batch foto Shopee. Dipanggil berulang dari halaman impor sampai remaining = 0. */
 export async function downloadImagesAction(): Promise<Result<{ done: number; failed: number; remaining: number }>> {
-  return run(() => downloadPendingImages(db(), { upload: uploadPublic, limit: 15 }));
+  return run("catalog", () => downloadPendingImages(db(), { upload: uploadPublic, limit: 15 }));
 }
 
 export async function importStatsAction(form: FormData): Promise<Result<string>> {
-  return run(async () => {
+  return run("catalog", async () => {
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Pilih file CSV dulu.");
     const r = await importStats(db(), await file.text());
@@ -150,12 +154,37 @@ export async function importStatsAction(form: FormData): Promise<Result<string>>
 
 /** Satu potong (maks 3000 baris) CSV ulasan TikTok Shop yang sudah dibaca di browser. */
 export async function importTiktokReviewsAction(rows: TiktokReviewRow[]): Promise<Result<ReviewImportResult>> {
-  return run(async () => {
+  return run("reviews", async () => {
     if (!Array.isArray(rows) || rows.length > 3000) throw new Error("Potongan data tidak valid.");
     return importTiktokReviews(db(), rows.map((r) => Object.fromEntries(
       ["rating", "review_text", "review_date", "order_id", "product_id", "sku_id"].map((k) => [k, String(r?.[k] ?? "").slice(0, 4000)]),
     )));
   });
+}
+
+/** Tambah/ubah akun staf (khusus superadmin). Password diisi = buat akun login Supabase sekalian. */
+export async function saveAccountAction(input: { email: string; role: Role; password?: string }): Promise<Result<string>> {
+  return run("accounts", async () => {
+    const email = await saveAccount(db(), input, process.env.ADMIN_EMAILS);
+    if (!input.password) return `Role ${ROLE_LABEL[input.role]} disimpan untuk ${email}. Pastikan akun loginnya sudah ada di Supabase.`;
+    const r = await createLoginUser(email, input.password, {
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+      serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    });
+    return r === "created"
+      ? `Akun ${email} dibuat sebagai ${ROLE_LABEL[input.role]}. Beri tahu password awalnya ke staf secara langsung.`
+      : `${email} sudah punya akun login; role diubah menjadi ${ROLE_LABEL[input.role]}, password tidak diubah.`;
+  });
+}
+
+export async function removeAccountAction(email: string): Promise<Result<string>> {
+  try {
+    const { email: me } = await requireAdmin("accounts");
+    await removeAccount(db(), email, process.env.ADMIN_EMAILS, me);
+    return { ok: true, message: `Akses admin ${email} dicabut.` };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function logoutAction() {
