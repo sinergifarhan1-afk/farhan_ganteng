@@ -196,7 +196,14 @@
     return CFG.limited || !p.catalog;
   });
 
+  function renderShop() {
+    var shop = CFG.shop || {};
+    var n = $('[data-rgcs-shopname]'), b = $('[data-rgcs-shopbadge]');
+    if (n && shop.name) n.textContent = shop.name;
+    if (b) { b.textContent = shop.badge || ''; b.hidden = !shop.badge; }
+  }
   function renderProducts() {
+    renderShop();
     var wrap = $('[data-rgcs-products]');
     wrap.innerHTML = SHOWN.map(function (p) {
       var thumb = p.image
@@ -430,22 +437,26 @@
   function truck() {
     return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 5h11v9H3zM14 8h4l3 3v3h-7zM6.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>';
   }
-  function rateCard(r, selected) {
+  function rateCard(r, selected, cut) {
     var when = eta(r);
+    var cost = selected && cut > 0
+      ? '<s>' + rupiah(r.cost) + '</s> ' + rupiah(Math.max(0, r.cost - cut))
+      : rupiah(r.cost);
     return '<button type="button" class="rgcs-shipopt' + (selected ? ' is-sel' : '') + '" data-rate="' + esc(r.key) + '">' +
       '<span class="rgcs-shipopt-l">' +
         '<span class="rgcs-shipopt-eta">' + (selected ? '' : truck()) + esc(when ? when : 'Estimasi menyusul') + '</span>' +
         '<span class="rgcs-shipopt-name">' + esc(rateName(r)) + '</span></span>' +
-      '<span class="rgcs-shipopt-cost">' + rupiah(r.cost) + '</span></button>';
+      '<span class="rgcs-shipopt-cost">' + cost + '</span></button>';
   }
 
-  function renderShipInline() {
+  function renderShipInline(cut) {
     var wrap = $('[data-rgcs-shipopts]');
     if (!state.rates.length) return;
+    if (cut == null) cut = pricing().vShip;
     var sel = state.rates.filter(function (r) { return r.key === state.rateKey; })[0];
     var list = state.rates.slice(0, 2);
     if (sel && list.indexOf(sel) === -1) list = [sel, state.rates[0]];
-    wrap.innerHTML = list.map(function (r) { return rateCard(r, sel && r.key === sel.key); }).join('');
+    wrap.innerHTML = list.map(function (r) { return rateCard(r, sel && r.key === sel.key, cut); }).join('');
   }
 
   function resetRates(msg) {
@@ -646,12 +657,16 @@
     card.hidden = !list.length;
     if (!list.length) return;
 
-    // Baris Voucher di checkout: chip nominal yang terpakai.
-    var chips = '';
-    if (P.vProd > 0) chips += '<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>';
-    if (P.vShip > 0) chips += '<span class="rgcs-vchip is-ship">Diskon Ongkir</span>';
-    else if (state.useShip && !state.rateKey && list.some(function (v) { return v.sec === 'ship' && v.applicable; })) chips += '<span class="rgcs-vchip is-ship">Diskon Ongkir</span>';
-    $('[data-rgcs-vchips]').innerHTML = chips || '<span class="rgcs-muted">Pilih voucher</span>';
+    // Baris "Voucher Toko" (di kartu toko): potongan harga produk.
+    var hasDisc = list.some(function (v) { return v.sec === 'disc'; });
+    var hasShip = list.some(function (v) { return v.sec === 'ship'; });
+    $('[data-rgcs-vtoko]').hidden = !hasDisc;
+    $('[data-rgcs-vtokochip]').innerHTML = P.vProd > 0 ? '<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
+    // Baris "Voucher" (di luar kartu toko): voucher ongkir.
+    card.hidden = !hasShip;
+    var shipOn = P.vShip > 0 || (state.useShip && !state.rateKey && list.some(function (v) { return v.sec === 'ship' && v.applicable; }));
+    var free = P.vShip > 0 && P.vShip >= P.ship;
+    $('[data-rgcs-vchips]').innerHTML = shipOn ? '<span class="rgcs-vchip is-ship">' + (free ? 'Gratis Ongkir' : 'Diskon Ongkir') + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
 
     // Halaman Pilih Voucher.
     var on = list.filter(function (v) { return v.applicable; });
@@ -687,6 +702,7 @@
     var sub = P.sub, ship = P.ship, fee = P.fee;
     var save = savings();
     renderVouchers(P);
+    renderShipInline(P.vShip);
     $('[data-rgcs-count]').textContent = 'Total ' + itemCount() + ' Produk';
     $('[data-rgcs-ordertotal]').textContent = rupiah(sub + ship);
     $('[data-rgcs-subtotal]').textContent = rupiah(sub + save);

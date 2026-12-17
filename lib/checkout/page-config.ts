@@ -14,7 +14,7 @@ interface CheckoutInput {
   settings: CheckoutSettings;
   secrets: CheckoutSecrets;
   products: Record<string, CheckoutProduct>;
-  store: { vouchers?: unknown };
+  store: { vouchers?: unknown; store_name?: unknown; badge_all?: unknown };
   now: Date;
   pixels?: { key: string; id: string }[];
 }
@@ -32,6 +32,7 @@ export function checkoutConfig({ settings, secrets, products, store, now, pixels
     snapJs: snapJsUrl(secrets.midtrans.production),
     clientKey: secrets.midtrans.clientKey,
     thankyouUrl: "/terima-kasih",
+    shop: { name: String(store.store_name ?? "").trim() || "Reglow Official", badge: String(store.badge_all ?? "").trim() },
     adminWa: digits(settings.admin_whatsapp),
     products: Object.values(products).map((p) => ({ id: p.id, name: p.name, price: p.price, image: p.image, compare: p.compare_price, catalog: p.catalog })),
     limited: false,
