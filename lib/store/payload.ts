@@ -72,7 +72,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
   // Checkout tetap menerapkan voucher sesuai min. belanja. Setting belum pernah disimpan = DISKON25.
   const pvCode = (s.price_voucher === undefined ? "DISKON25" : str(s.price_voucher)).toUpperCase();
   const pv = vouchers.find((v) => v.code === pvCode && (v.type === "nominal" || v.type === "persen") && v.value > 0);
-  const price_voucher = pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, max: pv.max } : null;
+  const price_voucher = pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, min: pv.min, max: pv.max, until: pv.until } : null;
 
   const routines = await db.query<{ id: number; slug: string; name: string; desc: string | null; image: string | null; concerns: string[]; types: string[] }>(
     "select * from routines order by position, id",
