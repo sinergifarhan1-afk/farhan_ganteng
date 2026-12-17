@@ -107,3 +107,11 @@ test("SKU induk Shopee disimpan rapi; SKU yang diubah admin dipertahankan", asyn
   await importCatalog(db, built);
   expect(await sku("22711607802")).toBe("MANUAL");
 });
+
+test("impor ulang tidak mengubah urutan produk yang sudah diatur", async () => {
+  await importCatalog(db, built);
+  await db.query("update products set sort_order = 7 where shopee_id = $1", [built[0].shopee_id]);
+  await importCatalog(db, built);
+  const [p] = await db.query<{ sort_order: number }>("select sort_order from products where shopee_id = $1", [built[0].shopee_id]);
+  expect(Number(p.sort_order)).toBe(7);
+});

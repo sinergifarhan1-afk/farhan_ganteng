@@ -62,6 +62,13 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* ---------- urutan ---------- */
+  // Terlaris: peringkat dari Shopee dulu (rank_terlaris), sisanya menurut jumlah terjual.
+  function byTerlaris(a, b) {
+    var ra = a.rank_terlaris || 1e9, rb = b.rank_terlaris || 1e9;
+    return (ra - rb) || (b.sold - a.sold) || (a.order - b.order);
+  }
+
   /* ---------- stok & jumlah ---------- */
   // Stok varian bila diatur, selain itu stok produk (null = tidak dibatasi).
   function stockOf(p, i) {
@@ -397,7 +404,7 @@
     var b = D.banners || [];
     if (!b.length) {
       var maxPct = products.reduce(function (m, p) { return Math.max(m, discountPct(p, unitPrice(p, 0))); }, 0);
-      var showcase = products.slice().sort(function (a, b) { return b.sold - a.sold; }).slice(0, 3);
+      var showcase = products.slice().sort(byTerlaris).slice(0, 3);
       return '<div class="rgt-banners"><a class="rgt-banner rgt-banner-default" href="#/produk">' +
         '<div class="rgt-banner-copy">' + (maxPct ? '<span class="rgt-pill">Promo</span><small>DISKON HINGGA</small><strong>' + maxPct + '<sup>%</sup></strong>' :
           '<span class="rgt-pill">Official Store</span><small>SKINCARE RESMI</small><strong class="rgt-banner-word">Reglow</strong>') +
@@ -426,7 +433,7 @@
       out += '<div class="rgt-hscroll rgt-vouchers">' + D.vouchers.map(function (v) { return voucherCard(v, true); }).join('') + '</div>';
     }
     out += bannerHtml();
-    var top = products.slice().sort(function (a, b) { return b.sold - a.sold; }).slice(0, 8);
+    var top = products.slice().sort(byTerlaris).slice(0, 8);
     var hasTop = top.length && top[0].sold > 0;
     if (hasTop) out += section('<span class="rgt-hot-title">' + I.fire + 'Terlaris di Official Store</span>', '#/produk?sort=terlaris', hscroll(top, true), 'rgt-hot');
     if (routines.length) out += '<div class="rgt-pad rgt-quiz-wrap">' + quizCta() + '</div>';
@@ -445,8 +452,8 @@
 
   function sortList(list) {
     var l = list.slice();
-    if (sortState.key === 'terbaru') l.sort(function (a, b) { return b.date - a.date; });
-    else if (sortState.key === 'terlaris') l.sort(function (a, b) { return b.sold - a.sold; });
+    if (sortState.key === 'terbaru') l.sort(function (a, b) { return (b.newest || b.date) - (a.newest || a.date); });
+    else if (sortState.key === 'terlaris') l.sort(byTerlaris);
     else if (sortState.key === 'harga') l.sort(function (a, b) {
       var pa = unitPrice(a, 0), pb = unitPrice(b, 0);
       if (!pa || !pb) return (pb > 0) - (pa > 0);
@@ -1598,7 +1605,7 @@
       '<div class="rgt-dblock rgt-result-hero"><span class="rgt-quiz-ico">' + I.spark + '</span><small>Profil kulitmu</small>' +
       '<div class="rgt-tags">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div></div>';
     if (!r) {
-      out += '<div class="rgt-dblock"><p>Rutinitas belum tersedia. Lihat produk terlaris kami dulu ya.</p></div>' + section('Produk Terlaris', '#/produk?sort=terlaris', hscroll(products.slice().sort(function (x, y) { return y.sold - x.sold; }).slice(0, 6), true)) + '</div>';
+      out += '<div class="rgt-dblock"><p>Rutinitas belum tersedia. Lihat produk terlaris kami dulu ya.</p></div>' + section('Produk Terlaris', '#/produk?sort=terlaris', hscroll(products.slice().sort(byTerlaris).slice(0, 6), true)) + '</div>';
       return out;
     }
     out += '<div class="rgt-dblock"><small class="rgt-eyebrow">Rekomendasi untukmu</small><h2 class="rgt-result-title">' + esc(r.name) + '</h2>' +

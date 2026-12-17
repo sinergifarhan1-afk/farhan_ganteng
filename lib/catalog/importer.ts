@@ -58,9 +58,10 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>, brand
     // Rating, terjual, Live, dan label manual tidak disentuh; hanya label Clearance yang disinkron.
     const badges = [...new Set([...(existing.badges ?? []).filter((b) => b !== "Clearance"), ...p.badges])];
     await db.query(
-      `update products set name=$2, description=$3, excerpt=$4, price=$5, stock=$6, sort_order=$7, status='publish',
-       rgc_id=$8, bpom=$9, badges=$10, sku=coalesce(sku, $11), brand=$12, updated_at=now() where id=$1`,
-      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges, normalizeSku(p.sku), brand],
+      // Urutan (sort_order) tidak ditimpa: diatur admin / mengikuti urutan Populer Shopee.
+      `update products set name=$2, description=$3, excerpt=$4, price=$5, stock=$6, status='publish',
+       rgc_id=$7, bpom=$8, badges=$9, sku=coalesce(sku, $10), brand=$11, updated_at=now() where id=$1`,
+      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges, normalizeSku(p.sku), brand],
     );
   }
 

@@ -20,6 +20,8 @@ export interface ProductRow {
   live: boolean;
   live_order: number;
   sort_order: number;
+  /** Peringkat tab Terlaris (migrasi 20261217000006); null = ikut jumlah terjual. */
+  rank_terlaris?: number | null;
   status: "publish" | "draft";
   created_at: string | Date;
 }
