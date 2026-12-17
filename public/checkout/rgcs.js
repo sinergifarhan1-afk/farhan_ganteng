@@ -673,8 +673,13 @@
     card.hidden = !list.length;
     if (!list.length) return;
 
-    // Semua voucher (potongan harga toko & ongkir) ada di baris "Voucher" bawah, seperti Shopee.
-    $('[data-rgcs-vtoko]').style.display = 'none';
+    // Baris "Voucher Toko" di kartu toko: potongan harga toko (muncul bila ada voucher potongan).
+    // Baris "Voucher" bawah: potongan toko + voucher ongkir, seperti Shopee.
+    var hasDisc = list.some(function (v) { return v.sec === 'disc'; });
+    var vtoko = $('[data-rgcs-vtoko]');
+    vtoko.hidden = !hasDisc;
+    vtoko.style.display = hasDisc ? '' : 'none';
+    $('[data-rgcs-vtokochip]').innerHTML = P.vProd > 0 ? '<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
     card.hidden = false;
     var shipOn = P.vShip > 0 || (state.useShip && !state.rateKey && list.some(function (v) { return v.sec === 'ship' && v.applicable; }));
     var free = P.vShip > 0 && P.vShip >= P.ship;
