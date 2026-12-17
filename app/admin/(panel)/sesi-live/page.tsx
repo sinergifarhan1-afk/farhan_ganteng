@@ -6,12 +6,13 @@ import { listLiveProducts } from "@/lib/admin/live";
 import { media } from "@/lib/admin/media";
 import { currentLiveStatus, youtubeKey } from "@/lib/live/deps";
 import { LiveSession } from "@/components/admin/live-session";
+import { currentStore } from "@/lib/store/site";
 
 export default async function LiveSessionPage() {
   await connection();
   await requireAdmin("live");
   const conn = db();
-  const s = await getSettings(conn);
+  const s = await getSettings(conn, currentStore());
   const products = (await listLiveProducts(conn)).map((p) => ({ ...p, image: p.image ? media(p.image) : "" }));
   const pin = Number(await getSetting(conn, "live_pinned")) || 0;
   const yt = String(s.live_source) === "youtube";

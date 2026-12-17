@@ -23,11 +23,16 @@ function itemsInSku(sku: string | null | undefined): number {
 /**
  * Produk yang bisa dipesan di checkout, dikunci dengan ID checkout (rgc_id produk atau shp-<variation id>).
  * Port RGT_Checkout::products: hanya publish & stok bukan 0; flash sale aktif berlaku untuk semua varian.
+ * `brands`: brand yang dijual toko ini (lib/store/site.ts).
  */
-export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: string) => string): Promise<Record<string, CheckoutProduct>> {
+export async function checkoutProducts(
+  db: Db, now: Date, mediaUrl: (path: string) => string, brands: readonly string[] = ["reglow"],
+): Promise<Record<string, CheckoutProduct>> {
+  // Hanya brand yang dijual toko ini: produk brand lain ditolak di checkout karena tidak ada di daftar.
   const products = await db.query<ProductRow>(
     `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight, sku, stock from products
-      where status = 'publish' and (stock is null or stock <> 0) order by sort_order, id`,
+      where status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id`,
+    [brands],
   );
   if (!products.length) return {};
   const ids = products.map((p) => p.id);

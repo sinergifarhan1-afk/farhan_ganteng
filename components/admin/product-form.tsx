@@ -4,10 +4,11 @@ import { useState } from "react";
 import { deleteProductsAction, saveProductAction } from "@/app/admin/actions";
 import { fromJakartaInput } from "@/lib/time";
 import { ImageUpload, Notice, slugify, Thumb, useAction } from "./ui";
+import { BRANDS, BRAND_IDS, type Brand } from "@/lib/store/site";
 
 type Variant = { id?: number; name: string; price: number | null; stock: number | null; weight?: number | null; sku?: string | null; shopee_variation_id?: string | null };
 export type ProductFormValue = {
-  id?: number; name: string; slug: string; status: "publish" | "draft"; excerpt?: string | null; description?: string | null;
+  id?: number; name: string; slug: string; status: "publish" | "draft"; brand?: Brand; excerpt?: string | null; description?: string | null;
   price: number; price_original: number; stock: number | null; weight: number | null; flash_price: number; flash_end: string | null;
   bpom?: string | null; sku?: string | null; rgc_id?: string | null; rating: number; sold: number; badges: string[]; favorite: boolean; live: boolean;
   live_order: number; sort_order: number; categories: number[]; variants: Variant[]; images: string[];
@@ -46,6 +47,13 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
               <select id="status" className="inp" value={v.status} onChange={(e) => set("status", e.target.value as "publish" | "draft")}>
                 <option value="publish">Tampil</option><option value="draft">Draft</option>
               </select>
+            </div>
+            <div>
+              <label className="lbl" htmlFor="brand">Brand</label>
+              <select id="brand" className="inp" value={v.brand ?? "reglow"} onChange={(e) => set("brand", e.target.value as Brand)}>
+                {BRAND_IDS.map((b) => <option key={b} value={b}>{BRANDS[b]}</option>)}
+              </select>
+              <p className="hint">Menentukan toko yang menampilkan produk ini.</p>
             </div>
           </div>
           <div>

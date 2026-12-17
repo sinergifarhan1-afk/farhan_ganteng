@@ -38,7 +38,7 @@ async function uniqueSlug(db: Db, name: string): Promise<string> {
   }
 }
 
-async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Promise<boolean> {
+async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>, brand: string): Promise<boolean> {
   const named = hasNamedVariants(p);
   const rgcId = !named && p.variants.length ? `shp-${p.variants[0].shopee_variation_id}` : null;
   const excerpt = p.description.replace(/\s+/g, " ").trim().slice(0, 157) + (p.description.length > 157 ? "..." : "");
@@ -48,9 +48,9 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
   if (!existing) {
     const slug = await uniqueSlug(db, p.name);
     const [row] = await db.query<{ id: number }>(
-      `insert into products (shopee_id, slug, name, description, excerpt, price, stock, sort_order, status, rgc_id, bpom, badges, sku)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,'publish',$9,$10,$11,$12) returning id`,
-      [p.shopee_id, slug, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom, p.badges, normalizeSku(p.sku)],
+      `insert into products (shopee_id, slug, name, description, excerpt, price, stock, sort_order, status, rgc_id, bpom, badges, sku, brand)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,'publish',$9,$10,$11,$12,$13) returning id`,
+      [p.shopee_id, slug, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom, p.badges, normalizeSku(p.sku), brand],
     );
     id = Number(row.id);
   } else {
@@ -59,8 +59,8 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
     const badges = [...new Set([...(existing.badges ?? []).filter((b) => b !== "Clearance"), ...p.badges])];
     await db.query(
       `update products set name=$2, description=$3, excerpt=$4, price=$5, stock=$6, sort_order=$7, status='publish',
-       rgc_id=$8, bpom=$9, badges=$10, sku=coalesce(sku, $11), updated_at=now() where id=$1`,
-      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges, normalizeSku(p.sku)],
+       rgc_id=$8, bpom=$9, badges=$10, sku=coalesce(sku, $11), brand=$12, updated_at=now() where id=$1`,
+      [id, p.name, toHtml(p.description), excerpt, p.price, p.stock, p.sort, rgcId, p.bpom !== "" ? p.bpom : existing.bpom, badges, normalizeSku(p.sku), brand],
     );
   }
 
@@ -94,8 +94,10 @@ async function saveOne(db: Db, p: BuiltProduct, cats: Map<string, number>): Prom
 /**
  * Simpan hasil buildCatalog ke database. Produk dicocokkan lewat shopee_id.
  * Foto baru hanya diantrikan (path null); unduh lewat downloadPendingImages.
+ * `brand`: brand toko Shopee asal file. Produk brand ini yang tidak ada di file dijadikan draft;
+ * produk brand lain tidak disentuh (impor file Amura tidak men-draft produk Reglow).
  */
-export async function importCatalog(db: Db, built: BuiltProduct[]): Promise<ImportResult> {
+export async function importCatalog(db: Db, built: BuiltProduct[], brand = "reglow"): Promise<ImportResult> {
   const cats = await ensureCategories(db);
   let created = 0;
   let updated = 0;
@@ -103,14 +105,17 @@ export async function importCatalog(db: Db, built: BuiltProduct[]): Promise<Impo
   const seen: string[] = [];
   for (const p of built) {
     try {
-      (await db.tx((t) => saveOne(t, p, cats))) ? created++ : updated++;
+      (await db.tx((t) => saveOne(t, p, cats, brand))) ? created++ : updated++;
       seen.push(p.shopee_id);
     } catch (e) {
       errors.push(`${p.name}: ${(e as Error).message}`);
     }
   }
   const drafted = seen.length
-    ? (await db.query("update products set status = 'draft' where shopee_id is not null and not (shopee_id = any($1::text[])) and status = 'publish' returning id", [seen])).length
+    ? (await db.query(
+      "update products set status = 'draft' where shopee_id is not null and not (shopee_id = any($1::text[])) and status = 'publish' and brand = $2 returning id",
+      [seen, brand],
+    )).length
     : 0;
   return { created, updated, drafted, errors };
 }

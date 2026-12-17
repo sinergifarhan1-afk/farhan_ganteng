@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/settings";
 import { plain } from "@/lib/text";
 import { toStoreProduct } from "./product";
 import { pinnedSlug } from "@/lib/live/youtube";
+import { STORES, type StoreDef } from "./site";
 
 export interface PayloadOptions {
   baseUrl: string;
@@ -12,6 +13,8 @@ export interface PayloadOptions {
   now: Date;
   /** Kunci YouTube Data API tersedia (env atau admin); nilainya tidak pernah masuk payload. */
   youtubeKey?: boolean;
+  /** Toko yang dibangun (brand yang tampil + pengaturan per toko). Kosong = reglowindonesia.com. */
+  site?: StoreDef;
 }
 
 interface Voucher { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null }
@@ -23,14 +26,16 @@ const jakartaDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "A
 
 /** Data untuk <script id="rgt-data">. Bentuknya sama dengan RGT_Front::data di plugin. */
 export async function buildStorePayload(db: Db, o: PayloadOptions) {
-  const s = await getSettings(db);
+  const site = o.site ?? STORES.reglow;
+  const s = await getSettings(db, site);
   const media = (v: unknown) => {
     const x = str(v);
     return x === "" || /^https?:\/\//.test(x) ? x : o.mediaUrl(x.replace(/^\/+/, ""));
   };
 
   const products = await db.query<ProductRow>(
-    "select * from products where status = 'publish' and (stock is null or stock <> 0) order by sort_order, id",
+    "select * from products where status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id",
+    [site.brands],
   );
   const ids = products.map((p) => p.id);
   // Berurutan (bukan Promise.all): koneksi pooler dan PGlite lokal tidak suka query paralel di satu koneksi.
@@ -78,15 +83,20 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     "select * from routines order by position, id",
   );
   const steps = await db.query<{ routine_id: number; time: string; step: string; core: boolean; slug: string }>(
-    "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id order by s.position, s.id",
+    // Langkah dengan produk brand lain (tidak dijual di toko ini) dilewati.
+    "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id where p.brand = any($1::text[]) order by s.position, s.id",
+    [site.brands],
   );
+  // Rutinitas yang punya langkah (dari brand mana pun); rutinitas tanpa langkah tetap tampil seperti sebelumnya.
+  const allSteps = new Set((await db.query<{ routine_id: number }>("select distinct routine_id from routine_steps")).map((r) => Number(r.routine_id)));
   const reviews = await db.query<{ name: string; rating: number; text: string | null; photos: string[]; slug: string; skin: string | null; variant: string | null; source: string | null; reviewed_at: string | null; created_at: string }>(
     // Per produk maks 10: yang berfoto lalu berteks didahulukan, lalu terbaru. Ulasan impor bisa belasan ribu.
     `select * from (
        select r.*, p.slug, row_number() over (partition by r.product_id
          order by cardinality(r.photos) > 0 desc, coalesce(r.text, '') <> '' desc, coalesce(r.reviewed_at, r.created_at) desc) rn
-       from reviews r join products p on p.id = r.product_id) x
+       from reviews r join products p on p.id = r.product_id where p.brand = any($1::text[])) x
      where rn <= 10 order by coalesce(reviewed_at, created_at) desc`,
+    [site.brands],
   );
 
   return {
@@ -116,7 +126,8 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     price_voucher,
     membership: { enabled: !!s.membership_enabled, title: str(s.membership_title), text: str(s.membership_text), url: str(s.membership_url) },
     trust: ((s.trust_badges ?? []) as unknown as { title?: string; text?: string }[]).filter((t) => t?.title).slice(0, 3).map((t) => ({ title: str(t.title), text: str(t.text) })),
-    routines: routines.map((r) => ({
+    // Rutinitas yang semua langkahnya produk brand lain (mis. rutinitas Amura di reglowindonesia.com) disembunyikan.
+    routines: routines.filter((r) => !allSteps.has(Number(r.id)) || steps.some((x) => Number(x.routine_id) === Number(r.id))).map((r) => ({
       slug: r.slug, name: plain(r.name), desc: plain(str(r.desc).replace(/<[^>]*>/g, "")), image: media(r.image),
       steps: steps.filter((x) => Number(x.routine_id) === Number(r.id)).map((x) => ({ time: x.time, step: x.step, product: x.slug, core: !!x.core })),
       concerns: r.concerns ?? [], types: r.types ?? [],

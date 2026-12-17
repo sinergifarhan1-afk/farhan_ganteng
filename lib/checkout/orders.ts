@@ -27,6 +27,8 @@ export interface NewOrder {
   payment_status: PaymentStatus;
   utm: Record<string, string>;
   tracking: Record<string, unknown>;
+  /** Toko asal order (STORE_ID). Kosong = 'reglow'. */
+  store_id?: string;
 }
 
 export interface OrderRow extends NewOrder {
@@ -76,20 +78,24 @@ export function wibStamp(d: Date): string {
 const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const rand6 = () => Array.from({ length: 6 }, () => ALPHA[randomInt(ALPHA.length)]).join("");
 
-/** Kode order: RGI-yymmdd-XXXXXX (tanggal WIB). Prefix beda dari RGL milik reglowofficial.com. */
-export function newOrderCode(now: Date, rand: () => string = rand6): string {
+/**
+ * Kode order: <awalan>-yymmdd-XXXXXX (tanggal WIB). Awalan per toko (RGI reglowindonesia.com, CCK ceritacantikku.com),
+ * beda dari RGL milik reglowofficial.com, karena semuanya memakai akun Midtrans yang sama.
+ */
+export function newOrderCode(now: Date, rand: () => string = rand6, prefix = "RGI"): string {
   const p = jakartaParts(now);
-  return `RGI-${p.y.slice(2)}${p.m}${p.d}-${rand()}`;
+  return `${prefix}-${p.y.slice(2)}${p.m}${p.d}-${rand()}`;
 }
 
 const COLS = [
   "order_code", "customer_name", "customer_phone", "customer_email", "address", "district_code", "district_label", "note", "items",
   "subtotal", "shipping_cost", "service_fee", "voucher_product", "voucher_shipping", "total", "courier", "courier_service", "courier_label",
-  "payment_status", "utm", "tracking",
+  "payment_status", "utm", "tracking", "store_id",
 ] as const;
 
 const ph = (k: string, i: number) => (JSONB.has(k) ? `$${i}::text::jsonb` : `$${i}`);
-const val = (k: string, v: unknown) => (JSONB.has(k) ? JSON.stringify(v ?? (k === "items" ? [] : {})) : v);
+const val = (k: string, v: unknown) =>
+  JSONB.has(k) ? JSON.stringify(v ?? (k === "items" ? [] : {})) : k === "store_id" ? (v || "reglow") : v;
 
 export async function createOrder(db: Db, o: NewOrder): Promise<OrderRow> {
   const [r] = await db.query(
@@ -147,12 +153,13 @@ export async function addLog(db: Db, id: number, message: string, now: Date = ne
   await db.query("update orders set log = log || $2, updated_at = now() where id = $1", [id, `[${wibStamp(now)}] ${message}\n`]);
 }
 
-export interface OrderQuery { status?: string; search?: string; page?: number; perPage?: number }
+export interface OrderQuery { status?: string; search?: string; page?: number; perPage?: number; store?: string }
 
 export async function queryOrders(db: Db, q: OrderQuery): Promise<{ total: number; rows: OrderRow[] }> {
   const where: string[] = ["true"];
   const params: unknown[] = [];
   if (q.status) { params.push(q.status); where.push(`payment_status = $${params.length}`); }
+  if (q.store) { params.push(q.store); where.push(`store_id = $${params.length}`); }
   if (q.search) {
     params.push(`%${q.search.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
     const n = params.length;
@@ -167,7 +174,7 @@ export async function queryOrders(db: Db, q: OrderQuery): Promise<{ total: numbe
 }
 
 /** Ringkasan 30 hari terakhir untuk kartu statistik admin. "Hari ini" = sejak 00:00 WIB. */
-export async function orderStats(db: Db, now: Date) {
+export async function orderStats(db: Db, now: Date, store?: string) {
   const p = jakartaParts(now);
   const today = `${p.y}-${p.m}-${p.d}T00:00:00+07:00`;
   const since = new Date(now.getTime() - 30 * 86400_000).toISOString();
@@ -177,8 +184,8 @@ export async function orderStats(db: Db, now: Date) {
             count(*) filter (where payment_status = 'cod')::int cod,
             count(*) filter (where payment_status = 'pending')::int pending,
             coalesce(sum(total) filter (where payment_status in ('paid', 'cod')), 0)::bigint revenue
-       from orders where created_at >= $2`,
-    [today, since],
+       from orders where created_at >= $2 and ($3::text is null or store_id = $3)`,
+    [today, since, store || null],
   );
   return { today: Number(r.today), paid: Number(r.paid), cod: Number(r.cod), pending: Number(r.pending), revenue: Number(r.revenue) };
 }

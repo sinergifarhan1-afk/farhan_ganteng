@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { currentStore } from "@/lib/store/site";
 import Script from "next/script";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -10,7 +11,7 @@ import { safeJson, thankyouConfig } from "@/lib/checkout/page-config";
 import { safePublicPixels } from "@/lib/meta/pixels";
 import { MetaPixel } from "@/components/meta-pixel";
 
-export const metadata: Metadata = { title: "Status Pesanan | Reglow Indonesia", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: `Status Pesanan | ${currentStore().title}`, robots: { index: false, follow: false } };
 
 async function Thankyou() {
   await connection();

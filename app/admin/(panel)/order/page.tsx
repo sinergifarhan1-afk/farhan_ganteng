@@ -5,23 +5,25 @@ import { db } from "@/lib/db/server";
 import { orderStats, queryOrders } from "@/lib/checkout/orders";
 import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
 import { StatusPill } from "@/components/admin/order-actions";
+import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
 
 const TABS: [string, string][] = [["", "Semua"], ["paid", "Lunas"], ["cod", "COD"], ["pending", "Menunggu"], ["failed", "Gagal/Expired"]];
 const PER_PAGE = 30;
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; toko?: string }> }) {
   await connection();
   await requireAdmin("orders"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const sp = await searchParams;
   const status = TABS.some(([k]) => k === sp.status) ? (sp.status ?? "") : "";
   const page = Math.max(1, Number(sp.page) || 1);
+  const toko = sp.toko && STORES[sp.toko] ? sp.toko : "";
   const conn = db();
-  const st = await orderStats(conn, new Date());
-  const { total, rows } = await queryOrders(conn, { status, search: sp.q?.trim(), page, perPage: PER_PAGE });
+  const st = await orderStats(conn, new Date(), toko);
+  const { total, rows } = await queryOrders(conn, { status, search: sp.q?.trim(), page, perPage: PER_PAGE, store: toko });
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const href = (o: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ status, q: sp.q, ...o })) if (v) q.set(k, String(v));
+    for (const [k, v] of Object.entries({ status, q: sp.q, toko, ...o })) if (v) q.set(k, String(v));
     const s = q.toString();
     return `/admin/order${s ? `?${s}` : ""}`;
   };
@@ -49,6 +51,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </nav>
         <form className="flex gap-2">
           {status && <input type="hidden" name="status" value={status} />}
+          <select name="toko" defaultValue={toko} aria-label="Toko" className="inp w-48">
+            <option value="">Semua toko</option>
+            {STORE_LIST.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
           <input name="q" defaultValue={sp.q} placeholder="Cari kode, nama, HP, resi" aria-label="Cari order" className="inp w-64" />
           <button className="btn-2">Cari</button>
         </form>
@@ -56,12 +62,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr><th className="p-3">Order</th><th className="p-3">Tanggal</th><th className="p-3">Pembeli</th><th className="p-3">Produk</th><th className="p-3">Total</th><th className="p-3">Bayar</th><th className="p-3">Kurir / Resi</th><th className="p-3">Kirim</th></tr>
+            <tr><th className="p-3">Order</th><th className="p-3">Toko</th><th className="p-3">Tanggal</th><th className="p-3">Pembeli</th><th className="p-3">Produk</th><th className="p-3">Total</th><th className="p-3">Bayar</th><th className="p-3">Kurir / Resi</th><th className="p-3">Kirim</th></tr>
           </thead>
           <tbody>
             {rows.map((o) => (
               <tr key={o.id} className="border-t border-zinc-100 align-top hover:bg-zinc-50">
                 <td className="p-3 whitespace-nowrap"><Link href={`/admin/order/${o.id}`} className="font-medium hover:text-brand">{o.order_code}</Link></td>
+                <td className="p-3 whitespace-nowrap text-xs">{storeById(o.store_id).label}</td>
                 <td className="p-3 whitespace-nowrap">{wibLabel(o.created_at)}</td>
                 <td className="p-3">{o.customer_name}<div className="text-xs text-zinc-500">{o.customer_phone}</div></td>
                 <td className="max-w-xs p-3">{o.items.map((it) => `${it.name} x${it.qty}`).join(", ")}</td>
@@ -71,7 +78,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td className="p-3">{o.shipping_status || "-"}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="p-6 text-center text-zinc-500">Belum ada order.</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="p-6 text-center text-zinc-500">Belum ada order.</td></tr>}
           </tbody>
         </table>
       </div>

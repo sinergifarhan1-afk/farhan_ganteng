@@ -4,11 +4,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { cachedStore } from "@/lib/store/cached";
 import { MetaPixel } from "@/components/meta-pixel";
+import { currentStore } from "@/lib/store/site";
 
-export const metadata: Metadata = {
-  title: "Reglow Indonesia Official Store",
-  description: "Toko resmi Reglow Skincare: 100% original, terdaftar BPOM.",
-};
+const site = currentStore();
+export const metadata: Metadata = { title: `${site.title} Official Store`, description: site.description };
 
 /** Data toko diambil saat request (bukan saat build), lalu di-cache lewat cachedStore. */
 async function Store() {

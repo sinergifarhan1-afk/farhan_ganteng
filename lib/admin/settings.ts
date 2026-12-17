@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
 import { putSetting } from "@/lib/settings";
+import type { StoreDef } from "@/lib/store/site";
 
 const text = z.string().nullish().transform((v) => v ?? "");
 
@@ -36,9 +37,10 @@ export const settingsSchema = z.object({
 
 export type SettingsInput = z.input<typeof settingsSchema>;
 
-export async function saveSettings(db: Db, input: SettingsInput): Promise<void> {
+/** Simpan pengaturan; kunci per toko (STORE_KEYS) disimpan untuk `site`, sisanya bersama. */
+export async function saveSettings(db: Db, input: SettingsInput, site?: Pick<StoreDef, "id">): Promise<void> {
   const s = settingsSchema.parse(input);
   await db.tx(async (t) => {
-    for (const [k, v] of Object.entries(s)) await putSetting(t, k, v);
+    for (const [k, v] of Object.entries(s)) await putSetting(t, k, v, site);
   });
 }

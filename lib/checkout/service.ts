@@ -17,7 +17,8 @@ import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
 import { sendEvent, type MetaEvent } from "@/lib/meta/capi";
-import type { Pixel } from "@/lib/meta/pixels";
+import { safePixels, type Pixel } from "@/lib/meta/pixels";
+import { STORES, type StoreDef } from "@/lib/store/site";
 
 export interface CheckoutDeps {
   db: Db;
@@ -35,15 +36,21 @@ export interface CheckoutDeps {
   /** Jalankan setelah respons dikirim (next/server `after`). Tanpa ini, CAPI tidak dikirim. */
   defer?: (fn: () => Promise<void>) => void;
   capiFetch?: typeof fetch;
+  /** Toko deploy ini (awalan kode order, store_id). Kosong = reglowindonesia.com. */
+  site?: StoreDef;
 }
 
 /** Jadwalkan event CAPI setelah respons; membaca order terbaru saat dikirim. */
 function queueCapi(d: CheckoutDeps, orderId: number, events: MetaEvent[]): void {
-  if (!d.defer || !d.pixels?.length) return;
+  if (!d.defer) return;
   d.defer(async () => {
     const o = await getOrder(d.db, orderId);
     if (!o) return;
-    for (const e of events) await sendEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels: d.pixels ?? [] }, e, o);
+    // Order dari toko lain (database sama, mis. notifikasi Midtrans masuk ke deploy lain): pakai Pixel toko asal order.
+    const own = (d.site ?? STORES.reglow).id;
+    const pixels = (o.store_id ?? own) === own ? (d.pixels ?? []) : await safePixels(d.db, { id: String(o.store_id) });
+    if (!pixels.length) return;
+    for (const e of events) await sendEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels }, e, o);
   });
 }
 
@@ -154,7 +161,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   let order: OrderRow;
   try {
     order = await createOrder(d.db, {
-      order_code: newOrderCode(now), customer_name: name, customer_phone: phone, customer_email: email,
+      order_code: newOrderCode(now, undefined, (d.site ?? STORES.reglow).orderPrefix), store_id: (d.site ?? STORES.reglow).id, customer_name: name, customer_phone: phone, customer_email: email,
       address, district_code: district, district_label: label, note, items, subtotal,
       shipping_cost: rate.cost, service_fee: price.service_fee, voucher_product: price.voucher_product,
       voucher_shipping: price.voucher_shipping, total: price.total, courier: rate.courier,

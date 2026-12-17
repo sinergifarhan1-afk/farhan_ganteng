@@ -12,14 +12,16 @@ import { midtrans } from "./midtrans";
 import type { CheckoutDeps } from "./service";
 import { shippingProvider } from "./shipping";
 import { lincah } from "./shipping/lincah";
+import { currentStore } from "@/lib/store/site";
 
 /** Merakit dependensi checkout dari database + Environment Variables (dibaca per request). */
 export async function checkoutDeps(): Promise<CheckoutDeps> {
   const conn = db();
   const now = new Date();
   const settings = await getCheckoutSettings(conn);
-  const store = await getSettings(conn);
-  const products = await checkoutProducts(conn, now, mediaUrl);
+  const site = currentStore();
+  const store = await getSettings(conn, site);
+  const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
   const secrets = await loadCheckoutSecrets(conn);
   return {
     db: conn,
@@ -33,7 +35,8 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
     lincah: settings.shipping_provider === "lincah"
       ? lincah({ token: secrets.lincah.token, partnerId: secrets.lincah.partnerId, settings, db: conn })
       : undefined,
-    pixels: await safePixels(conn),
+    pixels: await safePixels(conn, site),
+    site,
     // Event Meta dikirim setelah respons ke pembeli, agar checkout tidak melambat.
     defer: (fn) => after(fn),
   };

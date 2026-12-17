@@ -1,6 +1,7 @@
 import "server-only";
 import postgres from "postgres";
 import type { Db } from "./sql";
+import { ensureMultiStore } from "@/lib/store/schema";
 
 let client: postgres.Sql | null = null;
 
@@ -34,7 +35,28 @@ export function wrap(q: postgres.Sql | postgres.TransactionSql): Db {
   };
 }
 
+let ready: Promise<void> | null = null;
+
+/** Kolom multi-toko dibuat sekali per proses sebelum query pertama. Gagal = dicoba lagi di query berikutnya. */
+function ensureReady(raw: Db): Promise<void> {
+  ready ??= ensureMultiStore(raw).catch((e) => {
+    ready = null;
+    console.error("ensureMultiStore gagal:", e);
+  });
+  return ready;
+}
+
 /** Koneksi database dengan hak penuh (melewati RLS). Hanya untuk kode server. */
 export function db(): Db {
-  return wrap(sql());
+  const raw = wrap(sql());
+  return {
+    async query(text, params) {
+      await ensureReady(raw);
+      return raw.query(text, params);
+    },
+    async tx(fn) {
+      await ensureReady(raw);
+      return raw.tx(fn);
+    },
+  };
 }

@@ -47,6 +47,7 @@ create table if not exists checkout_leads (
   status text not null default 'open' check (status in ('open', 'contacted', 'ordered')),
   order_code text not null default '',
   utm jsonb not null default '{}',
+  store_id text not null default 'reglow',
   ip text not null default '',
   ua text not null default '',
   created_at timestamptz not null default now(),
@@ -102,7 +103,7 @@ export async function saveLead(
   db: Db,
   products: Record<string, CheckoutProduct>,
   input: Record<string, unknown>,
-  client: { ip: string; ua: string },
+  client: { ip: string; ua: string; store?: string },
 ): Promise<SaveLeadResult> {
   await ensureLeadsTable(db);
   if (str(input.website, 200) !== "") return { saved: false, reason: "honeypot" };
@@ -136,8 +137,8 @@ export async function saveLead(
 
   await db.query(
     `insert into checkout_leads (lead_id, customer_name, customer_phone, customer_email, address, district_label, note,
-                                 items, subtotal, utm, ip, ua, status, order_code)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9, $10::text::jsonb, $11, $12, $13, $14)
+                                 items, subtotal, utm, ip, ua, status, order_code, store_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9, $10::text::jsonb, $11, $12, $13, $14, $16)
      on conflict (lead_id) do update set
        customer_name = excluded.customer_name, customer_phone = excluded.customer_phone,
        customer_email = excluded.customer_email, address = excluded.address,
@@ -155,7 +156,7 @@ export async function saveLead(
      where checkout_leads.status <> 'ordered' or checkout_leads.updated_at < now() - make_interval(hours => $15)`,
     [
       leadId, v.name, phone, v.email, v.address, v.district, v.note, JSON.stringify(items), subtotal, JSON.stringify(utm),
-      client.ip.slice(0, 64), client.ua.slice(0, 400), ord ? "ordered" : "open", ord?.order_code ?? "", MATCH_HOURS,
+      client.ip.slice(0, 64), client.ua.slice(0, 400), ord ? "ordered" : "open", ord?.order_code ?? "", MATCH_HOURS, client.store || "reglow",
     ],
   );
   return { saved: true };
