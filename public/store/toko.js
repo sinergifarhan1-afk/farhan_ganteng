@@ -111,9 +111,15 @@
   }
   function showPrice(p, variantIdx) { var base = unitPrice(p, variantIdx); return base - voucherCut(base); }
   // Harga coret: harga normal (original) bila lebih tinggi, kalau tidak harga sebelum voucher.
+  // Harga coret: harga coret varian bila ada, kalau tidak harga coret produk.
+  function originalOf(p, variantIdx) {
+    var v = p.variants && p.variants[variantIdx];
+    return v && v.original > 0 ? v.original : (p.original || 0);
+  }
   function strikePrice(p, variantIdx) {
     var base = unitPrice(p, variantIdx), shown = base - voucherCut(base);
-    var o = p.original > base ? p.original : base;
+    var orig = originalOf(p, variantIdx);
+    var o = orig > base ? orig : base;
     return o > shown ? o : 0;
   }
   function voucherNote(p, variantIdx) {

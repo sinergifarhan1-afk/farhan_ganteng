@@ -48,6 +48,8 @@ export function toStoreProduct(p: ProductWithRelations, o: StoreProductOptions) 
     variants: [...p.variants].sort((a, b) => a.position - b.position).map((v) => ({
       name: plain(v.name),
       price: v.price === null ? null : Number(v.price),
+      // Harga coret varian (kolom dari migrasi 20261217000003; belum ada = 0 -> pakai harga coret produk).
+      original: Number(v.price_original) || 0,
       rgc_id: v.shopee_variation_id ? `shp-${v.shopee_variation_id}` : "",
     })),
     categories: p.categories,

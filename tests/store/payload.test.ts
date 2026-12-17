@@ -74,7 +74,7 @@ test("varian, gambar, kategori, rutinitas, dan ulasan ikut", async () => {
   await db.query("insert into routine_steps (routine_id, product_id, step) values ($1, $2, 'Serum')", [r.id, id]);
   await db.query("insert into reviews (product_id, name, rating, text, photos) values ($1, 'R***a', 5, 'Bagus', '{reviews/x.jpg}')", [id]);
   const d = await payload();
-  expect(d.products[0].variants).toEqual([{ name: "20ml", price: 90000, rgc_id: "shp-7" }]);
+  expect(d.products[0].variants).toEqual([{ name: "20ml", price: 90000, original: 0, rgc_id: "shp-7" }]);
   expect(d.products[0].images).toEqual(["https://cdn.test/products/1/a.jpg"]);
   expect(d.routines[0].steps).toEqual([{ time: "pagi", step: "Serum", product: "serum", core: false }]);
   expect(d.reviews[0]).toMatchObject({ name: "R***a", rating: 5, product: "serum", photos: ["https://cdn.test/reviews/x.jpg"] });

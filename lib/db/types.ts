@@ -27,6 +27,8 @@ export interface ProductRow {
 export interface VariantRow {
   name: string;
   price: number | null;
+  /** Harga coret varian (migrasi 20261217000003). */
+  price_original?: number | null;
   shopee_variation_id: string | null;
   position: number;
   sku?: string | null;

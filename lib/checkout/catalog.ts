@@ -8,7 +8,7 @@ interface ProductRow {
   id: number; name: string; price: number; price_original: number; flash_price: number; flash_end: string | Date | null;
   rgc_id: string | null; weight: number | null; sku: string | null;
 }
-interface VariantRow { product_id: number; name: string; price: number | null; sku: string | null; shopee_variation_id: string | null; weight: number | null }
+interface VariantRow { product_id: number; name: string; price: number | null; price_original?: number | null; sku: string | null; shopee_variation_id: string | null; weight: number | null }
 
 /** Jumlah produk di satu SKU: token SKU, atau 2 bila berakhiran " 2". Sama dengan RGT_Checkout::weight. */
 function itemsInSku(sku: string | null | undefined): number {
@@ -30,7 +30,8 @@ export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: strin
   if (!products.length) return {};
   const ids = products.map((p) => p.id);
   const variants = await db.query<VariantRow>(
-    "select product_id, name, price, sku, shopee_variation_id, weight from product_variants where product_id = any($1) order by position, id",
+    // select *: kolom price_original bisa belum ada di server yang belum menjalankan migrasi 20261217000003.
+    "select * from product_variants where product_id = any($1) order by position, id",
     [ids],
   );
   const images = await db.query<{ product_id: number; path: string }>(
@@ -55,9 +56,9 @@ export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: strin
     // Urutan berat: berat varian, berat produk, lalu weight_default x jumlah produk di SKU.
     const weightFor = (sku: string | null | undefined, own?: number | null) =>
       Number(own) > 0 ? Number(own) : Number(p.weight) > 0 ? Number(p.weight) : weightDefault * itemsInSku(sku);
-    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null, code?: string | null): CheckoutProduct => ({
+    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null, code?: string | null, compare?: number | null): CheckoutProduct => ({
       id, name, price, weight: weightFor(sku, own), ...(code ? { sku: code } : {}), length: 0, width: 0, height: 0,
-      image: img ? mediaUrl(img) : "", compare_price: Number(p.price_original) || 0, catalog: true,
+      image: img ? mediaUrl(img) : "", compare_price: Number(compare) || Number(p.price_original) || 0, catalog: true,
     });
 
     const rgc = String(p.rgc_id ?? "").trim();
@@ -70,7 +71,7 @@ export async function checkoutProducts(db: Db, now: Date, mediaUrl: (path: strin
       const id = `shp-${v.shopee_variation_id}`;
       if (out[id]) continue;
       const price = flash || (v.price !== null && Number(v.price) > 0 ? Number(v.price) : Number(p.price));
-      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight, v.sku || p.sku);
+      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight, v.sku || p.sku, v.price_original);
     }
   }
   return out;
