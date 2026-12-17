@@ -958,10 +958,12 @@
 .rgt-store--cover .rgt-tabs a, .rgt-store--cover .rgt-tabs a.on { border-bottom-color: transparent; }
 .rgt-tab-ink { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; border-radius: 2px; background: var(--rgt-accent-text); transition: transform .28s cubic-bezier(.2,.8,.2,1), width .28s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
 .rgt-tabs { position: sticky; }
-.rgt-in-right { animation: rgt-in-r .26s ease-out; }
-.rgt-in-left { animation: rgt-in-l .26s ease-out; }
-@keyframes rgt-in-r { from { opacity: .4; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes rgt-in-l { from { opacity: .4; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.rgt-in-right { animation: rgt-in-r .24s cubic-bezier(.2,.8,.2,1); }
+.rgt-in-left { animation: rgt-in-l .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes rgt-in-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes rgt-in-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+/* Isi tab bergeser keluar/masuk tanpa memunculkan gulir ke samping. */
+.rgt-store { overflow-x: clip; }
 
 .rgt-banners.is-multi { display: grid; grid-auto-flow: column; grid-auto-columns: calc(50% - 4px); }
 .rgt-banners.is-multi .rgt-banner { flex: none; }
