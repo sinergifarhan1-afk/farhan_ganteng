@@ -10,6 +10,7 @@ const COLUMNS: [table: string, column: string, ddl: string][] = [
   ["orders", "store_id", "alter table orders add column if not exists store_id text not null default 'reglow'"],
   ["checkout_leads", "store_id", "alter table checkout_leads add column if not exists store_id text not null default 'reglow'"],
   ["meta_pixels", "store_id", "alter table meta_pixels add column if not exists store_id text not null default 'reglow'"],
+  ["reviews", "helpful", "alter table reviews add column if not exists helpful int not null default 0"],
 ];
 
 export async function ensureMultiStore(db: Db): Promise<void> {

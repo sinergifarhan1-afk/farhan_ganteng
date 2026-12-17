@@ -1597,3 +1597,101 @@ body.rgt-chat-open { overflow: hidden; }
 .rgt-cf .rgt-chat-prod .rgt-cf-cardinfo { font-size: 14px; }
 .rgt-cf .rgt-chat-prod .rgt-cf-cod { display: inline-block; font-size: 11px; }
 .rgt-cf-send input:focus, .rgt-chatbox-start input:focus { outline: none; border-color: #ee4d2d; }
+
+/* ===== Penilaian Produk (blok halaman produk) seperti Shopee ===== */
+.rgt-app .rgt-rvs { padding: 0 0 4px; }
+.rgt-rvs-head { display: flex; align-items: center; gap: 4px; padding: 14px 12px 10px; color: #222; text-decoration: none; font-size: 15px; }
+.rgt-rvs-head b { font-size: 20px; font-weight: 500; }
+.rgt-rvs-head .rgt-star { font-size: 16px; margin-right: 2px; }
+.rgt-rvs-head small { font-size: 15px; color: #222; }
+.rgt-rvs-head > svg { margin-left: auto; width: 14px; height: 14px; color: #999; }
+.rgt-rvs-sum { margin: 0 12px 12px; padding: 12px; border-radius: 10px; background: #f5f5f5; }
+.rgt-rvs-sumtitle { font-size: 15px; color: #222; margin-bottom: 6px; }
+.rgt-rvs-sumtitle i { font-style: normal; font-size: 12px; }
+.rgt-rvs-sum ul { margin: 0 0 10px; padding-left: 18px; font-size: 14px; color: #222; }
+.rgt-rvs-sum li { margin: 3px 0; }
+.rgt-rvs-sum li b { font-weight: 400; }
+.rgt-rvs-media { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rgt-app .rgt-rvs-m { position: relative; display: block; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #eee; cursor: pointer; }
+.rgt-rvs-m img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rgt-rvs-m span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.4); color: #fff; font-size: 18px; }
+.rgt-rvs-search { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 9px 12px; border: 1px solid #e0e0e0; border-radius: 8px; color: #aaa; text-decoration: none; font-size: 15px; }
+.rgt-rvs-search svg { width: 18px; height: 18px; color: #666; }
+.rgt-rvs-top { padding: 12px; border-top: 1px solid #f0f0f0; }
+.rgt-rvs-tophead, .rgt-rv-head { display: flex; align-items: center; gap: 8px; }
+.rgt-rvs-tophead b, .rgt-rv-head b { font-size: 14px; font-weight: 400; color: #222; }
+.rgt-rv-ava { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #e8e8e8; color: #777; font-size: 12px; font-style: normal; }
+.rgt-app .rgt-rv-help { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 4px 0; border: 0; background: none; color: #757575; font-size: 13px; cursor: pointer; }
+.rgt-rv-help svg { width: 15px; height: 15px; }
+.rgt-app .rgt-rv-help.on { color: #ee4d2d; }
+.rgt-rvs-top .rgt-stars, .rgt-rv .rgt-stars { display: block; margin: 4px 0 6px; font-size: 14px; }
+.rgt-rvs-text { margin: 0 0 8px; font-size: 15px; color: #222; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rgt-rvs-tphotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rgt-rvs-tphotos button, .rgt-rv-photos button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: #eee; cursor: pointer; }
+.rgt-rvs-tphotos img, .rgt-rv-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rgt-rv-plus { position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
+.rgt-rv-plus svg { width: 12px; height: 12px; }
+.rgt-rvs-all { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 12px; border-top: 1px solid #f0f0f0; color: #555; font-size: 14px; text-decoration: none; }
+.rgt-rvs-all svg { width: 12px; height: 12px; }
+.rgt-rvs-other { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px; color: #222; font-size: 15px; text-decoration: none; }
+.rgt-rvs-other svg { width: 14px; height: 14px; color: #999; }
+
+/* ===== Halaman Penilaian & Ulasan ===== */
+.rgt-rvp { background: #fff; min-height: 100vh; }
+.rgt-rvp-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px; height: 54px; padding: 0 6px 0 2px; background: #fff; }
+.rgt-app .rgt-rvp-ico { position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 42px; height: 42px; border: 0; background: none; color: #ee4d2d; cursor: pointer; }
+.rgt-rvp-ico svg { width: 24px; height: 24px; }
+.rgt-rvp-ico .rgt-cart-count { top: 2px; right: 0; }
+.rgt-rvp-top h1 { flex: 1; margin: 0 0 0 4px; font-size: 18px; font-weight: 400; color: #222; }
+.rgt-rvp-tabs { display: flex; border-bottom: 1px solid #eee; }
+.rgt-rvp-tabs a { flex: 1; padding: 12px 0; text-align: center; color: #222; text-decoration: none; font-size: 14px; border-bottom: 2px solid transparent; }
+.rgt-rvp-tabs a.on { color: #ee4d2d; border-color: #ee4d2d; }
+.rgt-rvp-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+.rgt-app .rgt-rvp-filters button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 4px; border: 1px solid transparent; border-radius: 4px; background: #f5f5f5; color: #222; font-size: 13px; cursor: pointer; }
+.rgt-rvp-filters b { display: inline-flex; align-items: center; gap: 3px; font-weight: 400; }
+.rgt-rvp-filters b svg { width: 12px; height: 12px; }
+.rgt-rvp-filters small { font-size: 11px; color: #999; }
+.rgt-app .rgt-rvp-filters button.on { border-color: #ee4d2d; background: #fff; color: #ee4d2d; }
+.rgt-rvp-filters button.on small { color: #ee4d2d; }
+.rgt-rvp-stars { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; }
+.rgt-app .rgt-rvp-stars button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid #eee; border-radius: 4px; background: #fff; font-size: 12px; color: #757575; cursor: pointer; }
+.rgt-app .rgt-rvp-stars button.on { border-color: #ee4d2d; }
+.rgt-rvp-chips { display: flex; gap: 8px; padding: 0 12px 10px; overflow-x: auto; scrollbar-width: none; }
+.rgt-rvp-chips::-webkit-scrollbar { display: none; }
+.rgt-app .rgt-rvp-chips button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: #f5f5f5; color: #222; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.rgt-rvp-chips small { color: #999; font-size: 11px; }
+.rgt-app .rgt-rvp-chips button.on { border-color: #ee4d2d; background: #fff; color: #ee4d2d; }
+.rgt-rvp-chips svg { width: 16px; height: 16px; }
+.rgt-rvp-search { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 0 12px; border: 1px solid #e0e0e0; border-radius: 8px; }
+.rgt-rvp-search svg { width: 18px; height: 18px; color: #777; }
+.rgt-rvp-search input { flex: 1; min-width: 0; height: 40px; border: 0; outline: none; font: inherit; font-size: 15px; background: none; }
+.rgt-rvp-sec { padding: 4px 0 8px; border-bottom: 8px solid #f5f5f5; }
+.rgt-rvp-sectitle { padding: 6px 12px 10px; font-size: 15px; color: #222; }
+.rgt-rvp-strip { display: flex; gap: 8px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.rgt-rvp-strip::-webkit-scrollbar { display: none; }
+.rgt-app .rgt-rvp-strip button { position: relative; flex: 0 0 auto; width: 38%; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #eee; cursor: pointer; }
+.rgt-rvp-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rgt-rvp-strip span { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; color: #fff; font-size: 11px; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; }
+.rgt-rvp-strip .rgt-rv-ava { width: 16px; height: 16px; font-size: 9px; }
+.rgt-rv-list { margin: 0; padding: 0; list-style: none; }
+.rgt-rv { padding: 14px 12px; border-bottom: 1px solid #f0f0f0; }
+.rgt-rv-prod { display: block; margin: -2px 0 4px; font-size: 12px; color: #757575; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rgt-rv-var { display: block; margin-bottom: 4px; font-size: 12px; color: #757575; }
+.rgt-rv-text { margin: 0 0 6px; font-size: 15px; color: #222; white-space: pre-wrap; word-wrap: break-word; }
+.rgt-rv-text.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.rgt-rv-attrs { margin-bottom: 4px; font-size: 14px; color: #222; }
+.rgt-rv-attrs span { color: #9e9e9e; }
+.rgt-rv-attrs.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rgt-app .rgt-rv-morebtn { display: block; margin: 0 0 8px auto; padding: 0; border: 0; background: none; color: #9e9e9e; font-size: 14px; cursor: pointer; }
+.rgt-rv-photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 6px 0 8px; }
+.rgt-rv-photos.n1 { grid-template-columns: 1fr 1fr; }
+.rgt-rv-photos.n3 button:first-child { grid-row: span 2; aspect-ratio: auto; }
+.rgt-rv-foot { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #9e9e9e; }
+.rgt-rvp-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 12px 12px; }
+.rgt-app .rgt-rvp-gallery button { aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; background: #eee; cursor: pointer; }
+.rgt-rvp-gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rgt-rvp-loading, .rgt-rvp-empty { margin: 16px; text-align: center; color: #999; font-size: 14px; }
+.rgt-app .rgt-rvp-retry { display: block; margin: 16px auto; padding: 8px 14px; border: 1px solid #ddd; border-radius: 4px; background: #fff; color: #555; cursor: pointer; }
+.rgt-rvp-more { height: 1px; }
+.rgt-app .rgt-rvp-totop { position: fixed; right: 16px; bottom: 76px; z-index: 30; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid #eee; border-radius: 50%; background: #fff; color: #ee4d2d; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
+.rgt-rvp-totop svg { width: 22px; height: 22px; }

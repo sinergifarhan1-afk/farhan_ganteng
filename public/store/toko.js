@@ -355,7 +355,10 @@
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor"/></svg>',
     tick: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    bolt: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>'
+    bolt: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>',
+    thumb: '<svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zM7 10l4-7c1.7 0 2.6 1.1 2.3 2.7L12.7 9H19a2 2 0 0 1 2 2.3l-1.2 7.6A2.5 2.5 0 0 1 17.3 21H7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    grid: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 16l5-5 4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6M5 4h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
   /* ---------- komponen ---------- */
@@ -1320,22 +1323,176 @@
     return [[D.store.rating || '', 'Penilaian'], [String(products.length), 'Produk'], [sold ? shortNum(sold) : '', 'Terjual']]
       .filter(function (x) { return x[0]; });
   }
+  // Blok Penilaian di halaman produk (seperti Shopee): ringkasan, media, cari, 1 ulasan teratas.
+  function rvSummary(cnt) {
+    var kw = (cnt && cnt.kw) || {};
+    return (D.review_keywords || []).filter(function (k) { return k.aspect && (kw[k.key] || 0) >= 2; })
+      .sort(function (a, b) { return (kw[b.key] || 0) - (kw[a.key] || 0); }).slice(0, 2);
+  }
   function pdReviews(p) {
     var list = reviews.filter(function (rv) { return rv.product === p.slug && rv.preview !== false; });
     if (!list.length) return '';
-    if (reviewState.more) return productReviews(p);
+    var cnt = reviewCounts[p.slug] || {};
+    var total = Math.max(cnt.all || 0, list.length);
+    var rating = p.rating || cnt.avg || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
+    var base = '#/p/' + encodeURIComponent(p.slug) + '/ulasan';
     var photos = [];
     list.forEach(function (rv) { rv.photos.forEach(function (ph, j) { photos.push({ src: ph, key: reviews.indexOf(rv) + ':' + j }); }); });
-    var strip = photos.length ? '<div class="rgt-pd-rphotos">' + photos.slice(0, 3).map(function (x, i) {
-      var more = i === 2 && photos.length > 3 ? '<span>+' + (photos.length - 3) + '</span>' : '';
-      return '<button type="button" data-lightbox="' + x.key + '" aria-label="Lihat foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy">' + more + '</button>';
-    }).join('') + '</div>' : '';
-    var cnt = reviewCounts[p.slug] || {};
-    var rating = p.rating || cnt.avg || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
-    return '<div class="rgt-pd-card" id="rgt-reviews">' +
-      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + Math.max(cnt.all || 0, list.length) + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
-      strip + '<ul class="rgt-review-list">' + list.slice(0, 2).map(reviewItem).join('') + '</ul></div>';
+    var media = photos.slice(0, 3).map(function (x, i) {
+      var more = i === 2 && (cnt.photo || 0) > 3 ? '<span>+' + shortNum(cnt.photo - 2) + '</span>' : '';
+      return more ? '<a class="rgt-rvs-m" href="' + base + '/galeri" aria-label="Lihat semua foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy">' + more + '</a>'
+        : '<button type="button" class="rgt-rvs-m" data-lightbox="' + x.key + '" aria-label="Lihat foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy"></button>';
+    }).join('');
+    var bullets = rvSummary(cnt);
+    var top = list.filter(function (rv) { return rv.photos.length && rv.text; })[0] || list[0];
+    var ti = reviews.indexOf(top);
+    var topPhotos = top.photos.slice(0, 3).map(function (ph, j) {
+      var more = j === 2 && top.photos.length > 3 ? '<span class="rgt-rv-plus">' + I.grid + '+' + (top.photos.length - 3) + '</span>' : '';
+      return '<button type="button" data-lightbox="' + ti + ':' + j + '" aria-label="Lihat foto ulasan"><img src="' + esc(ph) + '" alt="" loading="lazy">' + more + '</button>';
+    }).join('');
+    return '<div class="rgt-pd-card rgt-rvs" id="rgt-reviews">' +
+      '<a class="rgt-rvs-head" href="' + base + '"><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b><span class="rgt-star">★</span><span>Penilaian Produk <small>(' + shortNum(total) + ')</small></span>' + I.chev + '</a>' +
+      ((bullets.length || media) ? '<div class="rgt-rvs-sum"><div class="rgt-rvs-sumtitle">Rangkuman Penilaian <i aria-hidden="true">✨</i></div>' +
+        (bullets.length ? '<ul>' + bullets.map(function (k) { return '<li><b>' + esc(k.aspect) + ':</b> ' + esc(k.phrase) + '</li>'; }).join('') + '</ul>' : '') +
+        (media ? '<div class="rgt-rvs-media">' + media + '</div>' : '') + '</div>' : '') +
+      '<a class="rgt-rvs-search" href="' + base + '/cari">' + I.search + '<span>Cari ulasan</span></a>' +
+      '<div class="rgt-rvs-top"><div class="rgt-rvs-tophead"><span class="rgt-rv-ava" aria-hidden="true">' + esc((top.name || '?').charAt(0).toUpperCase()) + '</span><b>' + esc(top.name) + '</b>' +
+        '<button type="button" class="rgt-rv-help' + (helpedRv(top.id) ? ' on' : '') + '" data-rv-help="' + top.id + '">Membantu' + (top.helpful ? ' (' + top.helpful + ')' : '') + I.thumb + '</button></div>' +
+        '<span class="rgt-stars" aria-label="Rating ' + top.rating + ' dari 5">' + starRow(top.rating) + '</span>' +
+        (top.text ? '<p class="rgt-rvs-text">' + esc(top.text) + '</p>' : '') +
+        (topPhotos ? '<div class="rgt-rvs-tphotos">' + topPhotos + '</div>' : '') + '</div>' +
+      '<a class="rgt-rvs-all" href="' + base + '">Lihat Semua' + I.chev + '</a></div>' +
+      '<a class="rgt-pd-card rgt-rvs-other" href="' + base + '/toko"><span>Penilaian produk lain di toko ini</span>' + I.chev + '</a>';
   }
+
+  /* ---------- halaman Penilaian & Ulasan ---------- */
+  var rvx = { key: '', photo: false, rating: 0, kw: '', q: '', gallery: false, search: false, open: {}, starSheet: false };
+  var rvPages = {};
+  function helpedRv(id) { return (store.get('rgt_helpful', []) || []).indexOf(id) !== -1; }
+  function rvSumCounts(slug) {
+    if (slug) return reviewCounts[slug] || {};
+    var out = { all: 0, photo: 0, stars: [0, 0, 0, 0, 0], kw: {} };
+    Object.keys(reviewCounts).forEach(function (k) {
+      var c = reviewCounts[k] || {};
+      out.all += c.all || 0; out.photo += c.photo || 0;
+      (c.stars || []).forEach(function (n, i) { out.stars[i] += n; });
+      Object.keys(c.kw || {}).forEach(function (x) { out.kw[x] = (out.kw[x] || 0) + c.kw[x]; });
+    });
+    return out;
+  }
+  function rvQuery(slug) {
+    return (slug ? 'slug=' + encodeURIComponent(slug) : 'store=1') + (rvx.photo || rvx.gallery ? '&photo=1' : '') + (rvx.rating ? '&rating=' + rvx.rating : '') +
+      (rvx.kw ? '&kw=' + encodeURIComponent(rvx.kw) : '') + (rvx.q ? '&q=' + encodeURIComponent(rvx.q) : '');
+  }
+  function rvLoad(slug) {
+    var qk = rvQuery(slug);
+    var pg = rvPages[qk] || (rvPages[qk] = { items: [], total: -1, loading: false, error: false });
+    if (pg.loading || (pg.total >= 0 && pg.items.length >= pg.total)) return pg;
+    pg.loading = true; pg.error = false;
+    fetch(reviewApi() + '?' + qk + '&offset=' + pg.items.length + '&limit=' + REVIEW_PAGE, { headers: { Accept: 'application/json' } }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (d) {
+      pg.total = d.total || 0;
+      (d.reviews || []).forEach(function (rv) {
+        var have = null;
+        for (var i = 0; i < reviews.length; i++) if (reviews[i].id === rv.id) { have = reviews[i]; break; }
+        if (!have) { rv.preview = false; reviews.push(rv); have = rv; }
+        else { have.helpful = rv.helpful; have.attrs = rv.attrs; have.pname = rv.pname; have.text = rv.text; }
+        if (pg.items.indexOf(have) === -1) pg.items.push(have);
+      });
+      pg.loading = false;
+      rerenderKeep();
+    }).catch(function () { pg.loading = false; pg.error = true; rerenderKeep(); });
+    return pg;
+  }
+  function rvDate(sec) {
+    if (!sec) return '';
+    var d = new Date(sec * 1000);
+    return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function rvItem(rv, storeTab) {
+    var idx = reviews.indexOf(rv), open = !!rvx.open[rv.id];
+    var long = (rv.text || '').length > 160 || (rv.text || '').split('\n').length > 4;
+    var photos = rv.photos.slice(0, 4).map(function (ph, j) {
+      var more = j === 3 && rv.photos.length > 4 ? '<span class="rgt-rv-plus">' + I.grid + '+' + (rv.photos.length - 4) + '</span>' : '';
+      return '<button type="button" data-lightbox="' + idx + ':' + j + '" aria-label="Lihat foto ulasan ' + (j + 1) + '"><img src="' + esc(ph) + '" alt="" loading="lazy">' + more + '</button>';
+    }).join('');
+    var bp = storeTab && bySlug[rv.product];
+    return '<li class="rgt-rv"><div class="rgt-rv-head"><span class="rgt-rv-ava" aria-hidden="true">' + esc((rv.name || '?').charAt(0).toUpperCase()) + '</span><b>' + esc(rv.name) + '</b></div>' +
+      '<span class="rgt-stars" aria-label="Rating ' + rv.rating + ' dari 5">' + starRow(rv.rating) + '</span>' +
+      (bp ? '<a class="rgt-rv-prod" href="#/p/' + encodeURIComponent(bp.slug) + '">' + esc(bp.name) + '</a>' : '') +
+      (rv.variant ? '<small class="rgt-rv-var">Variasi: ' + esc(rv.variant) + '</small>' : '') +
+      (rv.text ? '<p class="rgt-rv-text' + (open || !long ? '' : ' clamp') + '">' + esc(rv.text) + '</p>' : '') +
+      ((rv.attrs || []).length ? '<div class="rgt-rv-attrs' + (open || !long ? '' : ' clamp') + '">' + rv.attrs.map(function (a) { return '<div><span>' + esc(a.key) + ':</span> ' + esc(a.value) + '</div>'; }).join('') + '</div>' : '') +
+      (long && !open ? '<button type="button" class="rgt-rv-morebtn" data-rv-open="' + rv.id + '">Lihat Lainnya</button>' : '') +
+      (photos ? '<div class="rgt-rv-photos n' + Math.min(4, rv.photos.length) + '">' + photos + '</div>' : '') +
+      '<div class="rgt-rv-foot"><span>' + rvDate(rv.date) + '</span><button type="button" class="rgt-rv-help' + (helpedRv(rv.id) ? ' on' : '') + '" data-rv-help="' + rv.id + '">Membantu' + (rv.helpful ? ' (' + rv.helpful + ')' : '') + I.thumb + '</button></div></li>';
+  }
+  function viewReviewsPage(p, sub) {
+    var storeTab = sub === 'toko';
+    var slug = storeTab ? '' : p.slug;
+    var key = (storeTab ? 'toko' : p.slug);
+    if (rvx.key !== key) rvx = { key: key, photo: false, rating: 0, kw: '', q: '', gallery: sub === 'galeri', search: sub === 'cari', open: {}, starSheet: false };
+    var cnt = rvSumCounts(slug);
+    var pg = rvLoad(slug);
+    var base = '#/p/' + encodeURIComponent(p.slug) + '/ulasan';
+    var kws = (D.review_keywords || []).filter(function (k) { return (cnt.kw || {})[k.key] > 0; })
+      .sort(function (a, b) { return cnt.kw[b.key] - cnt.kw[a.key]; });
+    var out = '<div class="rgt-detail rgt-rvp">' +
+      '<div class="rgt-rvp-top"><button type="button" class="rgt-rvp-ico" data-back aria-label="Kembali">' + I.back + '</button><h1>Penilaian &amp; Ulasan</h1>' +
+      '<a class="rgt-rvp-ico rgt-cart-btn" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a>' +
+      '<button type="button" class="rgt-rvp-ico" data-open-chat="' + esc(p.slug) + '" aria-label="Chat penjual">' + I.chat + '</button></div>' +
+      '<div class="rgt-rvp-tabs" role="tablist"><a role="tab" href="' + base + '" aria-selected="' + !storeTab + '" class="' + (storeTab ? '' : 'on') + '">Penilaian Produk</a>' +
+      '<a role="tab" href="' + base + '/toko" aria-selected="' + storeTab + '" class="' + (storeTab ? 'on' : '') + '">Penilaian Toko</a></div>' +
+      '<div class="rgt-rvp-filters">' +
+        '<button type="button" data-rv-f="all" class="' + (!rvx.photo && !rvx.rating && !rvx.kw && !rvx.q && !rvx.gallery ? 'on' : '') + '"><b>Semua</b><small>(' + shortNum(cnt.all || 0) + ')</small></button>' +
+        '<button type="button" data-rv-f="photo" class="' + (rvx.photo ? 'on' : '') + '"><b>Dgn Foto/Video</b><small>(' + shortNum(cnt.photo || 0) + ')</small></button>' +
+        '<button type="button" data-rv-f="star" class="' + (rvx.rating ? 'on' : '') + '" aria-expanded="' + rvx.starSheet + '"><b>Bintang <i class="rgt-star">★</i>' + I.down + '</b><small>' + (rvx.rating ? rvx.rating + ' Bintang' : 'Semua') + '</small></button></div>' +
+      (rvx.starSheet ? '<div class="rgt-rvp-stars">' + [5, 4, 3, 2, 1].map(function (n) {
+        return '<button type="button" data-rv-star="' + n + '" class="' + (rvx.rating === n ? 'on' : '') + '">' + starRow(n) + '<small>(' + shortNum((cnt.stars || [])[n - 1] || 0) + ')</small></button>';
+      }).join('') + '</div>' : '') +
+      '<div class="rgt-rvp-chips"><button type="button" class="rgt-rvp-sbtn' + (rvx.search || rvx.q ? ' on' : '') + '" data-rv-search aria-label="Cari ulasan">' + I.search + '</button>' +
+        kws.map(function (k) { return '<button type="button" data-rv-kw="' + esc(k.key) + '" class="' + (rvx.kw === k.key ? 'on' : '') + '">' + esc(k.label) + ' <small>(' + shortNum(cnt.kw[k.key]) + ')</small></button>'; }).join('') +
+        '<button type="button" data-rv-gallery class="rgt-rvp-gal' + (rvx.gallery ? ' on' : '') + '">' + I.grid + 'Galeri</button></div>' +
+      (rvx.search || rvx.q ? '<form class="rgt-rvp-search" data-rv-qform>' + I.search + '<input name="q" type="search" placeholder="Cari ulasan" value="' + esc(rvx.q) + '" aria-label="Cari ulasan"></form>' : '');
+
+    if (rvx.gallery) {
+      var gal = [];
+      pg.items.forEach(function (rv) { var i = reviews.indexOf(rv); rv.photos.forEach(function (ph, j) { gal.push('<button type="button" data-lightbox="' + i + ':' + j + '" aria-label="Lihat foto ulasan"><img src="' + esc(ph) + '" alt="" loading="lazy"></button>'); }); });
+      out += '<div class="rgt-rvp-gallery">' + gal.join('') + '</div>';
+    } else {
+      if (!rvx.photo && !rvx.rating && !rvx.kw && !rvx.q) {
+        var strip = pg.items.filter(function (rv) { return rv.photos.length; }).slice(0, 10);
+        if (strip.length) out += '<div class="rgt-rvp-sec"><div class="rgt-rvp-sectitle">Foto dari Pembeli</div><div class="rgt-rvp-strip">' + strip.map(function (rv) {
+          return '<button type="button" data-lightbox="' + reviews.indexOf(rv) + ':0" aria-label="Lihat foto ulasan ' + esc(rv.name) + '"><img src="' + esc(rv.photos[0]) + '" alt="" loading="lazy"><span><i class="rgt-rv-ava">' + esc((rv.name || '?').charAt(0).toUpperCase()) + '</i>' + esc(rv.name) + '</span></button>';
+        }).join('') + '</div></div>';
+      }
+      out += '<ul class="rgt-rv-list">' + pg.items.map(function (rv) { return rvItem(rv, storeTab); }).join('') + '</ul>';
+      if (!pg.loading && pg.total === 0) out += '<p class="rgt-rvp-empty">Belum ada ulasan yang cocok.</p>';
+    }
+    if (pg.loading) out += '<p class="rgt-rvp-loading" role="status">Memuat ulasan…</p>';
+    else if (pg.error) out += '<button type="button" class="rgt-rvp-retry" data-rv-retry>Gagal memuat. Coba lagi</button>';
+    else if (pg.items.length < pg.total) out += '<div class="rgt-rvp-more" data-rv-more></div>';
+    out += '<div class="rgt-spacer"></div><button type="button" class="rgt-rvp-totop" data-rv-top aria-label="Kembali ke atas">' + I.up + '</button>';
+    out += pdBuyBar(p) + '</div>';
+    return out;
+  }
+  // Muat halaman berikutnya otomatis saat ujung daftar terlihat.
+  var rvObserver = null;
+  function watchReviewMore() {
+    if (rvObserver) { rvObserver.disconnect(); rvObserver = null; }
+    var el = app.querySelector('[data-rv-more]');
+    if (!el || !window.IntersectionObserver) return;
+    rvObserver = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting; })) return;
+      var r = parseRoute();
+      var p = bySlug[r.parts[1]];
+      if (p) rvLoad(r.parts[3] === 'toko' ? '' : p.slug);
+    }, { rootMargin: '400px' });
+    rvObserver.observe(el);
+  }
+
   function pdStoreCard() {
     var s = D.store, label = (D.badge_all || '').trim();
     var logo = s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '<span>' + esc((s.name || 'R').charAt(0)) + '</span>';
@@ -1400,14 +1557,19 @@
     out += '<div class="rgt-pd-like"><div class="rgt-pd-like-title">Kamu Mungkin Juga Suka</div>' + grid(related.slice(0, 10)) + '</div>';
     out += '<div class="rgt-spacer"></div>';
 
+    out += pdBuyBar(p) + '</div>';
+    return out;
+  }
+  function pdBuyBar(p) {
+    var vi = detailState.slug === p.slug ? detailState.variant : firstVariant(p);
+    var price = showPrice(p, vi), withV = pvActive(p, vi);
     var soldOut = p.stock === 0 || !(price > 0);
-    out += '<div class="rgt-buybar rgt-pd-bar">' +
+    return '<div class="rgt-buybar rgt-pd-bar">' +
       '<button type="button" class="rgt-pd-barico" data-open-chat="' + esc(p.slug) + '" aria-label="Chat penjual tentang produk ini">' + I.chat + '</button>' +
       '<button type="button" class="rgt-pd-barico" data-pd-sheet="cart" aria-label="Masukkan keranjang"' + (soldOut ? ' disabled' : '') + '>' + I.cart + '</button>' +
       '<button type="button" class="rgt-pd-buy" data-pd-sheet="buy"' + (soldOut ? ' disabled' : '') + '>' +
       (p.stock === 0 ? 'Stok Habis' : !(price > 0) ? 'Belum Tersedia' : '<span>' + (withV ? 'Beli Dengan Voucher' : 'Beli Sekarang') + '</span><b>' + rp(price) + '</b>') +
-      '</button></div></div>';
-    return out;
+      '</button></div>';
   }
 
   /* lembar bawah halaman produk: rincian harga / pilih varian & jumlah */
@@ -2071,7 +2233,9 @@
   }
 
   var renderedHash = null;
+  var renderedHashChanged = false;
   function render() {
+    renderedHashChanged = renderedHash !== location.hash;
     renderedHash = location.hash;
     var r = parseRoute();
     var p0 = r.parts[0] || '';
@@ -2079,7 +2243,7 @@
 
     if (p0 === 'p' && bySlug[r.parts[1]]) {
       if (!detailState.slug || detailState.slug !== r.parts[1]) { detailState = { slug: r.parts[1], variant: firstVariant(bySlug[r.parts[1]]), qty: 1 }; reviewState = { filter: 'all', more: false }; }
-      html = viewDetail(bySlug[r.parts[1]]);
+      html = r.parts[2] === 'ulasan' ? viewReviewsPage(bySlug[r.parts[1]], r.parts[3] || '') : viewDetail(bySlug[r.parts[1]]);
       isStore = false;
     } else if (p0 === 'rutinitas' && routineBySlug[r.parts[1]]) {
       html = viewRoutine(routineBySlug[r.parts[1]]);
@@ -2132,14 +2296,16 @@
       if (body) body.classList.add(order.indexOf(newTab) > order.indexOf(prevTab) ? 'rgt-in-right' : 'rgt-in-left');
     }
     onScrollBar();
+    watchReviewMore();
+    if (rvx.search && !rvx.q && app.querySelector('[data-rv-qform] input') && renderedHashChanged) app.querySelector('[data-rv-qform] input').focus();
     app.className = 'rgt-app' + (isStore ? '' : ' rgt-full');
     // Pop-up LIVE hanya di halaman toko, supaya tidak menutupi tombol di detail, kuis & keranjang.
-    // Pop-up LIVE tidak menutupi keranjang (seperti Shopee).
-    setLiveShown(p0 !== 'keranjang');
+    // Pop-up LIVE tidak menutupi keranjang dan halaman Penilaian & Ulasan (seperti Shopee).
+    setLiveShown(p0 !== 'keranjang' && !(p0 === 'p' && r.parts[2] === 'ulasan'));
     updateCartBadge();
 
     if (!isStore) {
-      var anchor = r.parts[2] === 'ulasan' ? document.getElementById('rgt-reviews') : null;
+      var anchor = null;
       window.scrollTo(0, Math.max(0, (anchor || app).getBoundingClientRect().top + window.pageYOffset - (anchor ? 60 : 0)));
     } else if (wasStore) {
       // Pindah tab: posisikan tab di atas layar, jangan lompat ke paling atas.
@@ -2341,6 +2507,34 @@
       openLightbox(+lbp[0], +lbp[1]);
       return;
     }
+    if (t.hasAttribute('data-rv-help')) {
+      var hid = +t.getAttribute('data-rv-help'), voted = store.get('rgt_helpful', []) || [];
+      if (voted.indexOf(hid) !== -1) return;
+      voted.push(hid); store.set('rgt_helpful', voted.slice(-500));
+      reviews.forEach(function (x) { if (x.id === hid) x.helpful = (x.helpful || 0) + 1; });
+      rerenderKeep();
+      fetch(reviewApi() + '/helpful', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: hid }) }).catch(function () { /* abaikan */ });
+      return;
+    }
+    if (t.hasAttribute('data-rv-open')) { rvx.open[t.getAttribute('data-rv-open')] = true; rerenderKeep(); return; }
+    if (t.hasAttribute('data-rv-f')) {
+      var fk = t.getAttribute('data-rv-f');
+      if (fk === 'star') { rvx.starSheet = !rvx.starSheet; rerenderKeep(); return; }
+      rvx.photo = fk === 'photo' ? !rvx.photo : false;
+      if (fk === 'all') { rvx.rating = 0; rvx.kw = ''; rvx.q = ''; rvx.gallery = false; rvx.search = false; }
+      rvx.starSheet = false; rerenderKeep(); return;
+    }
+    if (t.hasAttribute('data-rv-star')) { var sn = +t.getAttribute('data-rv-star'); rvx.rating = rvx.rating === sn ? 0 : sn; rvx.starSheet = false; rerenderKeep(); return; }
+    if (t.hasAttribute('data-rv-kw')) { var kk = t.getAttribute('data-rv-kw'); rvx.kw = rvx.kw === kk ? '' : kk; rvx.gallery = false; rerenderKeep(); return; }
+    if (t.hasAttribute('data-rv-gallery')) { rvx.gallery = !rvx.gallery; rerenderKeep(); return; }
+    if (t.hasAttribute('data-rv-search')) {
+      rvx.search = !rvx.search; if (!rvx.search) rvx.q = '';
+      rerenderKeep();
+      var si = app.querySelector('[data-rv-qform] input'); if (si) si.focus();
+      return;
+    }
+    if (t.hasAttribute('data-rv-retry')) { var rr = parseRoute(); rvLoad(rr.parts[3] === 'toko' ? '' : rr.parts[1]); rerenderKeep(); return; }
+    if (t.hasAttribute('data-rv-top')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (t.hasAttribute('data-review-filter') || t.hasAttribute('data-review-load') || t.hasAttribute('data-review-more') || t.hasAttribute('data-lightbox')) markReviews(bySlug[detailState.slug]);
     if (t.hasAttribute('data-review-filter')) { reviewState = { filter: t.getAttribute('data-review-filter'), more: reviewState.more }; rerenderKeep(); return; }
     if (t.hasAttribute('data-review-load')) { loadReviewPage(detailState.slug, reviewState.filter); rerenderKeep(); return; }
@@ -2390,6 +2584,7 @@
 
   app.addEventListener('submit', function (e) {
     var f = e.target;
+    if (f.hasAttribute('data-rv-qform')) { e.preventDefault(); rvx.q = f.q.value.trim(); rvx.gallery = false; rerenderKeep(); return; }
     if (!f.hasAttribute('data-search')) return;
     e.preventDefault();
     var q = f.q.value.trim();
@@ -2650,6 +2845,6 @@
   });
 
   render();
-  liveShown = parseRoute().parts[0] !== 'keranjang';
+  liveShown = (function (pr) { return pr.parts[0] !== 'keranjang' && !(pr.parts[0] === 'p' && pr.parts[2] === 'ulasan'); })(parseRoute());
   startLive();
 })();
