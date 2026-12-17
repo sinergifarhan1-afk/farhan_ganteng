@@ -718,6 +718,7 @@
 .rgt-review-photos img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
 .rgt-review-photos button:hover img { transform: scale(1.06); }
 .rgt-more { width: 100%; margin-top: 6px; }
+.rgt-review-loading { text-align: center; color: #888; font-size: 13px; margin: 10px 0; }
 .rgt-review-card { flex: 0 0 220px; display: flex; flex-direction: column; border: 1px solid var(--rgt-line); border-radius: var(--rgt-radius); overflow: hidden; background: #fff; }
 .rgt-review-card-img { position: relative; padding: 0; aspect-ratio: 1; background: #f6f6f6; }
 .rgt-review-card-img img { width: 100%; height: 100%; object-fit: cover; }

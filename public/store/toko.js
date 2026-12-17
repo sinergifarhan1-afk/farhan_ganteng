@@ -1150,7 +1150,7 @@
       .filter(function (x) { return x[0]; });
   }
   function pdReviews(p) {
-    var list = reviews.filter(function (rv) { return rv.product === p.slug; });
+    var list = reviews.filter(function (rv) { return rv.product === p.slug && rv.preview !== false; });
     if (!list.length) return '';
     if (reviewState.more) return productReviews(p);
     var photos = [];
@@ -1159,9 +1159,10 @@
       var more = i === 2 && photos.length > 3 ? '<span>+' + (photos.length - 3) + '</span>' : '';
       return '<button type="button" data-lightbox="' + x.key + '" aria-label="Lihat foto ulasan"><img src="' + esc(x.src) + '" alt="" loading="lazy">' + more + '</button>';
     }).join('') + '</div>' : '';
-    var rating = p.rating || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
+    var cnt = reviewCounts[p.slug] || {};
+    var rating = p.rating || cnt.avg || (list.reduce(function (n, rv) { return n + rv.rating; }, 0) / list.length);
     return '<div class="rgt-pd-card" id="rgt-reviews">' +
-      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + list.length + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
+      '<button type="button" class="rgt-pd-head" data-review-more><span><b>' + Number(rating).toFixed(1).replace('.', ',') + '</b> <span class="rgt-star">★</span> Penilaian Produk <small>(' + Math.max(cnt.all || 0, list.length) + ')</small></span><span class="rgt-pd-link">Lihat Semua' + I.chev + '</span></button>' +
       strip + '<ul class="rgt-review-list">' + list.slice(0, 2).map(reviewItem).join('') + '</ul></div>';
   }
   function pdStoreCard() {
@@ -1622,6 +1623,36 @@
   /* ---------- ulasan ---------- */
   var reviews = (D.reviews || []).filter(function (x) { return bySlug[x.product]; });
   var reviewState = { filter: 'all', more: false };
+  // Jumlah ulasan asli per produk; toko hanya memuat 10 teratas, sisanya diambil dari server saat diminta.
+  var reviewCounts = D.review_counts || {};
+  var reviewPages = {}; // kunci slug|filter -> { items, total, loading, error }
+  var REVIEW_PAGE = 20;
+  function reviewApi() { return (D.home || '/').replace(/\/$/, '') + '/api/store/reviews'; }
+  function loadReviewPage(slug, filter) {
+    var key = slug + '|' + filter;
+    var pg = reviewPages[key] || (reviewPages[key] = { items: [], total: 0, loading: false, error: false });
+    if (pg.loading) return;
+    pg.loading = true; pg.error = false;
+    var url = reviewApi() + '?slug=' + encodeURIComponent(slug) + '&offset=' + pg.items.length + '&limit=' + REVIEW_PAGE + (filter === 'foto' ? '&photo=1' : '');
+    fetch(url, { headers: { Accept: 'application/json' } }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (d) {
+      pg.total = d.total || 0;
+      (d.reviews || []).forEach(function (rv) {
+        // Ulasan yang sudah ada di data toko dipakai ulang (agar lightbox tetap cocok).
+        var have = null;
+        for (var i = 0; i < reviews.length; i++) if (reviews[i].id === rv.id) { have = reviews[i]; break; }
+        if (!have) { rv.preview = false; reviews.push(rv); have = rv; } // bukan bagian 10 teratas
+        if (pg.items.indexOf(have) === -1) pg.items.push(have);
+      });
+      pg.loading = false;
+      rerenderKeep();
+    }).catch(function () {
+      pg.loading = false; pg.error = true;
+      rerenderKeep();
+    });
+  }
 
   function reviewItem(rv) {
     var idx = reviews.indexOf(rv);
@@ -1642,23 +1673,38 @@
   }
 
   function productReviews(p) {
-    var list = reviews.filter(function (rv) { return rv.product === p.slug; });
+    var list = reviews.filter(function (rv) { return rv.product === p.slug && rv.preview !== false; });
     if (!list.length) return '';
-    var avg = list.reduce(function (s, rv) { return s + rv.rating; }, 0) / list.length;
+    var cnt = reviewCounts[p.slug] || {};
+    // Sama dengan ringkasan di halaman produk: rating produk, lalu rata-rata semua ulasan (server).
+    var avg = p.rating || cnt.avg || list.reduce(function (s, rv) { return s + rv.rating; }, 0) / list.length;
     var withPhoto = list.filter(function (rv) { return rv.photos.length; });
-    var shown = reviewState.filter === 'foto' ? withPhoto : list;
-    var limit = reviewState.more ? shown.length : 3;
+    var totalAll = Math.max(cnt.all || 0, list.length), totalPhoto = Math.max(cnt.photo || 0, withPhoto.length);
+    var foto = reviewState.filter === 'foto';
+    var total = foto ? totalPhoto : totalAll;
+    var shown, more = '';
+    if (!reviewState.more) {
+      shown = (foto ? withPhoto : list).slice(0, 3);
+      if (total > shown.length) more = '<button type="button" class="rgt-btn-ghost rgt-more" data-review-more>Lihat semua ulasan (' + total + ')</button>';
+    } else {
+      var pg = reviewPages[p.slug + '|' + reviewState.filter];
+      if (!pg) { loadReviewPage(p.slug, reviewState.filter); pg = reviewPages[p.slug + '|' + reviewState.filter]; }
+      // Sebelum halaman pertama datang, tampilkan dulu ulasan yang sudah ada.
+      shown = pg.items.length ? pg.items : (foto ? withPhoto : list);
+      if (pg.loading) more = '<p class="rgt-review-loading" role="status">Memuat ulasan…</p>';
+      else if (pg.error) more = '<button type="button" class="rgt-btn-ghost rgt-more" data-review-load>Gagal memuat. Coba lagi</button>';
+      else if (pg.items.length < pg.total) more = '<button type="button" class="rgt-btn-ghost rgt-more" data-review-load>Muat ulasan lainnya (' + (pg.total - pg.items.length) + ' lagi)</button>';
+    }
     return '<div class="rgt-dblock" id="rgt-reviews"><div class="rgt-dlabel">Ulasan Pembeli</div>' +
       '<div class="rgt-review-sum"><strong>' + avg.toFixed(1).replace('.', ',') + '</strong><span>/5</span>' +
-      '<span class="rgt-stars" aria-hidden="true">' + starRow(Math.round(avg)) + '</span><small>' + list.length + ' ulasan</small></div>' +
-      '<div class="rgt-chips rgt-review-filter"><button type="button" data-review-filter="all" aria-pressed="' + (reviewState.filter === 'all') + '" class="' + (reviewState.filter === 'all' ? 'on' : '') + '">Semua (' + list.length + ')</button>' +
-      '<button type="button" data-review-filter="foto" aria-pressed="' + (reviewState.filter === 'foto') + '" class="' + (reviewState.filter === 'foto' ? 'on' : '') + '"' + (withPhoto.length ? '' : ' disabled') + '>Dengan Foto (' + withPhoto.length + ')</button></div>' +
-      '<ul class="rgt-review-list">' + shown.slice(0, limit).map(reviewItem).join('') + '</ul>' +
-      (shown.length > limit ? '<button type="button" class="rgt-btn-ghost rgt-more" data-review-more>Lihat semua ulasan (' + shown.length + ')</button>' : '') + '</div>';
+      '<span class="rgt-stars" aria-hidden="true">' + starRow(Math.round(avg)) + '</span><small>' + totalAll + ' ulasan</small></div>' +
+      '<div class="rgt-chips rgt-review-filter"><button type="button" data-review-filter="all" aria-pressed="' + !foto + '" class="' + (!foto ? 'on' : '') + '">Semua (' + totalAll + ')</button>' +
+      '<button type="button" data-review-filter="foto" aria-pressed="' + foto + '" class="' + (foto ? 'on' : '') + '"' + (totalPhoto ? '' : ' disabled') + '>Dengan Foto (' + totalPhoto + ')</button></div>' +
+      '<ul class="rgt-review-list">' + shown.map(reviewItem).join('') + '</ul>' + more + '</div>';
   }
 
   function reviewStrip() {
-    var list = reviews.filter(function (rv) { return rv.photos.length && rv.rating >= 4; }).slice(0, 10);
+    var list = reviews.filter(function (rv) { return rv.preview !== false && rv.photos.length && rv.rating >= 4; }).slice(0, 10);
     if (!list.length) return '';
     return section('Ulasan Pembeli', '', '<div class="rgt-hscroll">' + list.map(function (rv) {
       var p = bySlug[rv.product], idx = reviews.indexOf(rv);
@@ -1998,7 +2044,8 @@
       openLightbox(+lbp[0], +lbp[1]);
       return;
     }
-    if (t.hasAttribute('data-review-filter')) { reviewState = { filter: t.getAttribute('data-review-filter'), more: false }; rerenderKeep(); return; }
+    if (t.hasAttribute('data-review-filter')) { reviewState = { filter: t.getAttribute('data-review-filter'), more: reviewState.more }; rerenderKeep(); return; }
+    if (t.hasAttribute('data-review-load')) { loadReviewPage(detailState.slug, reviewState.filter); rerenderKeep(); return; }
     if (t.hasAttribute('data-review-more')) { reviewState.more = true; rerenderKeep(); return; }
     if (t.hasAttribute('data-quiz-opt')) {
       var qq = QUIZ[quiz.i], val = t.getAttribute('data-quiz-opt');

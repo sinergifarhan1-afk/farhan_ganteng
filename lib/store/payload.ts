@@ -4,6 +4,7 @@ import type { ImageRow, ProductRow, VariantRow } from "@/lib/db/types";
 import { getSettings } from "@/lib/settings";
 import { plain } from "@/lib/text";
 import { toStoreProduct } from "./product";
+import { REVIEW_ORDER, reviewOut, type ReviewRow } from "./reviews";
 import { pinnedSlug } from "@/lib/live/youtube";
 import { STORES, type StoreDef } from "./site";
 
@@ -89,13 +90,18 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
   );
   // Rutinitas yang punya langkah (dari brand mana pun); rutinitas tanpa langkah tetap tampil seperti sebelumnya.
   const allSteps = new Set((await db.query<{ routine_id: number }>("select distinct routine_id from routine_steps")).map((r) => Number(r.routine_id)));
-  const reviews = await db.query<{ name: string; rating: number; text: string | null; photos: string[]; slug: string; skin: string | null; variant: string | null; source: string | null; reviewed_at: string | null; created_at: string }>(
-    // Per produk maks 10: yang berfoto lalu berteks didahulukan, lalu terbaru. Ulasan impor bisa belasan ribu.
+  const reviews = await db.query<ReviewRow>(
+    // Per produk maks 10 (urutan sama dengan API ulasan); sisanya dimuat lewat /api/store/reviews saat diminta.
     `select * from (
-       select r.*, p.slug, row_number() over (partition by r.product_id
-         order by cardinality(r.photos) > 0 desc, coalesce(r.text, '') <> '' desc, coalesce(r.reviewed_at, r.created_at) desc) rn
+       select r.*, p.slug, row_number() over (partition by r.product_id order by ${REVIEW_ORDER}) rn
        from reviews r join products p on p.id = r.product_id where p.brand = any($1::text[])) x
      where rn <= 10 order by coalesce(reviewed_at, created_at) desc`,
+    [site.brands],
+  );
+  // Jumlah ulasan asli per produk (semua & berfoto) dan rata-rata bintang, untuk ringkasan dan tombol "Lihat semua ulasan".
+  const counts = await db.query<{ slug: string; all: number; photo: number; avg: string }>(
+    `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo, round(avg(r.rating), 1) avg
+       from reviews r join products p on p.id = r.product_id where p.status = 'publish' and p.brand = any($1::text[]) group by p.slug`,
     [site.brands],
   );
 
@@ -132,11 +138,8 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       steps: steps.filter((x) => Number(x.routine_id) === Number(r.id)).map((x) => ({ time: x.time, step: x.step, product: x.slug, core: !!x.core })),
       concerns: r.concerns ?? [], types: r.types ?? [],
     })),
-    reviews: reviews.map((r) => ({
-      name: plain(r.name), rating: Number(r.rating), text: plain(str(r.text).replace(/<[^>]*>/g, "")),
-      photos: (r.photos ?? []).map((p) => media(p)), product: r.slug, skin: str(r.skin), variant: str(r.variant), source: str(r.source),
-      date: Math.floor(new Date(r.reviewed_at ?? r.created_at).getTime() / 1000),
-    })),
+    reviews: reviews.map((r) => reviewOut(r, media)),
+    review_counts: Object.fromEntries(counts.map((c) => [c.slug, { all: Number(c.all), photo: Number(c.photo), avg: Number(c.avg) }])),
     concerns: config.concerns,
     skin_types: config.skin_types,
     categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)
