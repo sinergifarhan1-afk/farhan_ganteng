@@ -21,6 +21,7 @@ import { pinProduct, saveLiveSession } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
 import { adminFeed, blockAuthor, clearChat, deleteComment, hostReply } from "@/lib/live/chat";
 import { chatDeps } from "@/lib/live/deps";
+import { adminMessages, adminReply, adminThreads, ChatError, type ChatMessage, type ThreadSummary } from "@/lib/chat/store";
 import { deleteCategory, saveCategory } from "@/lib/admin/categories";
 import { deleteRoutine, saveRoutine } from "@/lib/admin/routines";
 import { deleteReview, saveReview } from "@/lib/admin/reviews";
@@ -78,6 +79,20 @@ export async function liveChatAction(input: ChatOp): Promise<Result<Awaited<Retu
     return { ok: true, data: await adminFeed(d) };
   } catch (e) {
     return fail(e);
+  }
+}
+export type InboxOp = { op: "threads" } | { op: "messages"; thread: number; after: number } | { op: "reply"; thread: number; text: string };
+/** Chat pembeli: daftar percakapan, pesan satu percakapan, dan balasan admin. Dipanggil berkala (~3 detik). */
+export async function chatInboxAction(input: InboxOp): Promise<Result<{ threads?: ThreadSummary[]; messages?: ChatMessage[] }>> {
+  try {
+    const me = await requireAdmin("chat");
+    const conn = db();
+    if (input.op === "threads") return { ok: true, data: { threads: await adminThreads(conn) } };
+    if (input.op === "messages") return { ok: true, data: { messages: await adminMessages(conn, Number(input.thread), Number(input.after) || 0) } };
+    if (input.op === "reply") return { ok: true, data: { messages: [await adminReply(conn, Number(input.thread), input.text, me.email)] } };
+    return { ok: false, error: "Permintaan tidak dikenal." };
+  } catch (e) {
+    return e instanceof ChatError ? { ok: false, error: e.message } : fail(e);
   }
 }
 export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input, currentStore()), "Pixel disimpan.");

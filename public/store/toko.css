@@ -1333,3 +1333,46 @@ html.rgt-noscroll, html.rgt-noscroll body { overflow: hidden; }
 .rgt-pd-sheet .rgt-q-top .rgt-pd-with { margin-top: 2px; }
 .rgt-pd-go { display: block; width: 100%; min-height: 46px; margin-top: 18px; border: 0; border-radius: 3px; background: #d0011b; color: #fff; font-size: 15px; cursor: pointer; }
 .rgt-pd-sheet :focus-visible { outline: 2px solid #d0011b; outline-offset: 2px; }
+
+/* ---------- chat dengan penjual ---------- */
+button.rgt-chat, button.rgt-cover-chat, button.rgt-pd-barico, .rgt-liveful button[data-open-chat] { border: 0; font: inherit; cursor: pointer; color: inherit; }
+button.rgt-cover-chat { width: 100%; text-align: left; background: transparent; }
+button.rgt-pd-barico { background: transparent; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body.rgt-chat-open { overflow: hidden; }
+/* Panel ditempel di <body> (di luar .rgt-app): variabel warna didefinisikan ulang; di atas Live mini & layar Live. */
+.rgt-chatbox { --rgt-accent: #ee4d2d; --rgt-muted: #666; --rgt-line: #ececec; --rgt-accent-text: color-mix(in srgb, var(--rgt-accent) 82%, #000);
+  position: fixed; inset: 0; z-index: 100002; display: flex; align-items: flex-end; justify-content: center;
+  font: 14px/1.4 Roboto, "Helvetica Neue", Arial, sans-serif; color: #222; }
+.rgt-chatbox[hidden] { display: none; }
+.rgt-chatbox-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.rgt-chatbox-panel { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: min(640px, 92vh); background: #fff; border-radius: 12px 12px 0 0; overflow: hidden; }
+@media (min-width: 700px) { .rgt-chatbox { align-items: center; } .rgt-chatbox-panel { border-radius: 12px; } }
+.rgt-chatbox-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--rgt-accent); color: #fff; }
+.rgt-chatbox-head button { width: 44px; height: 44px; margin: -10px -12px -10px 0; border: 0; background: transparent; color: #fff; font-size: 26px; cursor: pointer; }
+.rgt-chatbox-body { flex: 1; overflow-y: auto; padding: 12px; background: #f5f5f5; }
+.rgt-chatbox-intro { margin: 8px 0; color: var(--rgt-muted); font-size: 14px; list-style: none; text-align: center; }
+.rgt-chatmsgs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rgt-chatmsg { max-width: 82%; padding: 8px 10px; border-radius: 10px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+.rgt-chatmsg p { margin: 0; white-space: pre-wrap; }
+.rgt-chatmsg small { display: block; margin-top: 2px; font-size: 11px; color: var(--rgt-muted); text-align: right; }
+.rgt-chatmsg.is-me { align-self: flex-end; background: color-mix(in srgb, var(--rgt-accent) 14%, #fff); }
+.rgt-chatmsg.is-admin { align-self: flex-start; background: #fff; border: 1px solid var(--rgt-line); }
+.rgt-chat-prod { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; padding: 6px; background: #fff; border: 1px solid var(--rgt-line); border-radius: 8px; color: inherit; text-decoration: none; }
+.rgt-chat-prod img { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; }
+.rgt-chat-prod span { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.rgt-chat-prod b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 500; }
+.rgt-chat-prod small { color: var(--rgt-accent-text); font-size: 12px; }
+.rgt-chatbox-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rgt-line); background: #fff; }
+.rgt-chatbox-attach { display: flex; align-items: center; gap: 6px; }
+.rgt-chatbox-attach:empty { display: none; }
+.rgt-chatbox-attach .rgt-chat-prod { flex: 1; margin-bottom: 8px; }
+.rgt-chatbox-attach button { width: 44px; height: 44px; border: 0; background: transparent; font-size: 22px; color: var(--rgt-muted); cursor: pointer; }
+.rgt-chatbox-send { display: flex; gap: 8px; }
+.rgt-chatbox-send input, .rgt-chatbox-start input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--rgt-line); border-radius: 22px; font: inherit; font-size: 16px; }
+.rgt-chatbox-send button { min-width: 72px; min-height: 44px; border: 0; border-radius: 22px; background: var(--rgt-accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.rgt-chatbox-start { display: flex; flex-direction: column; gap: 10px; }
+.rgt-chatbox-start label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.rgt-chatbox-start input { border-radius: 8px; }
+.rgt-chatbox-start .rgt-btn { min-height: 44px; }
+.rgt-chatbox-err { margin: 6px 0 0; color: #b3261e; font-size: 13px; }
