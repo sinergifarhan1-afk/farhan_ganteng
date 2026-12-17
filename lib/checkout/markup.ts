@@ -21,8 +21,14 @@ export const CHECKOUT_HTML = `
     </button>
 
     <div class="rgcs-card rgcs-shop">
-      <div class="rgcs-shop-name"><span class="rgcs-badge">Official</span> Reglow Official</div>
+      <div class="rgcs-shop-name"><span class="rgcs-badge" data-rgcs-shopbadge>Mall</span> <span data-rgcs-shopname>Reglow Official</span></div>
       <div class="rgcs-products" data-rgcs-products></div>
+
+      <button type="button" class="rgcs-row-link rgcs-vtoko" data-rgcs-open="voucher" data-rgcs-vtoko hidden>
+        <span>Voucher Toko</span>
+        <span class="rgcs-vchips" data-rgcs-vtokochip></span>
+        <span class="rgcs-chev-s" aria-hidden="true">›</span>
+      </button>
 
       <label class="rgcs-row-link rgcs-note">
         <span>Pesan untuk Penjual</span>
@@ -60,10 +66,10 @@ export const CHECKOUT_HTML = `
       <div class="rgcs-detail-title">Rincian Pembayaran</div>
       <div class="rgcs-row"><span>Subtotal Pesanan</span><span data-rgcs-subtotal>Rp0</span></div>
       <div class="rgcs-row"><span>Subtotal Pengiriman</span><span data-rgcs-shipping>-</span></div>
-      <div class="rgcs-row" data-rgcs-vprodrow hidden><span>Voucher Diskon</span><span class="rgcs-accent" data-rgcs-vprod>-Rp0</span></div>
-      <div class="rgcs-row" data-rgcs-vshiprow hidden><span>Voucher Ongkir</span><span class="rgcs-accent" data-rgcs-vship>-Rp0</span></div>
       <div class="rgcs-row" data-rgcs-feerow hidden><span>Biaya Layanan</span><span data-rgcs-fee>Rp0</span></div>
-      <div class="rgcs-row" data-rgcs-saverow hidden><span>Total Diskon Produk</span><span class="rgcs-accent" data-rgcs-save>-Rp0</span></div>
+      <div class="rgcs-row" data-rgcs-saverow hidden><span>Diskon Produk</span><span class="rgcs-accent" data-rgcs-save>-Rp0</span></div>
+      <div class="rgcs-row" data-rgcs-vshiprow hidden><span>Total Diskon Pengiriman</span><span class="rgcs-accent" data-rgcs-vship>-Rp0</span></div>
+      <div class="rgcs-row" data-rgcs-vprodrow hidden><span>Voucher Diskon</span><span class="rgcs-accent" data-rgcs-vprod>-Rp0</span></div>
       <div class="rgcs-row rgcs-row-total"><span>Total Pembayaran</span><span data-rgcs-grand>Rp0</span></div>
     </div>
 

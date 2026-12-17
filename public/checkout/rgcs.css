@@ -290,3 +290,9 @@ body.rgcs-lock { overflow: hidden; }
 .rgcs-remember input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: #ee4d2d; }
 .rgcs-forget { margin: 4px 0 0; padding: 6px 0; border: 0; background: none; color: #b32d2e; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .rgcs-forget[hidden] { display: none; }
+
+/* Tata letak ala marketplace: Voucher Toko di kartu toko, potongan ongkir di opsi terpilih. */
+.rgcs-badge[hidden] { display: none; }
+.rgcs-vtoko { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; gap: 8px; }
+.rgcs-vtoko > span:first-child { flex: 1; }
+.rgcs-shipopt-cost s { color: #999; font-size: 12px; margin-right: 2px; }
