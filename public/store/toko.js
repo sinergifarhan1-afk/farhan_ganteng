@@ -205,13 +205,60 @@
   function stars(r) { return r ? '<span class="rgt-star">★</span> ' + Number(r).toFixed(1).replace('.', ',') : ''; }
 
   var toastTimer;
-  function toast(msg) {
+  function toast(msg, ok) {
     var t = document.getElementById('rgt-toast');
     if (!t) { t = document.createElement('div'); t.id = 'rgt-toast'; t.className = 'rgt-toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.appendChild(t); }
-    t.textContent = msg;
+    t.classList.toggle('rgt-toast--ok', !!ok);
+    if (ok) t.innerHTML = '<span class="rgt-toast-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>' + esc(msg) + '</span>';
+    else t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, ok ? 1500 : 2200);
+  }
+
+  // Setelah masuk keranjang (seperti Shopee): foto produk terbang melengkung ke ikon keranjang, ikon memantul,
+  // lalu kotak "Dimasukkan ke Keranjang" dengan centang.
+  function visibleBox(el) {
+    if (!el) return null;
+    var b = el.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 && b.bottom > 0 && b.top < window.innerHeight ? b : null;
+  }
+  function cartTarget() {
+    var scope = liveFull || app;
+    var list = scope.querySelectorAll('.rgt-lsheet-cart, .rgt-cart-btn');
+    for (var i = 0; i < list.length; i++) { if (visibleBox(list[i])) return list[i]; }
+    return null;
+  }
+  function flyToCart(p, variant, fromEl) {
+    var to = cartTarget();
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!to || reduce || !document.body.animate) return;
+    var gallery = !liveFull && app.querySelector('.rgt-gallery');
+    var from = visibleBox(gallery) || visibleBox(fromEl);
+    var end = visibleBox(to);
+    if (!from || !end) return;
+    var size = 72;
+    var x0 = from.left + from.width / 2 - size / 2, y0 = from.top + Math.min(from.height, window.innerHeight) / 2 - size / 2;
+    var x1 = end.left + end.width / 2 - size / 2, y1 = end.top + end.height / 2 - size / 2;
+    var src = (p.variants && p.variants[variant] && p.variants[variant].image) || img(p);
+    var f = document.createElement('img');
+    f.className = 'rgt-fly'; f.src = src; f.alt = '';
+    f.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + size + 'px;height:' + size + 'px';
+    document.body.appendChild(f);
+    var dx = x1 - x0, dy = y1 - y0;
+    var a = f.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 0.95 },
+      { transform: 'translate(' + dx * 0.35 + 'px,' + (dy * 0.55 - 40) + 'px) scale(.7)', opacity: 0.85, offset: 0.45 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.22)', opacity: 0.35 }
+    ], { duration: 750, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' });
+    a.onfinish = function () {
+      f.remove();
+      try { to.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 280, easing: 'ease-out' }); } catch (e) { /* abaikan */ }
+    };
+  }
+  function cartAdded(p, variant, fromEl) {
+    flyToCart(p, variant, fromEl);
+    toast('Dimasukkan ke Keranjang', true);
   }
 
   // Pelacak toko (rgtrack.js): semua Pixel Meta + TikTok + log perilaku di dashboard admin.
@@ -1104,7 +1151,8 @@
           return;
         }
         if (addToCart(p, quick.variant, quick.qty) !== false) {
-          closeQuick(); refreshLiveCounts(); toast('Ditambahkan ke keranjang');
+          var qv = quick.variant;
+          closeQuick(); refreshLiveCounts(); cartAdded(p, qv, go);
         }
       }
     });
@@ -1338,7 +1386,7 @@
     var p = bySlug[detailState.slug];
     if (!p) return;
     if (mode === 'cart' && !(p.variants && p.variants.length)) {
-      if (addToCart(p, 0, 1) !== false) toast('Dimasukkan ke Keranjang');
+      if (addToCart(p, 0, 1) !== false) cartAdded(p, 0);
       return;
     }
     pdMode = mode;
@@ -1417,7 +1465,7 @@
       }
       if (addToCart(p, detailState.variant, detailState.qty) === false) return;
       closePdSheet();
-      toast('Dimasukkan ke Keranjang');
+      cartAdded(p, detailState.variant);
     }
   }
 
@@ -2131,7 +2179,7 @@
         saveCart();
         location.hash = '#/keranjang';
       } else {
-        toast('Berhasil ditambahkan ke keranjang');
+        cartAdded(sp, detailState.variant, t);
       }
       return;
     }

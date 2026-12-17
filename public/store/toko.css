@@ -1377,3 +1377,10 @@ body.rgt-chat-open { overflow: hidden; }
 .rgt-chatbox-start input { border-radius: 8px; }
 .rgt-chatbox-start .rgt-btn { min-height: 44px; }
 .rgt-chatbox-err { margin: 6px 0 0; color: #b3261e; font-size: 13px; }
+
+/* Animasi masuk keranjang (seperti Shopee) */
+.rgt-fly { position: fixed; z-index: 100004; object-fit: cover; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.18); pointer-events: none; will-change: transform, opacity; }
+.rgt-toast--ok { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 190px; padding: 20px 22px 16px; }
+.rgt-toast-ic { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #000; }
+.rgt-toast-ic svg { width: 26px; height: 26px; }
+.rgt-toast { z-index: 100005; }
