@@ -71,6 +71,53 @@ export function snapBody(order: OrderRow, o: SnapOptions) {
   return body;
 }
 
+/** Metode Virtual Account yang dibayar lewat Core API, supaya nomor VA tampil di halaman toko sendiri. */
+export const VA_METHODS: Record<string, { bank: string; label: string }> = {
+  bca_va: { bank: "bca", label: "Bank BCA" },
+  bni_va: { bank: "bni", label: "Bank BNI" },
+  bri_va: { bank: "bri", label: "Bank BRI" },
+  permata_va: { bank: "permata", label: "Bank Permata" },
+  cimb_va: { bank: "cimb", label: "Bank CIMB Niaga" },
+  echannel: { bank: "mandiri", label: "Bank Mandiri" },
+};
+
+export interface VaInfo { type: "va"; method: string; bank: string; label: string; number: string; biller_code: string; expires_at: string }
+
+/** Body /v2/charge untuk VA (bank_transfer) atau Mandiri Bill (echannel). Item & customer sama dengan Snap. */
+export function chargeBody(order: OrderRow, method: string, expiryMinutes: number) {
+  const va = VA_METHODS[method];
+  if (!va) throw new MidtransError(`Metode ${method} bukan Virtual Account`, 400);
+  const { transaction_details, item_details, customer_details } = snapBody(order, { expiryMinutes, enabledPayments: "", onlyPayment: "", finishUrl: "" });
+  const base = {
+    transaction_details, item_details, customer_details,
+    custom_expiry: { expiry_duration: Math.max(15, Math.trunc(Number(expiryMinutes) || 0)), unit: "minute" },
+  };
+  return method === "echannel"
+    ? { ...base, payment_type: "echannel", echannel: { bill_info1: "Pembayaran", bill_info2: order.order_code.slice(0, 18) } }
+    : { ...base, payment_type: "bank_transfer", bank_transfer: { bank: va.bank } };
+}
+
+/** "2026-12-18 09:39:00" (WIB, dari Midtrans) -> ISO. Tidak ada: sekarang + masa berlaku. */
+function expiryIso(v: unknown, now: Date, minutes: number): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(String(v ?? ""));
+  const t = m ? Date.parse(`${m[1]}T${m[2]}+07:00`) : NaN;
+  return new Date(Number.isNaN(t) ? now.getTime() + minutes * 60_000 : t).toISOString();
+}
+
+/** Respons /v2/charge -> info VA. null bila nomor VA tidak ada. */
+export function parseCharge(method: string, d: Record<string, unknown>, now: Date, expiryMinutes: number): VaInfo | null {
+  const va = VA_METHODS[method];
+  if (!va) return null;
+  const list = Array.isArray(d.va_numbers) ? (d.va_numbers as { va_number?: unknown }[]) : [];
+  const number = String(list[0]?.va_number ?? d.permata_va_number ?? d.bill_key ?? "").trim();
+  if (!number) return null;
+  return {
+    type: "va", method, bank: va.bank, label: va.label, number,
+    biller_code: String(d.biller_code ?? "").trim(),
+    expires_at: expiryIso(d.expiry_time, now, Math.max(15, Math.trunc(Number(expiryMinutes) || 0))),
+  };
+}
+
 /** signature_key = SHA512(order_id + status_code + gross_amount + ServerKey). */
 export function verifySignature(p: Record<string, unknown>, serverKey: string): boolean {
   if (!serverKey || !p.signature_key || p.order_id === undefined || p.status_code === undefined || p.gross_amount === undefined) return false;
@@ -97,6 +144,8 @@ export class MidtransError extends Error {
 
 export interface MidtransClient {
   createSnap(order: OrderRow, onlyPayment: string, o: { expiryMinutes: number; enabledPayments: string }): Promise<{ token: string; redirect_url: string }>;
+  /** Buat VA lewat Core API. Opsional: tanpa ini (atau bila gagal) checkout memakai Snap. */
+  chargeVa?(order: OrderRow, method: string, o: { expiryMinutes: number }): Promise<VaInfo>;
   getStatus(orderCode: string): Promise<Record<string, unknown>>;
 }
 
@@ -130,6 +179,28 @@ export function midtrans({ serverKey, production, siteUrl, fetch: f = globalThis
         throw new MidtransError(data.error_messages?.length ? data.error_messages.join("; ") : `Midtrans error (HTTP ${res.status})`, res.status);
       }
       return { token: data.token, redirect_url: data.redirect_url ?? "" };
+    },
+
+    async chargeVa(order, method, o) {
+      const body = chargeBody(order, method, o.expiryMinutes);
+      let res: Response;
+      try {
+        res = await f(`${apiBase}/v2/charge`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json", "Content-Type": "application/json", Authorization: auth,
+            "X-Append-Notification": `${siteUrl}/api/checkout/midtrans-notify`,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch {
+        throw new MidtransError("Midtrans tidak bisa dihubungi.");
+      }
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const info = String(data.status_code ?? "") === "201" ? parseCharge(method, data, new Date(), o.expiryMinutes) : null;
+      if (!info) throw new MidtransError(String(data.status_message ?? `Midtrans error (HTTP ${res.status})`), res.status || 502);
+      return info;
     },
 
     async getStatus(code) {

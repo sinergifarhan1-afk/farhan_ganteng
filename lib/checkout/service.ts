@@ -5,9 +5,9 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
 import type { CheckoutSecrets, CheckoutSettings } from "./config";
-import { enabledMethods, mapStatus, PAY_METHODS, verifySignature, type MidtransClient } from "./midtrans";
+import { enabledMethods, mapStatus, PAY_METHODS, VA_METHODS, verifySignature, type MidtransClient } from "./midtrans";
 import {
-  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
+  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, savePaymentInfo, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
 } from "./orders";
 import {
   buildLines, normalizePhone, packageFromLines, pricing, productVouchers, shipVouchers, type CheckoutProduct,
@@ -164,6 +164,20 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     return ok({ cod: true, order_code: order.order_code, total: price.total });
   }
 
+  // Transfer bank (VA): nomor VA dibuat langsung (Core API) dan ditampilkan di halaman pembayaran toko.
+  // Gagal (mis. Core API belum aktif di akun Midtrans): lanjut memakai Snap seperti biasa.
+  if (VA_METHODS[method] && d.midtrans.chargeVa) {
+    try {
+      const va = await d.midtrans.chargeVa(order, method, { expiryMinutes: d.settings.midtrans_expiry_minutes });
+      await savePaymentInfo(d.db, order.id, va);
+      queueCapi(d, order.id, ["InitiateCheckout"]);
+      await addLog(d.db, order.id, `Order dibuat, menunggu transfer ${va.label} (VA ${va.number}).`, now);
+      return ok({ order_code: order.order_code, total: price.total, payment: va });
+    } catch (e) {
+      await addLog(d.db, order.id, `VA Core API gagal (${e instanceof Error ? e.message : "error"}), memakai Snap.`, now);
+    }
+  }
+
   let snap;
   try {
     snap = await d.midtrans.createSnap(order, method, { expiryMinutes: d.settings.midtrans_expiry_minutes, enabledPayments: d.settings.midtrans_enabled_payments });
@@ -199,6 +213,12 @@ function orderPixelIds(d: CheckoutDeps, order: OrderRow): string[] {
   return (d.pixels ?? []).filter((p) => !keys.length || keys.includes(p.key)).map((p) => p.pixel_id);
 }
 
+/** Info VA tersimpan di order (null bila bukan VA / kolom belum ada). */
+function vaInfo(order: OrderRow): Record<string, unknown> | null {
+  const p = order.payment_info;
+  return p && typeof p === "object" && p.type === "va" && p.number ? p : null;
+}
+
 export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply> {
   let order = await getOrderByCode(d.db, oneLine(code, 50));
   if (!order) return fail("Order tidak ditemukan.", 404);
@@ -206,7 +226,8 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
 
   // Masih menunggu pembayaran online: cek langsung ke Midtrans, maks. 1x per 10 detik per order,
   // supaya halaman terima kasih tetap ter-update walau notifikasi terlambat.
-  if (order.payment_status === "pending" && order.snap_token) {
+  const va = vaInfo(order);
+  if (order.payment_status === "pending" && (order.snap_token || va)) {
     const [claim] = await d.db.query<{ id: number }>(
       "update orders set last_polled_at = $2 where id = $1 and (last_polled_at is null or last_polled_at <= $3) returning id",
       [order.id, now.toISOString(), new Date(now.getTime() - 10_000).toISOString()],
@@ -231,6 +252,7 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
     payment_status: order.payment_status,
     payment_label: payLabel(order.payment_type),
     snap_token: order.payment_status === "pending" ? order.snap_token : "",
+    payment: order.payment_status === "pending" ? va : null,
     resi: order.resi,
     courier: order.courier_label,
     shipping_status: order.shipping_status,

@@ -4,6 +4,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { wrap } from "@/lib/db/server";
 import { getSetting, getSettings, putSetting } from "@/lib/settings";
 import { queryLeads, saveLead } from "@/lib/checkout/leads";
+import { savePaymentInfo } from "@/lib/checkout/orders";
 import { createTestDb } from "./harness";
 
 // Driver produksi (postgres.js) lewat protokol Postgres sungguhan: jsonb harus tidak ter-encode ganda.
@@ -55,4 +56,12 @@ test("migrasi 000011 memperbaiki items/utm yang tersimpan sebagai string JSON", 
   await sql.unsafe(readFileSync("supabase/migrations/20261216000011_perbaiki_jsonb_leads.sql", "utf8"));
   const rows = await db.query<{ i: string; u: string }>("select jsonb_typeof(items) i, jsonb_typeof(utm) u from checkout_leads");
   expect(rows.every((r) => r.i === "array" && r.u === "object")).toBe(true);
+});
+
+test("info VA tersimpan sebagai objek jsonb lewat postgres.js", async () => {
+  const db = wrap(sql);
+  const [o] = await db.query<{ id: number }>("insert into orders (order_code, customer_name, customer_phone, address, district_code) values ('RGO-VA-1','A','081','x','1') returning id");
+  await savePaymentInfo(db, Number(o.id), { type: "va", number: "126089" });
+  const [r] = await db.query<{ t: string; n: string }>("select jsonb_typeof(payment_info) t, payment_info->>'number' n from orders where id = $1", [o.id]);
+  expect(r).toEqual({ t: "object", n: "126089" });
 });

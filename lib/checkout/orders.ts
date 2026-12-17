@@ -41,6 +41,8 @@ export interface OrderRow extends NewOrder {
   log: string;
   last_polled_at: Date | null;
   ship_claimed_at: Date | null;
+  /** Info VA (Core API). Kolom bisa belum ada di server lama: undefined. */
+  payment_info?: Record<string, unknown> | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -129,6 +131,16 @@ export async function updateOrder(db: Db, id: number, patch: OrderPatch): Promis
     `update orders set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")}, updated_at = now() where id = $1`,
     [id, ...keys.map((k) => (patch as Record<string, unknown>)[k])],
   );
+}
+
+let paymentInfoReady = false;
+/** Simpan info pembayaran (nomor VA dll.). Kolom dibuat otomatis bila server belum menjalankan migrasi 20261217000002. */
+export async function savePaymentInfo(db: Db, id: number, info: object): Promise<void> {
+  if (!paymentInfoReady) {
+    await db.query("alter table orders add column if not exists payment_info jsonb not null default '{}'");
+    paymentInfoReady = true;
+  }
+  await db.query("update orders set payment_info = $2::text::jsonb, updated_at = now() where id = $1", [id, JSON.stringify(info)]);
 }
 
 export async function addLog(db: Db, id: number, message: string, now: Date = new Date()): Promise<void> {
