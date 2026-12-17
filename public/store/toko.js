@@ -2470,36 +2470,65 @@
     var d = new Date(iso);
     return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
   }
-  function chatProductCard(slug, price) {
+  // Kartu produk di dalam chat (seperti Shopee): foto, nama, COD, rating, harga, tombol keranjang + beli.
+  function chatPriceHtml(p) {
+    var price = showPrice(p, 0), pct = discountPct(p, price, strikePrice(p, 0));
+    return '<span class="rgt-cf-price">' + rp(price) + (pct ? '<em>-' + pct + '%</em>' : '') + (pvActive(p, 0) ? '<i class="rgt-cf-vic" aria-label="Harga dengan voucher">' + I.ticket + '</i>' : '') + '</span>';
+  }
+  function chatProductCard(slug) {
     var p = bySlug[slug];
     if (!p) return '';
-    return '<a class="rgt-chat-prod" href="#/p/' + encodeURIComponent(p.slug) + '"><img src="' + esc(img(p)) + '" alt=""><span><b>' + esc(p.name) + '</b><small>' + rp(price || showPrice(p, 0)) + '</small></span></a>';
+    var withV = pvActive(p, 0);
+    return '<div class="rgt-cf-card"><a class="rgt-cf-cardtop rgt-chat-prod" href="#/p/' + encodeURIComponent(p.slug) + '">' +
+      '<span class="rgt-cf-cardimg"><img src="' + esc(img(p)) + '" alt="" loading="lazy">' + (p.sold ? '<small>' + shortNum(p.sold) + ' terjual</small>' : '') + '</span>' +
+      '<span class="rgt-cf-cardinfo"><b>' + esc(p.name) + '</b><span class="rgt-cf-cod">COD</span>' +
+      '<span class="rgt-cf-meta"><i>' + I.truck + '&lt; 2 Hari</i>' + (p.rating ? '<i><span class="rgt-star">★</span>' + Number(p.rating).toFixed(1) + '</i>' : '') + '</span>' +
+      chatPriceHtml(p) + '</span></a>' +
+      '<div class="rgt-cf-cardbtns"><button type="button" class="rgt-cf-cartbtn" data-chat-cart="' + esc(p.slug) + '" aria-label="Masukkan keranjang">' + I.cart + '</button>' +
+      '<button type="button" class="rgt-cf-buybtn" data-chat-buy="' + esc(p.slug) + '">' + (withV ? 'Beli dengan Voucher' : 'Beli Sekarang') + '</button></div></div>';
   }
+  function chatPinned() {
+    var p = bySlug[chat.pin];
+    if (!p) return '';
+    return '<div class="rgt-cf-pin"><a class="rgt-chat-prod" href="#/p/' + encodeURIComponent(p.slug) + '"><img src="' + esc(img(p)) + '" alt=""></a>' +
+      '<div class="rgt-cf-pininfo"><b>' + esc(p.name) + '</b>' + chatPriceHtml(p) + '</div>' +
+      '<div class="rgt-cf-pinbtns"><button type="button" class="rgt-cf-cartbtn" data-chat-cart="' + esc(p.slug) + '" aria-label="Masukkan keranjang">' + I.cart + '</button>' +
+      '<button type="button" class="rgt-cf-buybtn" data-chat-buy="' + esc(p.slug) + '">Beli Sekarang</button></div></div>';
+  }
+  var TICKS = '<svg class="rgt-cf-ticks" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 9l4 4 8-9M9 12l1 1 8-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function chatRender() {
     var box = chat.el;
     if (!box) return;
+    var pin = box.querySelector('[data-chat-pin]');
+    pin.innerHTML = chatPinned();
+    pin.hidden = !chat.pin || !bySlug[chat.pin];
     var body = box.querySelector('.rgt-chatbox-body'), foot = box.querySelector('.rgt-chatbox-foot');
     if (!chat.token) {
-      body.innerHTML = '<p class="rgt-chatbox-intro">Hai! Isi nama dan nomor WhatsApp kamu dulu ya, supaya admin bisa membalas.</p>';
-      foot.innerHTML = '<form class="rgt-chatbox-start" data-chat-start>' +
+      body.innerHTML = '<div class="rgt-cf-gate"><p>Hai! Isi nama dan nomor WhatsApp kamu dulu ya, supaya admin bisa membalas.</p>' +
+        '<form class="rgt-chatbox-start" data-chat-start>' +
         '<label>Nama<input name="name" autocomplete="name" maxlength="60" required></label>' +
         '<label>Nomor WhatsApp<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx" required></label>' +
-        '<p class="rgt-chatbox-err" role="alert" hidden></p><button type="submit" class="rgt-btn">Mulai Chat</button></form>';
+        '<p class="rgt-chatbox-err" role="alert" hidden></p><button type="submit" class="rgt-cf-startbtn">Mulai Chat</button></form></div>';
+      foot.innerHTML = '';
       return;
     }
     var list = chat.msgs.length ? chat.msgs.map(function (m) {
-      return '<li class="rgt-chatmsg ' + (m.from === 'admin' ? 'is-admin' : 'is-me') + '">' +
-        (m.product ? chatProductCard(m.product.slug, m.product.price) : '') +
-        '<p>' + esc(m.text) + '</p><small>' + chatTime(m.at) + '</small></li>';
-    }).join('') : '<li class="rgt-chatbox-intro">Tulis pertanyaanmu, admin akan membalas di sini.</li>';
-    body.innerHTML = '<ul class="rgt-chatmsgs" aria-live="polite">' + list + '</ul>';
+      var me = m.from !== 'admin';
+      return (m.product && bySlug[m.product.slug] ? '<li class="rgt-cf-row ' + (me ? 'is-me' : 'is-admin') + '">' + chatProductCard(m.product.slug) + '</li>' : '') +
+        '<li class="rgt-cf-row ' + (me ? 'is-me' : 'is-admin') + '"><div class="rgt-cf-bubble"><p>' + esc(m.text) + '</p>' +
+        (me ? '' : '<span class="rgt-cf-by">Dikirim oleh Admin Toko</span>') +
+        '<small>' + chatTime(m.at) + (me ? TICKS : '') + '</small></div></li>';
+    }).join('') : '<li class="rgt-cf-hint">Tulis pertanyaanmu, admin akan membalas di sini.</li>';
+    body.innerHTML = '<ul class="rgt-cf-list" aria-live="polite">' + list + '</ul>';
     if (!foot.querySelector('[data-chat-send]')) {
-      foot.innerHTML = '<div class="rgt-chatbox-attach" data-chat-attach></div><form class="rgt-chatbox-send" data-chat-send>' +
-        '<label class="sr-only" for="rgt-chat-input">Tulis pesan</label><input id="rgt-chat-input" maxlength="1000" placeholder="Tulis pesan..." autocomplete="off">' +
-        '<button type="submit" aria-label="Kirim">Kirim</button></form><p class="rgt-chatbox-err" role="alert" hidden></p>';
+      foot.innerHTML = '<div class="rgt-cf-attach" data-chat-attach></div><p class="rgt-chatbox-err" role="alert" hidden></p><form class="rgt-cf-send" data-chat-send>' +
+        '<label class="sr-only" for="rgt-chat-input">Tulis pesan</label><input id="rgt-chat-input" maxlength="1000" placeholder="Tulis Pesan..." autocomplete="off">' +
+        '<button type="submit" aria-label="Kirim">' + I.send + '</button></form>';
     }
     var att = foot.querySelector('[data-chat-attach]');
-    att.innerHTML = chat.product ? chatProductCard(chat.product) + '<button type="button" data-chat-unattach aria-label="Jangan lampirkan produk">&times;</button>' : '';
+    var ap = bySlug[chat.product];
+    att.innerHTML = ap ? '<img src="' + esc(img(ap)) + '" alt=""><span>Tanya tentang <b>' + esc(ap.name) + '</b></span><button type="button" data-chat-unattach aria-label="Jangan lampirkan produk">&times;</button>' : '';
+    att.hidden = !ap;
     body.scrollTop = body.scrollHeight;
   }
   function chatErr(text) {
@@ -2519,13 +2548,17 @@
   function openChat(productSlug) {
     if (!chat.el) {
       chat.el = document.createElement('div');
-      chat.el.className = 'rgt-chatbox';
+      chat.el.className = 'rgt-chatbox rgt-cf';
       chat.el.setAttribute('role', 'dialog');
       chat.el.setAttribute('aria-modal', 'true');
       chat.el.setAttribute('aria-label', 'Chat dengan penjual');
-      chat.el.innerHTML = '<div class="rgt-chatbox-scrim" data-chat-close></div><div class="rgt-chatbox-panel">' +
-        '<div class="rgt-chatbox-head"><b>' + esc(D.store.name || 'Chat Penjual') + '</b><button type="button" data-chat-close aria-label="Tutup chat">&times;</button></div>' +
-        '<div class="rgt-chatbox-body"></div><div class="rgt-chatbox-foot"></div></div>';
+      var logo = D.store.logo ? '<img src="' + esc(D.store.logo) + '" alt="">' : '<span>' + esc((D.store.name || 'R').charAt(0)) + '</span>';
+      chat.el.innerHTML = '<div class="rgt-cf-head"><button type="button" class="rgt-cf-back" data-chat-close aria-label="Kembali">' + I.back + '</button>' +
+        '<span class="rgt-cf-ava">' + logo + '<i data-chat-live hidden>LIVE</i></span>' +
+        '<span class="rgt-cf-title"><b>' + esc(D.store.name || 'Chat Penjual') + '</b><small><i class="rgt-cf-dot"></i>Online</small></span>' +
+        '<button type="button" class="rgt-cf-shop" data-chat-shop aria-label="Kunjungi toko">' + I.bag + '</button></div>' +
+        '<div class="rgt-cf-pinwrap" data-chat-pin hidden></div>' +
+        '<div class="rgt-chatbox-body rgt-cf-body"></div><div class="rgt-chatbox-foot rgt-cf-foot"></div>';
       chat.el.style.setProperty('--rgt-accent', getComputedStyle(app).getPropertyValue('--rgt-accent') || '#ee4d2d');
       document.body.appendChild(chat.el);
       chat.el.addEventListener('click', onChatClick);
@@ -2533,8 +2566,13 @@
       chat.el.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeChat(); });
     }
     chat.product = productSlug && bySlug[productSlug] ? productSlug : '';
+    chat.pin = chat.product;
+    var lv = chat.el.querySelector('[data-chat-live]');
+    if (lv) lv.hidden = !liveNow;
     chat.el.hidden = false;
     document.body.classList.add('rgt-chat-open');
+    // Tombol/gestur "kembali" HP menutup chat, bukan meninggalkan halaman.
+    try { if (!(history.state && history.state.rgtChat)) history.pushState({ rgtChat: 1 }, '', location.href); } catch (e) { /* abaikan */ }
     chatRender();
     chatPoll();
     clearInterval(chat.timer);
@@ -2542,8 +2580,9 @@
     var f = chat.el.querySelector('input');
     if (f) setTimeout(function () { f.focus(); }, 50);
   }
-  function closeChat() {
-    if (!chat.el) return;
+  function closeChat(fromHistory) {
+    if (!chat.el || chat.el.hidden) return;
+    if (!fromHistory && history.state && history.state.rgtChat) { history.back(); return; }
     chat.el.hidden = true;
     document.body.classList.remove('rgt-chat-open');
     clearInterval(chat.timer);
@@ -2551,7 +2590,23 @@
   function onChatClick(e) {
     if (e.target.closest('[data-chat-close]')) { closeChat(); return; }
     if (e.target.closest('[data-chat-unattach]')) { chat.product = ''; chatRender(); return; }
-    if (e.target.closest('.rgt-chat-prod')) closeChat();
+    if (e.target.closest('[data-chat-shop]')) { closeChat(true); location.hash = '#/'; return; }
+    var cb = e.target.closest('[data-chat-cart]');
+    if (cb) {
+      var cp = bySlug[cb.getAttribute('data-chat-cart')];
+      if (cp && addToCart(cp, firstVariant(cp), 1) !== false) toast('Dimasukkan ke Keranjang', true);
+      return;
+    }
+    var bb = e.target.closest('[data-chat-buy]');
+    if (bb) {
+      var bp = bySlug[bb.getAttribute('data-chat-buy')];
+      if (!bp) return;
+      var fv = firstVariant(bp), vv = bp.variants && bp.variants[fv];
+      var tp = productParams(bp, fv, 1); tp._source = 'chat'; track('AddToCart', tp);
+      checkout([{ slug: bp.slug, variant: fv, vname: vv ? vv.name : '', qty: 1, on: true }], true);
+      return;
+    }
+    if (e.target.closest('.rgt-chat-prod')) closeChat(true);
   }
   function onChatSubmit(e) {
     e.preventDefault();
@@ -2586,6 +2641,7 @@
       });
     }
   }
+  window.addEventListener('popstate', function () { if (chat.el && !chat.el.hidden) closeChat(true); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-open-chat]');
     if (!b) return;
