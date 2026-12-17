@@ -38,3 +38,34 @@
   border: 1px solid #ddd; background: #fff; color: var(--rgcs-ink) !important; text-decoration: none !important; font-size: 15px;
 }
 .rgct-wa { background: #25d366; border-color: #25d366; color: #fff !important; font-weight: 600; }
+
+/* Halaman pembayaran Virtual Account & Pembayaran Tertunda (ala marketplace) */
+.rgct-red { color: #d0011b; }
+.rgct-pay .rgcs-card { margin-bottom: 10px; }
+.rgct-pay-rows { padding: 0 16px; }
+.rgct-pay-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; font-size: 14px; }
+.rgct-pay-row + .rgct-pay-row { border-top: 1px solid #eee; }
+.rgct-pay-due { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.rgct-pay-due small { color: #555; font-size: 12px; }
+.rgct-pay-bankname { font-size: 15px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
+.rgct-pay-field { padding: 12px 0 0; }
+.rgct-pay-field small { color: #757575; font-size: 12px; }
+.rgct-pay-field div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rgct-va { color: #d0011b; font-size: 20px; font-weight: 500; letter-spacing: .5px; }
+.rgct-pay-bank .rgct-copy { color: #26aa99; background: none; border: 0; font-size: 13px; min-height: 40px; padding: 0 6px; cursor: pointer; }
+.rgct-pay-note { margin: 12px 0 0; color: #757575; font-size: 12px; }
+.rgct-guides { padding: 0 16px; }
+.rgct-guide { border-top: 1px solid #eee; }
+.rgct-guide:first-child { border-top: 0; }
+.rgct-guide summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-size: 14px; cursor: pointer; list-style: none; }
+.rgct-guide summary::-webkit-details-marker { display: none; }
+.rgct-guide summary::after { content: ""; width: 8px; height: 8px; border-right: 1.5px solid #555; border-bottom: 1.5px solid #555; transform: rotate(45deg); margin-right: 4px; }
+.rgct-guide[open] summary::after { transform: rotate(-135deg); }
+.rgct-guide ol { margin: 0 0 14px; padding-left: 20px; color: #555; font-size: 13px; line-height: 1.6; }
+.rgct-pay-ok { padding: 6px 0 24px; }
+.rgct-pend { background: linear-gradient(180deg, #f53d2d, #ff6633); color: #fff; padding: 22px 16px 18px; margin: -1px 0 10px; text-align: center; }
+.rgct-pend-title { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 500; }
+.rgct-pend-title span { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #f53d2d; font-weight: 700; font-size: 15px; }
+.rgct-pend p { margin: 10px 0 16px; font-size: 13px; }
+.rgct-pend-btns { display: flex; gap: 10px; }
+.rgct-pend-btns a, .rgct-pend-btns button { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; border: 1px solid #fff; border-radius: 3px; background: none; color: #fff; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }

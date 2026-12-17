@@ -297,3 +297,31 @@ describe("Meta CAPI dari alur order", () => {
     expect((await getOrderByCode(db, String(r.body.order_code)))!.log).toContain("Meta CAPI Purchase GAGAL ke Pixel bca: graph down");
   });
 });
+
+describe("transfer bank (VA) lewat Core API", () => {
+  const va = { type: "va" as const, method: "bca_va", bank: "bca", label: "Bank BCA", number: "12608956132628", biller_code: "", expires_at: "2026-12-18T02:39:00.000Z" };
+  it("VA dibuat langsung, disimpan, dan tampil di status selama menunggu", async () => {
+    const d = deps();
+    d.midtrans.chargeVa = vi.fn(async () => va);
+    const r = await placeOrder(d, body({ payment_method: "bca_va" }));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ payment: va, total: 175000 });
+    expect(d.midtrans.createSnap).not.toHaveBeenCalled();
+    const st = await orderStatus(d, String(r.body.order_code));
+    expect(st.body).toMatchObject({ payment_status: "pending", payment: va, snap_token: "" });
+    expect(d.midtrans.getStatus).toHaveBeenCalled();
+  });
+  it("Core API gagal: otomatis memakai Snap", async () => {
+    const d = deps();
+    d.midtrans.chargeVa = vi.fn(async () => { throw new Error("Payment channel is not activated."); });
+    const r = await placeOrder(d, body({ payment_method: "bca_va" }));
+    expect(r.body).toMatchObject({ token: "snap-tok" });
+    expect((await getOrderByCode(db, String(r.body.order_code)))?.log).toContain("memakai Snap");
+  });
+  it("metode non-VA tetap Snap", async () => {
+    const d = deps();
+    d.midtrans.chargeVa = vi.fn();
+    await placeOrder(d, body({ payment_method: "gopay" }));
+    expect(d.midtrans.chargeVa).not.toHaveBeenCalled();
+  });
+});

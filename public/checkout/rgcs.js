@@ -846,10 +846,17 @@
       });
     }
 
-    Promise.all([api('/order', { method: 'POST', body: body }), loadSnap()]).then(function (res) {
-      trackOrderCreated(res[0]);
-      state.pending = res[0];
-      openSnap(res[0]);
+    // Snap dimuat bersamaan supaya cepat; kalau server membuat VA langsung, Snap tidak dipakai.
+    var snapReady = loadSnap().catch(function (e) { return e; });
+    api('/order', { method: 'POST', body: body }).then(function (res) {
+      trackOrderCreated(res);
+      // Transfer bank (VA): nomor VA tampil di halaman pembayaran toko.
+      if (res.payment && res.payment.number) return finish(res, 'pending');
+      return snapReady.then(function (err) {
+        if (err instanceof Error) throw err;
+        state.pending = res;
+        openSnap(res);
+      });
     }).catch(function (e2) {
       setBusy(false);
       if (e2.status === 409) loadRates();

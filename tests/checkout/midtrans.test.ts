@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { enabledMethods, mapStatus, midtrans, snapBody, snapJsUrl, verifySignature, PAY_METHODS } from "@/lib/checkout/midtrans";
+import { chargeBody, enabledMethods, mapStatus, midtrans, parseCharge, snapBody, snapJsUrl, verifySignature, PAY_METHODS } from "@/lib/checkout/midtrans";
 import { CHECKOUT_DEFAULTS } from "@/lib/checkout/config";
 import type { OrderRow } from "@/lib/checkout/orders";
 
@@ -80,5 +80,41 @@ describe("klien", () => {
     const m = midtrans({ serverKey: "SK", production: false, siteUrl: "x", fetch: f });
     expect(await m.getStatus("RGI-1")).toEqual({ transaction_status: "settlement" });
     expect(calls[0]).toBe("https://api.sandbox.midtrans.com/v2/RGI-1/status");
+  });
+});
+
+describe("Virtual Account (Core API)", () => {
+  const now = new Date("2026-12-17T02:39:00Z");
+  it("chargeBody: bank_transfer untuk BCA, echannel untuk Mandiri, item sama dengan Snap", () => {
+    const b = chargeBody(order, "bca_va", 1440) as Record<string, unknown>;
+    expect(b.payment_type).toBe("bank_transfer");
+    expect(b.bank_transfer).toEqual({ bank: "bca" });
+    expect(b.custom_expiry).toEqual({ expiry_duration: 1440, unit: "minute" });
+    expect(b.item_details).toEqual(snapBody(order, { expiryMinutes: 1440, enabledPayments: "", onlyPayment: "", finishUrl: "" }).item_details);
+    const m = chargeBody(order, "echannel", 5) as Record<string, unknown>;
+    expect(m.payment_type).toBe("echannel");
+    expect(m.custom_expiry).toEqual({ expiry_duration: 15, unit: "minute" });
+    expect(() => chargeBody(order, "gopay", 60)).toThrow();
+  });
+  it("parseCharge: va_numbers, permata, Mandiri bill_key; expiry_time WIB", () => {
+    expect(parseCharge("bca_va", { va_numbers: [{ bank: "bca", va_number: "12608956132628" }], expiry_time: "2026-12-18 09:39:00" }, now, 1440))
+      .toEqual({ type: "va", method: "bca_va", bank: "bca", label: "Bank BCA", number: "12608956132628", biller_code: "", expires_at: "2026-12-18T02:39:00.000Z" });
+    expect(parseCharge("permata_va", { permata_va_number: "8562000123" }, now, 60)?.expires_at).toBe("2026-12-17T03:39:00.000Z");
+    expect(parseCharge("echannel", { bill_key: "778899", biller_code: "70012" }, now, 60)).toMatchObject({ number: "778899", biller_code: "70012", label: "Bank Mandiri" });
+    expect(parseCharge("bca_va", {}, now, 60)).toBeNull();
+  });
+  it("klien chargeVa: POST /v2/charge dengan notifikasi; gagal = error", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    let ok = true;
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify(ok ? { status_code: "201", va_numbers: [{ bank: "bni", va_number: "988123" }], expiry_time: "2026-12-18 09:39:00" } : { status_code: "402", status_message: "Payment channel is not activated." }), { status: ok ? 201 : 402 });
+    }) as unknown as typeof fetch;
+    const m = midtrans({ serverKey: "SK", production: true, siteUrl: "https://reglowofficial.com", fetch: f });
+    expect(await m.chargeVa!(order, "bni_va", { expiryMinutes: 1440 })).toMatchObject({ number: "988123", label: "Bank BNI" });
+    expect(calls[0].url).toBe("https://api.midtrans.com/v2/charge");
+    expect((calls[0].init.headers as Record<string, string>)["X-Append-Notification"]).toBe("https://reglowofficial.com/api/checkout/midtrans-notify");
+    ok = false;
+    await expect(m.chargeVa!(order, "bni_va", { expiryMinutes: 1440 })).rejects.toThrow("not activated");
   });
 });
