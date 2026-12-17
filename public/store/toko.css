@@ -1506,3 +1506,18 @@ body.rgt-chat-open { overflow: hidden; }
 .rgt-ck .rgt-ck-free { font-size: 13px; }
 .rgt-ck .rgt-ck-total b { font-size: 16px; }
 .rgt-ck .rgt-ck-go { font-size: 15px; padding: 0 14px; margin-right: 8px; }
+
+/* ===== Diskon Spesial + badge harga (seperti Shopee) ===== */
+.rgt-app .rgt-pd-special { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: linear-gradient(90deg, #f53d2d, #ff6633); color: #fff; font-size: 15px; text-align: left; cursor: pointer; }
+.rgt-pd-special b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rgt-pd-special-ic { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 20px; height: 20px; border-radius: 4px; background: #fff; color: #f53d2d; font: 700 13px/1 Roboto, Arial, sans-serif; }
+.rgt-pd-special-end .rgt-digits { margin-left: 0; gap: 4px; }
+.rgt-pd-special-end .rgt-digits i { min-width: 26px; padding: 3px 4px; border-radius: 3px; background: #222; color: #fff; font-size: 14px; }
+.rgt-pd-special-end .rgt-digits b { color: #fff; }
+.rgt-pd-special + .rgt-pd-main, .rgt-pd-vbar + .rgt-pd-main { background: linear-gradient(180deg, #fff1ee 0, #fff 70px); }
+.rgt-app .rgt-pd-tags { display: flex; align-items: center; gap: 6px; width: 100%; margin: 6px 0 2px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; overflow: hidden; }
+.rgt-pd-tags > svg { width: 14px; height: 14px; margin-left: auto; color: #999; flex: 0 0 auto; }
+.rgt-pd-tag-disc { flex: 0 0 auto; padding: 1px 5px; border: 1px solid #ee4d2d; border-radius: 2px; color: #ee4d2d; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.rgt-pd-tag-best { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 1px 6px 1px 3px; border-radius: 2px; background: #d0011b; color: #fff; font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.rgt-pd-tag-best i { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 2px; background: #fff; color: #d0011b; }
+.rgt-pd-tag-best i svg { width: 11px; height: 11px; }

@@ -1280,6 +1280,34 @@
     var t = Date.parse(String(v.until).length <= 10 ? v.until + 'T23:59:59+07:00' : v.until);
     return isNaN(t) ? 0 : t;
   }
+  // "Diskon Spesial": total hemat (harga coret + voucher) dengan hitung mundur 15 menit per produk.
+  // Waktunya disimpan di browser; setelah habis, hitung mundur baru dimulai saat halaman digambar ulang.
+  var SPECIAL_MS = 15 * 60000;
+  function rbShort3(n) {
+    n = Math.round(n || 0);
+    return 'Rp' + (n >= 1000 ? String(+(n / 1000).toFixed(3)).replace('.', ',') + 'RB' : n);
+  }
+  function specialSaving(p, vi) {
+    var price = showPrice(p, vi), from = Math.max(originalOf(p, vi) || 0, unitPrice(p, vi));
+    return price > 0 && from > price ? from - price : 0;
+  }
+  function specialEnd(slug) {
+    var all = store.get('rgt_special', {}) || {}, t = now();
+    var end = +all[slug] || 0;
+    if (end <= t || end - t > SPECIAL_MS) {
+      end = t + SPECIAL_MS;
+      all[slug] = end;
+      for (var k in all) if (+all[k] <= t) delete all[k];
+      store.set('rgt_special', all);
+    }
+    return end;
+  }
+  function pdSpecialBar(p) {
+    var save = specialSaving(p, detailState.variant);
+    if (!save) return pdVoucherBar(p);
+    return '<button type="button" class="rgt-pd-special" data-pd-sheet="price"><span class="rgt-pd-special-ic" aria-hidden="true">%</span>' +
+      '<b>Diskon Spesial ' + rbShort3(save) + '</b><span class="rgt-pd-special-end" aria-label="Berakhir dalam">' + timerHtml(specialEnd(p.slug)) + '</span></button>';
+  }
   function pdVoucherBar(p) {
     if (!pvActive(p, detailState.variant)) return '';
     var v = priceVoucher(unitPrice(p, detailState.variant)), end = untilMs(v), left = end - now();
@@ -1334,16 +1362,16 @@
       '<div class="rgt-pd-top"><button type="button" class="rgt-pd-ico" data-back aria-label="Kembali">' + I.back + '</button>' +
       '<a class="rgt-pd-ico rgt-cart-btn" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a></div>';
     if (flashActive(p)) out += '<div class="rgt-flashbar"><span>' + I.bolt + 'FLASH SALE</span><span>Berakhir dalam ' + timerHtml(p.flash_end) + '</span></div>';
-    else out += pdVoucherBar(p);
+    else out += pdSpecialBar(p);
 
     out += '<div class="rgt-pd-card rgt-pd-main">' +
       '<button type="button" class="rgt-pd-pricerow" data-pd-sheet="price"' + (price > 0 ? '' : ' disabled') + '>' +
       '<span class="rgt-pd-price">' + (price > 0 ? rp(price) : 'Harga segera tersedia') + '</span>' +
       (withV ? '<span class="rgt-pd-with">' + I.ticket + 'Dengan Voucher</span>' : '') +
       (p.sold ? '<span class="rgt-pd-sold">' + shortNum(p.sold) + ' Terjual</span>' : '') + '</button>' +
-      (price > 0 && (strike || withV) ? '<button type="button" class="rgt-pd-chips" data-pd-sheet="price">' +
-        (strike ? '<s>' + rp(strike) + '</s>' : '') + (pct ? '<em>-' + pct + '%</em>' : '') +
-        (withV ? '<span>Diskon ' + rbShort(base - price) + '</span>' : '') + I.chev + '</button>' : '') +
+      (price > 0 ? '<button type="button" class="rgt-pd-tags" data-pd-sheet="price">' +
+        (specialSaving(p, vi) ? '<span class="rgt-pd-tag-disc">Diskon ' + rbShort3(specialSaving(p, vi)) + '</span>' : '') +
+        '<span class="rgt-pd-tag-best"><i aria-hidden="true">' + I.shield + '</i>Garansi Harga Terbaik</span>' + I.chev + '</button>' : '') +
       '<h1 class="rgt-pd-name">' + (mall ? '<span class="rgt-badge rgt-badge-mall">' + esc(mall) + '</span>' : '') + esc(p.name) + '</h1>' +
       '<div class="rgt-pd-meta">' + stars(p.rating) + (p.stock != null ? '<span>Stok ' + p.stock + '</span>' : '') + '</div></div>';
 
@@ -2421,7 +2449,7 @@
       if (els[i].classList.contains('rgt-digits')) els[i].innerHTML = digitsInner(end);
       else els[i].textContent = countdownText(end);
     }
-    if (expired) render();
+    if (expired) rerenderKeep();
   }, 1000);
 
   /* ---------- chat dengan penjual ---------- */
