@@ -673,16 +673,15 @@
     card.hidden = !list.length;
     if (!list.length) return;
 
-    // Baris "Voucher Toko" (di kartu toko): potongan harga produk.
-    var hasDisc = list.some(function (v) { return v.sec === 'disc'; });
-    var hasShip = list.some(function (v) { return v.sec === 'ship'; });
-    $('[data-rgcs-vtoko]').hidden = !hasDisc;
-    $('[data-rgcs-vtokochip]').innerHTML = P.vProd > 0 ? '<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
-    // Baris "Voucher" (di luar kartu toko): voucher ongkir.
-    card.hidden = !hasShip;
+    // Semua voucher (potongan harga toko & ongkir) ada di baris "Voucher" bawah, seperti Shopee.
+    $('[data-rgcs-vtoko]').style.display = 'none';
+    card.hidden = false;
     var shipOn = P.vShip > 0 || (state.useShip && !state.rateKey && list.some(function (v) { return v.sec === 'ship' && v.applicable; }));
     var free = P.vShip > 0 && P.vShip >= P.ship;
-    $('[data-rgcs-vchips]').innerHTML = shipOn ? '<span class="rgcs-vchip is-ship">' + (free ? 'Gratis Ongkir' : 'Diskon Ongkir') + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
+    var chips = [];
+    if (P.vProd > 0) chips.push('<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>');
+    if (shipOn) chips.push('<span class="rgcs-vchip is-ship">' + (free ? 'Gratis Ongkir' : 'Diskon Ongkir') + '</span>');
+    $('[data-rgcs-vchips]').innerHTML = chips.length ? chips.join('') : '<span class="rgcs-muted">Pilih voucher</span>';
 
     // Halaman Pilih Voucher.
     var on = list.filter(function (v) { return v.applicable; });

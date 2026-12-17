@@ -113,9 +113,14 @@ test("harga tampilan: default DISKON25, bisa diganti atau dimatikan, voucher ong
   expect((await payload()).price_voucher).toMatchObject({ code: "DISKON25", type: "nominal", value: 25000 });
   await putSetting(db, "price_voucher", "DISKON10");
   expect((await payload()).price_voucher?.code).toBe("DISKON10");
+  // "AUTO": toko memilih voucher terbaik yang syaratnya terpenuhi; payload cukup menandai bahwa fitur aktif.
+  await putSetting(db, "price_voucher", "AUTO");
+  expect((await payload()).price_voucher).toMatchObject({ code: "AUTO" });
   await putSetting(db, "price_voucher", "");
   expect((await payload()).price_voucher).toBeNull();
   await putSetting(db, "vouchers", [{ code: "COD", type: "ongkir_cod", value: 10000, min: 0, max: 0, label: "", until: null }]);
+  await putSetting(db, "price_voucher", "AUTO");
+  expect((await payload()).price_voucher).toBeNull(); // tidak ada voucher potongan harga
   await putSetting(db, "price_voucher", "COD");
   expect((await payload()).price_voucher).toBeNull();
 });
