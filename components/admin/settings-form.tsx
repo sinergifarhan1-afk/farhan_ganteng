@@ -9,10 +9,12 @@ type S = Record<string, unknown> & { vouchers: Voucher[]; banners: { image: stri
 
 const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url", "price_voucher"];
 const TABS = ["Identitas", "Banner", "Voucher", "Penegasan", "Live & Membership"] as const;
+const VOUCHER_TABS = [["toko", "Voucher Toko"], ["otomatis", "Voucher"]] as const;
 
 export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
   const [s, setS] = useState<S>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Identitas");
+  const [vTab, setVTab] = useState<(typeof VOUCHER_TABS)[number][0]>("toko");
   const { pending, msg, exec } = useAction();
   const set = (k: string, v: unknown) => setS((x) => ({ ...x, [k]: v }));
   const txt = (k: string, label: string, o: { hint?: string; type?: string; area?: boolean } = {}) => (
@@ -78,34 +80,44 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
 
         {tab === "Voucher" && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-              <label className="lbl" htmlFor="price_voucher">Harga &quot;Dengan Voucher&quot; di toko</label>
-              <select id="price_voucher" className="inp max-w-xs" value={priceVoucher ? "AUTO" : ""} onChange={(e) => set("price_voucher", e.target.value)}>
-                <option value="AUTO">Tampilkan (voucher terbaik yang memenuhi syarat)</option>
-                <option value="">Jangan tampilkan (harga normal)</option>
-              </select>
-              <p className="hint">Toko memotong harga produk dengan voucher potongan terbaik yang min. belanjanya terpenuhi untuk 1 pcs, sama seperti di checkout. Contoh: potongan Rp10rb min. belanja Rp60rb hanya tampil di produk seharga Rp60rb ke atas.</p>
+            <div className="flex gap-2" role="tablist" aria-label="Jenis voucher">
+              {VOUCHER_TABS.map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={vTab === key} onClick={() => setVTab(key)}
+                  className={`rounded-full border px-4 py-1.5 text-sm ${vTab === key ? "border-brand bg-brand/10 font-medium text-brand" : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"}`}>
+                  {label} <span className="text-xs text-zinc-500">({vouchers.filter((v) => !!v.secret === (key === "toko")).length})</span>
+                </button>
+              ))}
             </div>
-            {vouchers.map((v, i) => (
+            {vTab === "toko" ? (
+              <p className="hint">Voucher dengan kode. Tidak dipakai otomatis: pembeli mengetik kodenya di baris <strong>Voucher Toko</strong> → &quot;Masukkan kode&quot; saat checkout. Kode tidak pernah dikirim ke browser sebelum diketik pembeli.</p>
+            ) : (
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                <label className="lbl" htmlFor="price_voucher">Harga &quot;Dengan Voucher&quot; di toko</label>
+                <select id="price_voucher" className="inp max-w-xs" value={priceVoucher ? "AUTO" : ""} onChange={(e) => set("price_voucher", e.target.value)}>
+                  <option value="AUTO">Tampilkan (voucher terbaik yang memenuhi syarat)</option>
+                  <option value="">Jangan tampilkan (harga normal)</option>
+                </select>
+                <p className="hint">Voucher di sini dipakai otomatis di baris <strong>Voucher</strong> checkout (potongan terbaik yang min. belanjanya terpenuhi + gratis ongkir). Toko juga memotong harga produk dengan potongan terbaik untuk 1 pcs. Contoh: potongan Rp10rb min. belanja Rp60rb hanya tampil di produk seharga Rp60rb ke atas.</p>
+              </div>
+            )}
+            {vouchers.map((v, i) => (!!v.secret === (vTab === "toko")) && (
               <div key={i} className="grid gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-4">
                 <div><label className="lbl text-xs">Kode</label><input className="inp" required value={v.code} onChange={(e) => setVoucher(i, { code: e.target.value })} /></div>
                 <div><label className="lbl text-xs">Jenis</label><select className="inp" value={v.type} onChange={(e) => setVoucher(i, { type: e.target.value })}>
-                  <option value="nominal">Potongan nominal</option><option value="persen">Potongan persen</option><option value="ongkir_cod">Gratis ongkir (COD)</option><option value="ongkir_tf">Gratis ongkir (transfer)</option></select></div>
+                  <option value="nominal">Potongan nominal</option><option value="persen">Potongan persen</option>
+                  {vTab === "otomatis" && <><option value="ongkir_cod">Gratis ongkir (COD)</option><option value="ongkir_tf">Gratis ongkir (transfer)</option></>}
+                </select></div>
                 <div><label className="lbl text-xs">Nilai</label><input type="number" min={0} className="inp" value={v.value} onChange={(e) => setVoucher(i, { value: Number(e.target.value) })} /></div>
                 <div><label className="lbl text-xs">Label</label><input className="inp" value={v.label} onChange={(e) => setVoucher(i, { label: e.target.value })} /></div>
                 <div><label className="lbl text-xs">Min. belanja</label><input type="number" min={0} className="inp" value={v.min} onChange={(e) => setVoucher(i, { min: Number(e.target.value) })} /></div>
                 <div><label className="lbl text-xs">Maks. potongan (0 = tanpa batas)</label><input type="number" min={0} className="inp" value={v.max} onChange={(e) => setVoucher(i, { max: Number(e.target.value) })} /></div>
                 <div><label className="lbl text-xs">Berlaku sampai</label><input type="date" className="inp" value={v.until ?? ""} onChange={(e) => setVoucher(i, { until: e.target.value || null })} /></div>
-                {(v.type === "nominal" || v.type === "persen") && (
-                  <label className="flex items-center gap-2 text-sm md:col-span-3">
-                    <input type="checkbox" checked={!!v.secret} onChange={(e) => setVoucher(i, { secret: e.target.checked })} />
-                    Khusus kode: tidak dipakai otomatis, pembeli memasukkan kode ini di baris <strong>Voucher Toko</strong> saat checkout
-                  </label>
-                )}
                 <div className="flex items-end"><button type="button" className="btn-danger" onClick={() => set("vouchers", vouchers.filter((_, j) => j !== i))}>Hapus</button></div>
               </div>
             ))}
-            <button type="button" className="btn-2" onClick={() => set("vouchers", [...vouchers, { code: "", type: "nominal", value: 0, min: 0, max: 0, label: "", until: null }])}>Tambah voucher</button>
+            <button type="button" className="btn-2" onClick={() => set("vouchers", [...vouchers, { code: "", type: "nominal", value: 0, min: 0, max: 0, label: "", until: null, ...(vTab === "toko" ? { secret: true } : {}) }])}>
+              {vTab === "toko" ? "Tambah voucher toko" : "Tambah voucher"}
+            </button>
           </div>
         )}
 
