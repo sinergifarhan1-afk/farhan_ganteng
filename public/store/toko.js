@@ -1424,7 +1424,7 @@
       (bp ? '<a class="rgt-rv-prod" href="#/p/' + encodeURIComponent(bp.slug) + '">' + esc(bp.name) + '</a>' : '') +
       (rv.variant ? '<small class="rgt-rv-var">Variasi: ' + esc(rv.variant) + '</small>' : '') +
       (rv.text ? '<p class="rgt-rv-text' + (open || !long ? '' : ' clamp') + '">' + esc(rv.text) + '</p>' : '') +
-      ((rv.attrs || []).length ? '<div class="rgt-rv-attrs' + (open || !long ? '' : ' clamp') + '">' + rv.attrs.map(function (a) { return '<div><span>' + esc(a.key) + ':</span> ' + esc(a.value) + '</div>'; }).join('') + '</div>' : '') +
+      ((rv.attrs || []).length ? '<div class="rgt-rv-attrs' + (open || !long ? '' : ' clamp') + '">' + rv.attrs.map(function (a) { return '<div><span>' + esc(a.key.charAt(0).toUpperCase() + a.key.slice(1)) + ':</span> ' + esc(a.value) + '</div>'; }).join('') + '</div>' : '') +
       (long && !open ? '<button type="button" class="rgt-rv-morebtn" data-rv-open="' + rv.id + '">Lihat Lainnya</button>' : '') +
       (photos ? '<div class="rgt-rv-photos n' + Math.min(4, rv.photos.length) + '">' + photos + '</div>' : '') +
       '<div class="rgt-rv-foot"><span>' + rvDate(rv.date) + '</span><button type="button" class="rgt-rv-help' + (helpedRv(rv.id) ? ' on' : '') + '" data-rv-help="' + rv.id + '">Membantu' + (rv.helpful ? ' (' + rv.helpful + ')' : '') + I.thumb + '</button></div></li>';
