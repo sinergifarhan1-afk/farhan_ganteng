@@ -248,7 +248,8 @@ export function groupRates(rates: Rate[]): Rate[] {
   for (const r of rates) {
     const svc = (r.service !== "" ? r.service : r.service_name).toUpperCase().replace(/\s+/g, "");
     if (SAMEDAY.has(svc)) continue;
-    const g: ShipGroup = NEXTDAY.has(svc) ? "nextday" : HEMAT.has(svc) ? "hemat" : "reguler";
+    // JTR>130 / JTR>200 = kargo JNE kelas berat: tetap kelompok Hemat.
+    const g: ShipGroup = NEXTDAY.has(svc) ? "nextday" : HEMAT.has(svc) || svc.startsWith("JTR") ? "hemat" : "reguler";
     if (!best[g] || r.cost < best[g]!.cost) best[g] = r;
   }
   if (best.hemat && best.reguler && best.hemat.cost >= best.reguler.cost) delete best.hemat;

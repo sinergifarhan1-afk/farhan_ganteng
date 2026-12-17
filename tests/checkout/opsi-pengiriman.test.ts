@@ -25,6 +25,12 @@ describe("opsi pengiriman: Reguler, Hemat, Next Day", () => {
     expect(out.map((x) => x.group)).toEqual(["reguler"]);
   });
 
+  it("kargo JTR>130 / JTR>200 masuk Hemat, bukan Reguler", () => {
+    const out = groupRates([r("JNE", "REG", 20000), r("JNE", "JTR>130", 9000, "4-7")]);
+    expect(out.map((x) => [x.group, x.service])).toEqual([["reguler", "REG"], ["hemat", "JTR>130"]]);
+    expect(groupRates([r("JNE", "JTR>200", 5000), r("JNT", "EZ", 9000)])[0].service).toBe("EZ");
+  });
+
   it("layanan tak dikenal masuk Reguler; tanpa Reguler, Hemat tetap tampil", () => {
     expect(groupRates([r("JNT", "XYZ", 12000)]).map((x) => [x.group, x.key])).toEqual([["reguler", "jnt_xyz"]]);
     expect(groupRates([r("JNE", "JTR", 30000, "4-7"), r("JNE", "YES", 50000)]).map((x) => x.group)).toEqual(["hemat", "nextday"]);
