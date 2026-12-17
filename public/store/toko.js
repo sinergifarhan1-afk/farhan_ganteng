@@ -624,6 +624,8 @@
     var same = JSON.stringify(v) === JSON.stringify(liveNow);
     liveNow = v;
     if (!same) applyPullHint();
+    // Masuk langsung lewat link #/live: buka Live begitu statusnya diketahui.
+    if (liveNow && !liveFull && isLiveRoute()) openLiveFull();
   }
   function applyPullHint() {
     var hint = app.querySelector('[data-openlive]');
@@ -787,6 +789,17 @@
     requestAnimationFrame(function () { el.classList.add('is-in'); });
     if (opts && opts.sheet) openLiveSheet();
     if (web) startComments(el); else pollPin();
+    // Live = halaman sendiri (#/live) seperti halaman produk: tombol kembali HP menutup Live dan kembali
+    // ke halaman sebelumnya, bukan menutup website.
+    if (!isLiveRoute()) location.hash = '#/live';
+  }
+  function isLiveRoute() { return (location.hash || '').replace(/^#\/?/, '').split(/[/?]/)[0] === 'live'; }
+  // Tutup Live oleh pembeli (tombol x / Esc): kembali di riwayat bila Live dibuka dari halaman toko,
+  // atau ke halaman depan toko bila pembeli masuk langsung lewat link Live.
+  function exitLive() {
+    if (!isLiveRoute()) { closeLiveFull(); return; }
+    if (navCount > 0) history.back();
+    else location.replace(location.pathname + location.search + '#/');
   }
 
   /* ---------- Komentar website (seperti Shopee Live) ---------- */
@@ -964,7 +977,7 @@
   function bindLiveFull(el) {
     el.addEventListener('click', function (e) {
       var t = e.target;
-      if (t.closest('.rgt-liveful-x')) { closeLiveFull(); return; }
+      if (t.closest('.rgt-liveful-x')) { exitLive(); return; }
       var menu = el.querySelector('.rgt-ls-menu'), mb = el.querySelector('[data-lmore]');
       if (t.closest('[data-lmore]')) { menu.hidden = !menu.hidden; mb.setAttribute('aria-expanded', String(!menu.hidden)); return; }
       if (!menu.hidden && !t.closest('.rgt-ls-menu')) { menu.hidden = true; mb.setAttribute('aria-expanded', 'false'); }
@@ -1092,7 +1105,7 @@
     if (liveFull.classList.contains('name-on')) closeNameSheet();
     else if (liveFull.classList.contains('quick-on')) closeQuick();
     else if (liveFull.classList.contains('sheet-on')) closeLiveSheet();
-    else closeLiveFull();
+    else exitLive();
   });
 
   // Tarik header ke bawah (saat halaman di paling atas) untuk membuka Live.
@@ -1812,7 +1825,9 @@
     return { parts: parts, qs: qs };
   }
 
+  var renderedHash = null;
   function render() {
+    renderedHash = location.hash;
     var r = parseRoute();
     var p0 = r.parts[0] || '';
     var html, isStore = true;
@@ -2118,7 +2133,15 @@
   }, true);
 
   var navCount = 0;
-  window.addEventListener('hashchange', function () { navCount++; closePdSheet(); render(); });
+  window.addEventListener('hashchange', function () {
+    navCount++;
+    // #/live hanya membuka layar Live di atas halaman yang sedang tampil.
+    if (isLiveRoute()) { if (!liveFull) openLiveFull(); return; }
+    if (liveFull) closeLiveFull();
+    // Kembali dari Live ke halaman yang masih tampil di belakangnya: tidak perlu digambar ulang (posisi gulir tetap).
+    if (location.hash === renderedHash) return;
+    closePdSheet(); render();
+  });
 
   // Pengunjung yang langsung masuk ke halaman produk/keranjang (mis. dari iklan) tidak punya riwayat
   // toko, jadi tombol/gestur "kembali" HP menutup website. Sisipkan halaman depan toko di riwayat
