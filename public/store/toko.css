@@ -1521,3 +1521,79 @@ body.rgt-chat-open { overflow: hidden; }
 .rgt-pd-tag-best { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 1px 6px 1px 3px; border-radius: 2px; background: #d0011b; color: #fff; font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 .rgt-pd-tag-best i { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 2px; background: #fff; color: #d0011b; }
 .rgt-pd-tag-best i svg { width: 11px; height: 11px; }
+
+/* ===== Chat layar penuh (seperti Shopee) ===== */
+.rgt-chatbox.rgt-cf { flex-direction: column; align-items: stretch; justify-content: flex-start; background: #ebebeb; }
+.rgt-cf-head { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 6px 8px 6px 2px; background: #fff; border-bottom: 1px solid #eee; }
+.rgt-cf .rgt-cf-back { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: none; color: #ee4d2d; cursor: pointer; }
+.rgt-cf-back svg { width: 26px; height: 26px; }
+.rgt-cf-ava { position: relative; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #ee4d2d; background: #fff; display: flex; align-items: center; justify-content: center; }
+.rgt-cf-ava img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.rgt-cf-ava span { font: italic 700 16px Georgia, serif; color: #ee4d2d; }
+.rgt-cf-ava i { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); padding: 0 4px; border-radius: 3px; background: #ee4d2d; color: #fff; font: 700 9px/13px Roboto, Arial, sans-serif; font-style: normal; }
+.rgt-cf-ava i[hidden] { display: none; }
+.rgt-cf-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rgt-cf-title b { font-size: 17px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rgt-cf-title small { display: flex; align-items: center; gap: 4px; color: #757575; font-size: 12px; }
+.rgt-cf-dot { width: 7px; height: 7px; border-radius: 50%; background: #26aa99; }
+.rgt-cf .rgt-cf-shop { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px; border: 0; background: none; color: #555; cursor: pointer; }
+.rgt-cf-shop svg { width: 24px; height: 24px; }
+.rgt-cf-pinwrap[hidden] { display: none; }
+.rgt-cf-pin { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border-bottom: 1px solid #eee; box-shadow: 0 2px 4px rgba(0,0,0,.05); }
+.rgt-cf .rgt-cf-pin .rgt-chat-prod { display: block; flex: 0 0 auto; margin: 0; padding: 0; border: 0; background: none; }
+.rgt-cf-pin img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }
+.rgt-cf-pininfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rgt-cf-pininfo b { font-size: 14px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rgt-cf-pinbtns { display: flex; align-items: stretch; flex: 0 0 auto; height: 36px; border-radius: 4px; overflow: hidden; }
+.rgt-cf-price { display: inline-flex; align-items: center; gap: 5px; color: #ee4d2d; font-size: 16px; font-weight: 500; }
+.rgt-cf-price em { padding: 0 3px; border-radius: 2px; background: #feeeea; color: #ee4d2d; font-size: 11px; font-style: normal; font-weight: 400; }
+.rgt-cf-vic { display: flex; color: #ee4d2d; }
+.rgt-cf-vic svg { width: 16px; height: 16px; }
+.rgt-cf .rgt-cf-cartbtn { display: flex; align-items: center; justify-content: center; width: 44px; border: 0; background: #fff0ec; color: #ee4d2d; cursor: pointer; }
+.rgt-cf-cartbtn svg { width: 20px; height: 20px; }
+.rgt-cf .rgt-cf-buybtn { padding: 0 14px; border: 0; background: #ee4d2d; color: #fff; font: inherit; font-size: 15px; cursor: pointer; white-space: nowrap; }
+.rgt-cf-body { flex: 1; overflow-y: auto; padding: 12px 10px; background: #ebebeb; }
+.rgt-cf-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rgt-cf-row { display: flex; }
+.rgt-cf-row.is-me { justify-content: flex-end; }
+.rgt-cf-bubble { max-width: 80%; padding: 8px 10px 6px; border-radius: 10px; background: #fff; font-size: 16px; line-height: 1.4; word-wrap: break-word; box-shadow: 0 1px 1px rgba(0,0,0,.04); }
+.rgt-cf-row.is-me .rgt-cf-bubble { background: #d8f5ef; border: 1px solid #bfe9e0; }
+.rgt-cf-bubble p { margin: 0; white-space: pre-wrap; }
+.rgt-cf-by { display: block; margin-top: 4px; font-size: 11px; color: #9e9e9e; }
+.rgt-cf-bubble small { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 2px; font-size: 12px; color: #9e9e9e; }
+.rgt-cf-ticks { width: 18px; height: 12px; color: #9e9e9e; }
+.rgt-cf-hint { margin: 16px auto; color: #757575; font-size: 14px; text-align: center; }
+.rgt-cf-card { width: min(300px, 82%); padding: 10px; border-radius: 10px; background: #fff; }
+.rgt-cf .rgt-cf-card .rgt-chat-prod { display: flex; gap: 10px; align-items: stretch; margin: 0 0 10px; padding: 0; border: 0; background: none; }
+.rgt-cf-cardimg { position: relative; flex: 0 0 auto; width: 110px; height: 110px; border-radius: 6px; overflow: hidden; }
+.rgt-cf-cardimg img { width: 100%; height: 100%; object-fit: cover; }
+.rgt-cf-cardimg small { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; background: rgba(0,0,0,.45); color: #fff; font-size: 11px; text-align: center; }
+.rgt-cf-cardinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.rgt-cf-cardinfo b { font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rgt-cf-cod { align-self: flex-start; padding: 0 4px; border-radius: 2px; background: #d0011b; color: #fff; font: italic 700 11px/15px Roboto, Arial, sans-serif; }
+.rgt-cf-meta { display: flex; gap: 8px; font-size: 12px; color: #26aa99; }
+.rgt-cf-meta i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
+.rgt-cf-meta i + i { color: #555; }
+.rgt-cf-meta svg { width: 14px; height: 14px; }
+.rgt-cf-cardbtns { display: flex; height: 40px; border-radius: 4px; overflow: hidden; }
+.rgt-cf-cardbtns .rgt-cf-buybtn { flex: 1; }
+.rgt-cf-gate { max-width: 420px; margin: 16px auto; padding: 16px; border-radius: 10px; background: #fff; }
+.rgt-cf-gate p { margin: 0 0 12px; color: #555; }
+.rgt-cf .rgt-cf-startbtn { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: #ee4d2d; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.rgt-cf-foot { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e5e5e5; background: #fff; }
+.rgt-cf-foot:empty { display: none; }
+.rgt-cf-attach { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 4px 6px 6px; border-radius: 8px; background: #f5f5f5; font-size: 13px; color: #555; }
+.rgt-cf-attach[hidden] { display: none; }
+.rgt-cf-attach img { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; }
+.rgt-cf-attach span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rgt-cf-attach button { width: 36px; height: 36px; border: 0; background: none; font-size: 20px; color: #888; cursor: pointer; }
+.rgt-cf-send { display: flex; align-items: center; gap: 8px; }
+.rgt-cf-send input { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid #e0e0e0; border-radius: 22px; background: #fff; font: inherit; font-size: 16px; }
+.rgt-cf .rgt-cf-send button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ee4d2d; color: #fff; cursor: pointer; }
+.rgt-cf-send button svg { width: 20px; height: 20px; }
+@media (min-width: 760px) { .rgt-chatbox.rgt-cf > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; } }
+.rgt-cf .rgt-chat-prod .rgt-cf-price { display: inline-flex; flex-direction: row; align-items: center; align-self: flex-start; font-size: 16px; color: #ee4d2d; }
+.rgt-cf .rgt-chat-prod .rgt-cf-meta { display: flex; flex-direction: row; font-size: 12px; }
+.rgt-cf .rgt-chat-prod .rgt-cf-cardinfo { font-size: 14px; }
+.rgt-cf .rgt-chat-prod .rgt-cf-cod { display: inline-block; font-size: 11px; }
+.rgt-cf-send input:focus, .rgt-chatbox-start input:focus { outline: none; border-color: #ee4d2d; }
