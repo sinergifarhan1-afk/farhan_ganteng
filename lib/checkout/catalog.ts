@@ -6,9 +6,11 @@ import type { CheckoutProduct } from "./pricing";
 
 interface ProductRow {
   id: number; name: string; price: number; price_original: number; flash_price: number; flash_end: string | Date | null;
-  rgc_id: string | null; weight: number | null; sku: string | null;
+  rgc_id: string | null; weight: number | null; sku: string | null; stock: number | null;
 }
-interface VariantRow { product_id: number; name: string; price: number | null; price_original?: number | null; sku: string | null; shopee_variation_id: string | null; weight: number | null }
+interface VariantRow { product_id: number; name: string; price: number | null; price_original?: number | null; sku: string | null; shopee_variation_id: string | null; weight: number | null; stock: number | null }
+
+const stockOf = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
 
 /** Jumlah produk di satu SKU: token SKU, atau 2 bila berakhiran " 2". Sama dengan RGT_Checkout::weight. */
 function itemsInSku(sku: string | null | undefined): number {
@@ -28,7 +30,7 @@ export async function checkoutProducts(
 ): Promise<Record<string, CheckoutProduct>> {
   // Hanya brand yang dijual toko ini: produk brand lain ditolak di checkout karena tidak ada di daftar.
   const products = await db.query<ProductRow>(
-    `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight, sku from products
+    `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight, sku, stock from products
       where status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id`,
     [brands],
   );
@@ -61,9 +63,10 @@ export async function checkoutProducts(
     // Urutan berat: berat varian, berat produk, lalu weight_default x jumlah produk di SKU.
     const weightFor = (sku: string | null | undefined, own?: number | null) =>
       Number(own) > 0 ? Number(own) : Number(p.weight) > 0 ? Number(p.weight) : weightDefault * itemsInSku(sku);
-    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null, code?: string | null, compare?: number | null): CheckoutProduct => ({
+    const base = (name: string, price: number, sku: string | null | undefined, id: string, own?: number | null, code?: string | null, compare?: number | null, stock: number | null = stockOf(p.stock)): CheckoutProduct => ({
       id, name, price, weight: weightFor(sku, own), ...(code ? { sku: code } : {}), length: 0, width: 0, height: 0,
       image: img ? mediaUrl(img) : "", compare_price: Number(compare) || Number(p.price_original) || 0, catalog: true,
+      ...(stock !== null ? { stock } : {}),
     });
 
     const rgc = String(p.rgc_id ?? "").trim();
@@ -73,10 +76,13 @@ export async function checkoutProducts(
     }
     for (const v of list) {
       if (!v.shopee_variation_id) continue;
+      // Varian habis tidak bisa dipesan; varian tanpa stok sendiri memakai stok produk.
+      const vStock = stockOf(v.stock) ?? stockOf(p.stock);
+      if (vStock === 0) continue;
       const id = `shp-${v.shopee_variation_id}`;
       if (out[id]) continue;
       const price = flash || (v.price !== null && Number(v.price) > 0 ? Number(v.price) : Number(p.price));
-      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight, v.sku || p.sku, v.price_original);
+      if (price > 0) out[id] = base(`${plain(p.name)} - ${plain(v.name)}`, price, v.sku, id, v.weight, v.sku || p.sku, v.price_original, vStock);
     }
   }
   return out;

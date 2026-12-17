@@ -51,6 +51,8 @@ export function toStoreProduct(p: ProductWithRelations, o: StoreProductOptions) 
       // Harga coret varian (kolom dari migrasi 20261217000003; belum ada = 0 -> pakai harga coret produk).
       original: Number(v.price_original) || 0,
       rgc_id: v.shopee_variation_id ? `shp-${v.shopee_variation_id}` : "",
+      // Stok varian hanya dikirim bila diatur; tanpa ini toko memakai stok produk.
+      ...(v.stock !== null && v.stock !== undefined ? { stock: Number(v.stock) } : {}),
     })),
     categories: p.categories,
     date: Math.floor(time(p.created_at) / 1000),

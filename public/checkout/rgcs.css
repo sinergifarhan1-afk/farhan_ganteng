@@ -153,6 +153,7 @@
 .rgcs-sheet .rgcs-message { margin: 4px 0 0; }
 .rgcs-message--error { background: #fdecea; color: #8a1c13; }
 .rgcs-message--info { background: #eef4fd; color: #1a3f73; }
+.rgcs-message--warn { background: #fff4e0; color: #7a4a00; }
 .rgcs-secure { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--rgcs-muted); font-size: 12px; margin: 0; padding: 4px 0 8px; }
 .rgcs-secure svg { color: #26aa99; }
 .rgcs-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }

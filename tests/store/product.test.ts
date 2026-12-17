@@ -59,3 +59,14 @@ test("varian, kategori, gambar, dan stok tak terbatas", () => {
   expect(s.images).toEqual(["https://cdn.test/products/1/a.jpg"]);
   expect(s.url).toBe("https://reglow.test/#/p/produk-a");
 });
+
+test("stok varian ikut ke toko bila diatur (0 = habis)", () => {
+  const s = store(product({
+    variants: [
+      { name: "A", price: 1000, shopee_variation_id: "1", position: 0, stock: 0 },
+      { name: "B", price: 1000, shopee_variation_id: "2", position: 1, stock: 4 },
+      { name: "C", price: 1000, shopee_variation_id: "3", position: 2, stock: null },
+    ],
+  }));
+  expect(s.variants.map((v) => (v as { stock?: number }).stock)).toEqual([0, 4, undefined]);
+});

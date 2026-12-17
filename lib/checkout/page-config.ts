@@ -34,7 +34,7 @@ export function checkoutConfig({ settings, secrets, products, store, now, pixels
     thankyouUrl: "/terima-kasih",
     shop: { name: String(store.store_name ?? "").trim() || "Reglow Official", badge: String(store.badge_all ?? "").trim() },
     adminWa: digits(settings.admin_whatsapp),
-    products: Object.values(products).map((p) => ({ id: p.id, name: p.name, price: p.price, image: p.image, compare: p.compare_price, catalog: p.catalog })),
+    products: Object.values(products).map((p) => ({ id: p.id, name: p.name, price: p.price, image: p.image, compare: p.compare_price, catalog: p.catalog, ...(p.stock !== undefined && p.stock !== null ? { stock: p.stock } : {}) })),
     limited: false,
     cartKey: "rgt_cart",
     preselect: [] as string[],
