@@ -684,6 +684,7 @@
       '</button><button type="button" class="rgt-livepop-cta" data-liveopen="shop"><span class="rgt-bars"><i></i><i></i><i></i></span>Live &rsaquo;</button>';
     document.body.appendChild(pop);
     livePop = pop; liveKind = 'mp4';
+    if (!liveShown) pop.style.display = 'none';
     bindPopOpen(pop, makeDraggable(pop, null, '.rgt-livepop-close, .rgt-livepop-cta'));
   }
 
@@ -718,6 +719,7 @@
       '<button type="button" class="rgt-livepop-cta" data-liveopen="shop"><span class="rgt-bars"><i></i><i></i><i></i></span>Live &rsaquo;</button>';
     document.body.appendChild(pop);
     livePop = pop; liveKind = key;
+    if (!liveShown) pop.style.display = 'none';
     bindPopOpen(pop, makeDraggable(pop, null, '.rgt-livepop-close, .rgt-livepop-cta'));
     clearInterval(thumbTimer);
     thumbTimer = setInterval(function () {
@@ -1511,52 +1513,144 @@
       .sort(function (a, b) { return a.min - b.min; })[0];
   }
 
+  // Keranjang ala Shopee: kartu toko, bar Gratis Ongkir, item dengan stepper, baris Voucher, bar total + Checkout.
+  var cartEdit = false, cartSum = false;
+  function rbShort2(n) {
+    n = Math.round(n || 0);
+    return 'Rp' + (n >= 1000 ? String(+(n / 1000).toFixed(2)).replace('.', ',') + 'RB' : n);
+  }
+  function cartTotals(lines) {
+    var subtotal = 0, count = 0, strike = 0, picked = 0;
+    lines.forEach(function (c) {
+      if (!c.on) return;
+      picked++;
+      var p = bySlug[c.slug], price = unitPrice(p, c.variant), orig = originalOf(p, c.variant);
+      subtotal += price * c.qty; count += c.qty;
+      if (orig > price) strike += (orig - price) * c.qty;
+    });
+    var v = count ? activeVoucher(subtotal) : null;
+    var disc = voucherDiscount(v, subtotal);
+    var ship = shipVouchers().slice().sort(function (a, b) { return a.min - b.min; })[0] || null;
+    return { subtotal: subtotal, count: count, picked: picked, strike: strike, v: v, disc: disc, ship: ship, freeShip: !!(ship && count && subtotal >= ship.min) };
+  }
   function viewCart() {
     var lines = cartLines();
-    var out = '<div class="rgt-cartpage">' + header({ title: 'Keranjang Saya (' + lines.length + ')', back: true });
+    var T = cartTotals(lines);
+    var allOn = lines.length && lines.every(function (c) { return c.on; });
+    var out = '<div class="rgt-cartpage rgt-ck">' +
+      '<div class="rgt-ck-top"><button type="button" class="rgt-ck-back" data-back aria-label="Kembali">' + I.back + '</button>' +
+      '<h1>Keranjang Saya<small>(' + lines.length + ')</small></h1>' +
+      (lines.length ? '<button type="button" class="rgt-ck-edit" data-cart-edit>' + (cartEdit ? 'Selesai' : 'Ubah') + '</button>' : '') +
+      '<button type="button" class="rgt-ck-chat" data-open-chat aria-label="Chat penjual">' + I.chat + '</button></div>';
     if (!lines.length) {
       return out + '<div class="rgt-empty big">Keranjang masih kosong.<a class="rgt-btn" href="#/produk">Belanja Sekarang</a></div></div>';
     }
-    var subtotal = 0, count = 0;
-    out += '<div class="rgt-cart-shop"><b>' + esc(D.store.name) + '</b></div>';
+    out += '<div class="rgt-ck-tip"><span class="rgt-ck-broom" aria-hidden="true">🧹</span><span>Hapus produk yang sudah tidak kamu perlukan.</span>' +
+      '<button type="button" data-cart-edit="on">Hapus</button></div>';
+
+    var mall = (D.badge_all || '').trim();
+    out += '<div class="rgt-ck-shop"><div class="rgt-ck-shophead">' +
+      '<label class="rgt-ck-box"><input type="checkbox" data-cart-all aria-label="Pilih semua produk toko"' + (allOn ? ' checked' : '') + '><span></span></label>' +
+      (mall ? '<span class="rgt-ck-mall"><b>Mall</b><i>ORI</i></span>' : '') +
+      '<a class="rgt-ck-shopname" href="#/">' + esc(D.store.name || 'Toko') + '</a>' +
+      (liveNow ? '<button type="button" class="rgt-ck-live" data-openlive>' + I.bolt + 'LIVE</button>' : '') +
+      '<span class="rgt-ck-chev" aria-hidden="true">' + I.chev + '</span>' +
+      '<button type="button" class="rgt-ck-shopedit" data-cart-edit>' + (cartEdit ? 'Selesai' : 'Ubah') + '</button></div>';
+
+    if (T.count && T.ship) {
+      var pct = T.freeShip ? 100 : Math.max(4, Math.round(T.subtotal / T.ship.min * 100));
+      out += '<button type="button" class="rgt-ck-ship" data-cart-voucher><span class="rgt-ck-shipic">' + I.truck + '</span><span class="rgt-ck-shiptxt">' +
+        (T.freeShip ? 'Kamu telah menikmati <em>Gratis Ongkir</em>!' : 'Belanja <b>' + rp(T.ship.min - T.subtotal) + '</b> lagi untuk menikmati <em>Gratis Ongkir</em>') +
+        '<span class="rgt-ck-bar"><i style="width:' + pct + '%"></i></span></span>' + I.chev + '</button>';
+    }
+
     lines.forEach(function (c, i) {
       var p = bySlug[c.slug];
       var price = unitPrice(p, c.variant);
-      if (c.on) { subtotal += price * c.qty; count += c.qty; }
-      out += '<div class="rgt-cart-item">' +
-        '<label class="rgt-check"><input type="checkbox" aria-label="Pilih ' + esc(p.name) + '" data-toggle="' + i + '"' + (c.on ? ' checked' : '') + '><span></span></label>' +
-        '<a href="#/p/' + encodeURIComponent(p.slug) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(img(p)) + '" alt=""></a>' +
-        '<div class="rgt-cart-info"><a href="#/p/' + encodeURIComponent(p.slug) + '" class="rgt-cart-name">' + esc(p.name) + '</a>' +
-        (c.vname ? '<span class="rgt-cart-var">Varian: ' + esc(c.vname) + '</span>' : '') +
-        '<div class="rgt-cart-price"><b>' + rp(price) + '</b>' + (p.original > price ? '<s>' + rp(p.original) + '</s>' : '') + '</div>' +
-        '<div class="rgt-cart-actions">' + qtyControl(c.qty, 'c' + i) + '<button type="button" class="rgt-icon-btn" data-remove="' + i + '" aria-label="Hapus">' + I.trash + '</button></div>' +
+      var withV = c.on && T.disc > 0 && T.subtotal > 0;
+      var shown = withV ? price - Math.round(T.disc * price / T.subtotal) : price;
+      out += '<div class="rgt-ck-item">' +
+        '<label class="rgt-ck-box"><input type="checkbox" aria-label="Pilih ' + esc(p.name) + '" data-toggle="' + i + '"' + (c.on ? ' checked' : '') + '><span></span></label>' +
+        '<a class="rgt-ck-img" href="#/p/' + encodeURIComponent(p.slug) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(img(p)) + '" alt="" loading="lazy"></a>' +
+        '<div class="rgt-ck-info"><div class="rgt-ck-row"><a href="#/p/' + encodeURIComponent(p.slug) + '" class="rgt-ck-name">' + esc(p.name) + '</a>' +
+        (cartEdit ? '<button type="button" class="rgt-ck-del" data-remove="' + i + '" aria-label="Hapus ' + esc(p.name) + '">' + I.trash + '</button>' : '') + '</div>' +
+        '<div class="rgt-ck-row">' + (c.vname ? '<span class="rgt-ck-var">' + esc(c.vname) + '</span>' : '<span></span>') + qtyControl(c.qty, 'c' + i) + '</div>' +
+        ((p.badges || []).filter(function (b) { return !/mall|ori/i.test(b); }).length ? '<div class="rgt-ck-badges">' + (p.badges || []).filter(function (b) { return !/mall|ori/i.test(b); }).slice(0, 2).map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('') + '</div>' : '') +
+        '<div class="rgt-ck-price"><b>' + rp(shown) + '</b>' + (withV ? '<span class="rgt-ck-withv">' + I.ticket + 'Dengan Voucher</span>' : '') + '</div>' +
         '</div></div>';
     });
+    out += '</div><div class="rgt-spacer rgt-ck-space"></div>';
 
-    var v = activeVoucher(subtotal);
-    var disc = voucherDiscount(v, subtotal);
-    var nxt = count ? nextVoucher(subtotal, v) : null;
-    if (nxt) out += '<p class="rgt-nudge">' + I.ticket + '<span>Belanja <b>' + rp(nxt.min - subtotal) + '</b> lagi untuk dapat <b>' + esc(nxt.label) + '</b></span></p>';
-    if (shopVouchers().length) {
-      out += '<div class="rgt-cart-voucher"><div class="rgt-dlabel">' + I.ticket + ' Voucher Toko</div><div class="rgt-voucher-pick">' +
-        shopVouchers().map(function (x) {
-          var ok = subtotal >= x.min;
-          return '<button type="button" data-pick="' + esc(x.code) + '" aria-pressed="' + !!(v && x.code === v.code) + '" class="' + (v && x.code === v.code ? 'on ' : '') + (ok ? '' : 'off') + '"' + (ok ? '' : ' disabled') + '>' +
-            '<b>' + esc(x.label) + '</b><span>' + (ok ? 'Min. belanja ' + rp(x.min) : 'Kurang ' + rp(x.min - subtotal) + ' lagi') + '</span></button>';
-        }).join('') + '</div></div>';
-    }
-    if (shipVouchers().length) {
-      out += '<div class="rgt-cart-voucher"><div class="rgt-dlabel rgt-ship-label">' + I.truck + ' Voucher Gratis Ongkir</div>' +
-        '<div class="rgt-ship-list">' + shipVouchers().map(function (x) {
-          return '<div><b>' + esc(x.label) + '</b><span>' + (x.type === 'ongkir_cod' ? 'Bayar di tempat (COD)' : 'Bayar transfer / e-wallet') + (x.min ? ' · min. ' + rp(x.min) : '') + '</span></div>';
-        }).join('') + '</div><p class="rgt-ship-note">Dipakai otomatis di halaman checkout sesuai metode bayar yang kamu pilih.</p></div>';
-    }
-
-    out += '<div class="rgt-spacer"></div><div class="rgt-checkout-bar">' +
-      '<div class="rgt-total"><span>Total <b>' + rp(subtotal - disc) + '</b></span>' + (disc ? '<small>Hemat ' + rp(disc) + '</small>' : '') + '</div>' +
-      '<button type="button" class="rgt-btn" data-checkout' + (count ? '' : ' disabled') + '>Checkout (' + count + ')</button></div></div>';
+    // baris Voucher + bar bawah
+    var tags = '';
+    if (T.disc) tags += '<span class="rgt-ck-tag">-' + rbShort2(T.disc) + '</span>';
+    if (T.freeShip) tags += '<span class="rgt-ck-tag rgt-ck-tag--ship">Gratis Ongkir</span>';
+    var saved = T.disc + T.strike;
+    out += '<div class="rgt-ck-foot">' +
+      (cartSum && T.count && !cartEdit ? '<div class="rgt-ck-sum">' +
+        '<div><span>Subtotal produk</span><b>' + rp(T.subtotal + T.strike) + '</b></div>' +
+        (T.strike ? '<div><span>Diskon produk</span><b>-' + rp(T.strike) + '</b></div>' : '') +
+        (T.disc ? '<div><span>Voucher ' + esc(T.v.label || T.v.code) + '</span><b>-' + rp(T.disc) + '</b></div>' : '') +
+        '<div><span>Ongkir</span><b>' + (T.freeShip ? 'Gratis' : 'Dihitung saat checkout') + '</b></div>' +
+        '<div class="rgt-ck-sumtotal"><span>Total</span><b>' + rp(T.subtotal - T.disc) + '</b></div></div>' : '') +
+      (cartEdit ? '' : '<button type="button" class="rgt-ck-vrow" data-cart-voucher><span class="rgt-ck-vic">' + I.ticket + '</span><span class="rgt-ck-vlabel">Voucher</span>' +
+        '<span class="rgt-ck-vright">' + (tags || '<span class="rgt-ck-vhint">Gunakan/masukkan kode</span>') + I.chev + '</span></button>') +
+      '<div class="rgt-ck-bar2"><label class="rgt-ck-box rgt-ck-all"><input type="checkbox" data-cart-all' + (allOn ? ' checked' : '') + '><span></span>Semua</label>' +
+      (cartEdit
+        ? '<button type="button" class="rgt-ck-delbtn" data-cart-del' + (T.count ? '' : ' disabled') + '>Hapus</button>'
+        : (T.freeShip ? '<span class="rgt-ck-free">' + I.truck + 'Gratis</span>' : '') +
+          '<button type="button" class="rgt-ck-total" data-cart-sum aria-expanded="' + cartSum + '"' + (T.count ? '' : ' disabled') + '><b>' + rp(T.subtotal - T.disc) + '</b>' +
+          (T.count ? '<i aria-hidden="true" class="' + (cartSum ? 'up' : '') + '">' + I.down + '</i>' : '') +
+          (saved && T.count ? '<small>Hemat ' + rbShort2(saved) + '</small>' : '') + '</button>' +
+          '<button type="button" class="rgt-ck-go" data-checkout' + (T.count ? '' : ' disabled') + '>Checkout (' + T.picked + ')</button>') +
+      '</div></div></div>';
     return out;
   }
+
+  // Lembar pilih voucher di keranjang.
+  var ckSheet = null;
+  function openCartVoucher() {
+    closeCartVoucher();
+    var T = cartTotals(cartLines());
+    var shop = shopVouchers(), ship = shipVouchers();
+    var el = document.createElement('div');
+    el.className = 'rgt-ck-sheet';
+    el.innerHTML = '<div class="rgt-pd-scrim" data-ckv-close></div><div class="rgt-ck-sheetbox" role="dialog" aria-modal="true" aria-label="Voucher">' +
+      '<div class="rgt-ck-sheethead"><b>Voucher ' + esc(D.store.name || 'Toko') + '</b><button type="button" data-ckv-close aria-label="Tutup">&times;</button></div>' +
+      '<div class="rgt-ck-sheetbody">' +
+      (shop.length ? '<p class="rgt-ck-sheetsub">Diskon</p>' + shop.map(function (x) {
+        var ok = T.count && T.subtotal >= x.min, on = T.v && T.v.code === x.code;
+        return '<button type="button" class="rgt-ck-vcard' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-ckv-pick="' + esc(x.code) + '"' + (ok ? '' : ' disabled') + '>' +
+          '<span class="rgt-ck-vleft">' + I.ticket + '</span><span class="rgt-ck-vmid"><b>' + esc(x.label || x.code) + '</b><small>' + (x.min ? 'Min. belanja ' + rp(x.min) : 'Tanpa min. belanja') + '</small>' +
+          (ok ? '' : '<small class="rgt-ck-vneed">' + (T.count ? 'Belanja ' + rp(x.min - T.subtotal) + ' lagi' : 'Pilih produk dulu') + '</small>') + '</span>' +
+          '<span class="rgt-ck-radio" aria-hidden="true"></span></button>';
+      }).join('') : '') +
+      (ship.length ? '<p class="rgt-ck-sheetsub">Gratis Ongkir</p>' + ship.map(function (x) {
+        var ok = T.count && T.subtotal >= x.min;
+        return '<div class="rgt-ck-vcard rgt-ck-vcard--ship' + (ok ? ' on' : ' off') + '"><span class="rgt-ck-vleft">' + I.truck + '</span><span class="rgt-ck-vmid"><b>' + esc(x.label || 'Gratis Ongkir') + '</b><small>' +
+          (x.type === 'ongkir_cod' ? 'Bayar di tempat (COD)' : 'Transfer / e-wallet') + (x.min ? ' · min. ' + rp(x.min) : '') + '</small></span>' +
+          '<span class="rgt-ck-vstate">' + (ok ? 'Dipakai otomatis' : 'Belum memenuhi') + '</span></div>';
+      }).join('') : '') +
+      '<p class="rgt-ck-sheetnote">Punya kode voucher toko? Masukkan di halaman checkout, baris <b>Voucher Toko</b>.</p></div>' +
+      '<div class="rgt-ck-sheetfoot"><button type="button" class="rgt-ck-go" data-ckv-close>OK</button></div></div>';
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-ckv-close], [data-ckv-pick]');
+      if (!t) return;
+      if (t.hasAttribute('data-ckv-pick')) {
+        var code = t.getAttribute('data-ckv-pick');
+        chosenVoucher = chosenVoucher === code ? '' : code;
+        if (chosenVoucher && claimed.indexOf(code) === -1) { claimed.push(code); store.set('rgt_claimed', claimed); }
+        store.set('rgt_voucher', chosenVoucher);
+        rerenderKeep(); openCartVoucher();
+        return;
+      }
+      closeCartVoucher();
+    });
+    document.body.appendChild(el);
+    ckSheet = el;
+    requestAnimationFrame(function () { el.classList.add('open'); });
+  }
+  function closeCartVoucher() { if (ckSheet) { ckSheet.remove(); ckSheet = null; } }
 
   // only = daftar baris khusus (Beli Sekarang dari Live); keep = jangan kosongkan keranjang setelah pesanan.
   function checkout(only, keep) {
@@ -1970,6 +2064,7 @@
       html = r.parts[1] === 'hasil' ? viewQuizResult() : viewQuiz();
       isStore = false;
     } else if (p0 === 'keranjang') {
+      if (lastRoute !== 'keranjang') { cartEdit = false; cartSum = false; }
       html = viewCart();
       isStore = false;
     } else if (p0 === 'produk') {
@@ -2011,7 +2106,8 @@
     onScrollBar();
     app.className = 'rgt-app' + (isStore ? '' : ' rgt-full');
     // Pop-up LIVE hanya di halaman toko, supaya tidak menutupi tombol di detail, kuis & keranjang.
-    setLiveShown(true);
+    // Pop-up LIVE tidak menutupi keranjang (seperti Shopee).
+    setLiveShown(p0 !== 'keranjang');
     updateCartBadge();
 
     if (!isStore) {
@@ -2165,7 +2261,7 @@
           var lp = bySlug[line.slug];
           var lmax = maxQty(lp, line.variant);
           line.qty = Math.max(1, Math.min(lmax, line.qty + delta));
-          saveCart(); render();
+          saveCart(); rerenderKeep();
         }
       }
       return;
@@ -2183,11 +2279,24 @@
       }
       return;
     }
+    if (t.hasAttribute('data-cart-edit')) { cartEdit = t.getAttribute('data-cart-edit') === 'on' ? true : !cartEdit; cartSum = false; rerenderKeep(); return; }
+    if (t.hasAttribute('data-cart-voucher')) { openCartVoucher(); return; }
+    if (t.hasAttribute('data-cart-sum')) { cartSum = !cartSum; rerenderKeep(); return; }
+    if (t.hasAttribute('data-cart-del')) {
+      var gone = cartLines().filter(function (c) { return c.on; });
+      if (!gone.length) return;
+      gone.forEach(function (c) { if (bySlug[c.slug]) track('RemoveFromCart', productParams(bySlug[c.slug], c.variant, c.qty)); });
+      cart = cart.filter(function (c) { return gone.indexOf(c) === -1; });
+      if (!cartLines().length) cartEdit = false;
+      saveCart(); rerenderKeep(); toast(gone.length + ' produk dihapus');
+      return;
+    }
     if (t.hasAttribute('data-remove')) {
       var rl = cartLines()[+t.getAttribute('data-remove')];
       if (rl && bySlug[rl.slug]) track('RemoveFromCart', productParams(bySlug[rl.slug], rl.variant, rl.qty));
       cart = cart.filter(function (c) { return c !== rl; });
-      saveCart(); render();
+      if (!cartLines().length) cartEdit = false;
+      saveCart(); rerenderKeep();
       return;
     }
     if (t.hasAttribute('data-pick')) {
@@ -2239,9 +2348,15 @@
 
   app.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.hasAttribute('data-cart-all')) {
+      var on = t.checked;
+      cartLines().forEach(function (c) { c.on = on; });
+      saveCart(); rerenderKeep();
+      return;
+    }
     if (t.hasAttribute('data-toggle')) {
       var l = cartLines()[+t.getAttribute('data-toggle')];
-      if (l) { l.on = t.checked; saveCart(); render(); }
+      if (l) { l.on = t.checked; saveCart(); rerenderKeep(); }
     }
   });
 
@@ -2268,7 +2383,7 @@
     if (liveFull) closeLiveFull();
     // Kembali dari Live ke halaman yang masih tampil di belakangnya: tidak perlu digambar ulang (posisi gulir tetap).
     if (location.hash === renderedHash) return;
-    closePdSheet(); render();
+    closePdSheet(); closeCartVoucher(); render();
   });
 
   // Pengunjung yang langsung masuk ke halaman produk/keranjang (mis. dari iklan) tidak punya riwayat
@@ -2451,6 +2566,6 @@
   });
 
   render();
-  liveShown = true;
+  liveShown = parseRoute().parts[0] !== 'keranjang';
   startLive();
 })();
