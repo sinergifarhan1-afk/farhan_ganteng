@@ -10,7 +10,7 @@ import {
   addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, savePaymentInfo, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
 } from "./orders";
 import {
-  buildLines, normalizePhone, packageFromLines, pricing, productKey, productVouchers, shipVouchers, type CheckoutProduct, type Line,
+  buildLines, codeVoucher, normalizePhone, packageFromLines, pricing, productKey, productVouchers, shipVouchers, type CheckoutProduct, type Line,
 } from "./pricing";
 import { markLeadsOrdered } from "./leads";
 import { districtLabel, getRates } from "./shipping";
@@ -133,10 +133,15 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   const items = lines.map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty, weight: l.product.weight, ...(l.product.sku ? { sku: l.product.sku } : {}) }));
   const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
   const now = d.now();
+  // Kode voucher dari baris Voucher Toko: harus valid; kalau tidak, pembeli diberi tahu (bukan diam-diam tanpa potongan).
+  const codeRaw = oneLine(input.voucher_code, 40);
+  const code = codeRaw ? codeVoucher(d.store, now, codeRaw) : null;
+  if (code && !code.ok) return { status: 409, body: { success: false, code: "voucher_invalid", message: code.message } };
   const price = pricing({
     subtotal, shipping: rate.cost, isCod,
     useProd: keepVoucher(input.use_voucher_product), useShip: keepVoucher(input.use_voucher_shipping),
     vouchers: productVouchers(d.store, now), ship: shipVouchers(d.store, now), feePercent: d.settings.service_fee_percent,
+    code: code?.ok ? code.voucher : null,
   });
 
   const utm: Record<string, string> = {};
@@ -180,8 +185,11 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     /* abaikan */
   }
 
-  if (price.voucher_code && price.voucher_product > 0) {
-    await addLog(d.db, order.id, `Voucher ${price.voucher_code}: -${rupiah(price.voucher_product)}.`, now);
+  if (price.voucher_code && price.voucher_product - price.code_discount > 0) {
+    await addLog(d.db, order.id, `Voucher ${price.voucher_code}: -${rupiah(price.voucher_product - price.code_discount)}.`, now);
+  }
+  if (code?.ok && price.code_discount > 0) {
+    await addLog(d.db, order.id, `Kode voucher ${code.voucher.code}: -${rupiah(price.code_discount)}.`, now);
   }
 
   if (isCod) {
@@ -274,6 +282,14 @@ async function replayAttempt(d: CheckoutDeps, attempt: string, phone: string): P
   if (va) return ok({ order_code: o.order_code, total: o.total, payment: va });
   if (o.snap_token) return ok({ order_code: o.order_code, token: o.snap_token, redirect_url: "", total: o.total });
   return null;
+}
+
+/** Tombol "Pakai" di Voucher Toko: cek kode tanpa membuat order. */
+export function checkVoucherCode(d: Pick<CheckoutDeps, "store" | "now">, raw: unknown): Reply {
+  const r = codeVoucher(d.store, d.now(), raw);
+  if (!r.ok) return { status: 404, body: { success: false, message: r.message } };
+  const v = r.voucher;
+  return ok({ voucher: { code: v.code, label: v.label, type: v.type, value: v.value, min: v.min, max: v.max } });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];

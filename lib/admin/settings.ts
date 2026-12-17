@@ -27,6 +27,8 @@ export const settingsSchema = z.object({
     max: z.coerce.number().int().min(0).default(0),
     label: text,
     until: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).default(null),
+    /** Khusus kode: tidak dipakai otomatis; pembeli memasukkan kodenya di baris Voucher Toko saat checkout. */
+    secret: z.boolean().optional(),
   })),
   /** Kode voucher untuk "harga setelah voucher" di toko (tanpa melihat min. belanja). Kosong = mati. */
   price_voucher: z.string().nullish().transform((v) => (v ?? "").replace(/[^A-Za-z0-9_-]/g, "").toUpperCase()),

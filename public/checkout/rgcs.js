@@ -34,6 +34,7 @@
     useShip: true,
     pending: null,
     pendingKey: '',
+    code: null, // voucher khusus kode dari baris Voucher Toko: { code, label, type, value, min, max }
     attempt: '',
     attemptKey: '',
     busy: false
@@ -309,8 +310,10 @@
     var vProd = state.useProd && best ? tierAmount(best, sub) : 0;
     var shipMin = (isCod() ? V.shipCodMin : V.shipOnlineMin) || 0;
     var vShip = state.rateKey && state.useShip && sub >= shipMin ? Math.min(ship, (isCod() ? V.shipCod : V.shipOnline) || 0) : 0;
-    var fee = state.rateKey && isCod() ? serviceFee(sub - vProd, ship - vShip) : 0;
-    return { sub: sub, ship: ship, vProd: vProd, vShip: vShip, fee: fee, total: sub - vProd + ship - vShip + fee };
+    // Kode voucher ditambahkan ke voucher otomatis (sama dengan server).
+    var vCode = state.code ? Math.min(tierAmount(state.code, sub), sub - vProd) : 0;
+    var fee = state.rateKey && isCod() ? serviceFee(sub - vProd - vCode, ship - vShip) : 0;
+    return { sub: sub, ship: ship, vProd: vProd, vCode: vCode, vShip: vShip, fee: fee, total: sub - vProd - vCode + ship - vShip + fee };
   }
   function itemCount() {
     return cartItems().reduce(function (n, i) { return n + i.qty; }, 0);
@@ -668,18 +671,14 @@
   }
 
   function renderVouchers(P) {
+    renderCode(P);
+    renderUpsell(P);
     var list = voucherList(P);
     var card = $('[data-rgcs-vouchercard]');
     card.hidden = !list.length;
     if (!list.length) return;
 
-    // Baris "Voucher Toko" di kartu toko: potongan harga toko (muncul bila ada voucher potongan).
-    // Baris "Voucher" bawah: potongan toko + voucher ongkir, seperti Shopee.
-    var hasDisc = list.some(function (v) { return v.sec === 'disc'; });
-    var vtoko = $('[data-rgcs-vtoko]');
-    vtoko.hidden = !hasDisc;
-    vtoko.style.display = hasDisc ? '' : 'none';
-    $('[data-rgcs-vtokochip]').innerHTML = P.vProd > 0 ? '<span class="rgcs-vchip">-' + rbShort(P.vProd) + '</span>' : '<span class="rgcs-muted">Pilih voucher</span>';
+    // Baris "Voucher" bawah: voucher otomatis (potongan toko + ongkir). Kode voucher ada di baris Voucher Toko.
     card.hidden = false;
     var shipOn = P.vShip > 0 || (state.useShip && !state.rateKey && list.some(function (v) { return v.sec === 'ship' && v.applicable; }));
     var free = P.vShip > 0 && P.vShip >= P.ship;
@@ -717,6 +716,62 @@
     updateSummary();
   }
 
+  // ---------------- Voucher Toko (kode) ----------------
+  function renderCode(P) {
+    var chip = $('[data-rgcs-vtokochip]'), on = $('[data-rgcs-vcodeon]'), form = $('[data-rgcs-vcodeform]');
+    var shop = (CFG.shop && CFG.shop.name) || 'toko';
+    $('[data-rgcs-vcodenote]').textContent = 'Khusus untuk yang punya kode dari ' + shop + '. Diskon lain sudah terpasang otomatis di baris Voucher.';
+    if (!state.code) {
+      chip.innerHTML = '<span class="rgcs-muted">Masukkan kode</span>';
+      on.hidden = true; form.hidden = false;
+      return;
+    }
+    var c = state.code, short = c.min > P.sub;
+    chip.innerHTML = '<span class="rgcs-vchip">' + esc(c.code) + (P.vCode > 0 ? ' -' + rbShort(P.vCode) : '') + '</span>';
+    var what = c.type === 'persen' ? 'Diskon ' + c.value + '%' + (c.max ? ' s.d. ' + rbShort(c.max) : '') : 'Diskon ' + rbShort(c.value);
+    on.innerHTML = '<div class="rgcs-vcode-card"><div><b>' + esc(c.code) + '</b><span>' + esc(what) + (c.min ? ' · min. belanja ' + rbShort(c.min) : '') + '</span>' +
+      (short ? '<small class="rgcs-vnote">Belanja ' + rupiah(c.min - P.sub) + ' lagi untuk memakai kode ini.</small>' : '<small class="rgcs-vok">Terpasang: -' + rupiah(P.vCode) + '</small>') +
+      '</div><button type="button" class="rgcs-link" data-rgcs-vcodeoff>Hapus</button></div>';
+    on.hidden = false; form.hidden = true;
+  }
+  function codeMsg(text, type) {
+    var m = $('[data-rgcs-vcodemsg]');
+    m.className = 'rgcs-message rgcs-message--' + (type || 'error');
+    m.textContent = text || ''; m.hidden = !text;
+  }
+  function applyCode(e) {
+    e.preventDefault();
+    var input = $('[data-rgcs-vcodeinput]'), code = input.value.trim();
+    if (!code) return codeMsg('Masukkan kode voucher dulu.');
+    var btn = e.target.querySelector('button'); btn.disabled = true; codeMsg('');
+    api('/voucher', { method: 'POST', body: { code: code } }).then(function (res) {
+      btn.disabled = false;
+      state.code = res.voucher; state.pending = null;
+      input.value = '';
+      updateSummary();
+      codeMsg('Kode ' + res.voucher.code + ' dipakai.', 'info');
+    }).catch(function (err) { btn.disabled = false; codeMsg(err.message); });
+  }
+  function removeCode(e) {
+    if (!e.target.closest('[data-rgcs-vcodeoff]')) return;
+    state.code = null; state.pending = null; codeMsg(''); updateSummary();
+  }
+
+  // Ajakan menambah belanja untuk naik ke voucher otomatis berikutnya.
+  function renderUpsell(P) {
+    var box = $('[data-rgcs-upsell]'), sub = P.sub;
+    var cur = P.vProd, next = null;
+    (V.tiers || []).forEach(function (t) {
+      if (t.min > sub && tierAmount(t, t.min) > cur && (!next || t.min < next.min)) next = t;
+    });
+    if (!sub || !next) { box.hidden = true; return; }
+    $('[data-rgcs-upsell-title]').textContent = 'Dapatkan diskon ' + rbShort(tierAmount(next, next.min)) + ' untuk pembelian min. ' + rupiah(next.min);
+    $('[data-rgcs-upsell-text]').textContent = 'Tambah ' + rupiah(next.min - sub) + ' lagi' + (cur > 0 ? ', diskonmu naik dari ' + rbShort(cur) + '.' : ' untuk dapat diskon ini.');
+    $('[data-rgcs-upsell-bar]').style.width = Math.max(4, Math.min(100, Math.round(sub / next.min * 100))) + '%';
+    $('[data-rgcs-upsell-link]').href = CFG.storeUrl || '/';
+    box.hidden = false;
+  }
+
   function updateSummary() {
     var P = pricing();
     var sub = P.sub, ship = P.ship, fee = P.fee;
@@ -731,13 +786,16 @@
     $('[data-rgcs-fee]').textContent = state.rateKey ? rupiah(fee) : '-';
     $('[data-rgcs-vprodrow]').hidden = P.vProd <= 0;
     $('[data-rgcs-vprod]').textContent = '-' + rupiah(P.vProd);
+    $('[data-rgcs-vcoderow]').hidden = P.vCode <= 0;
+    $('[data-rgcs-vcodelabel]').textContent = 'Voucher Toko' + (state.code ? ' (' + state.code.code + ')' : '');
+    $('[data-rgcs-vcode]').textContent = '-' + rupiah(P.vCode);
     $('[data-rgcs-vshiprow]').hidden = P.vShip <= 0;
     $('[data-rgcs-vship]').textContent = '-' + rupiah(P.vShip);
     $('[data-rgcs-grand]').textContent = rupiah(P.total);
     $('[data-rgcs-total]').textContent = rupiah(P.total);
     $('[data-rgcs-saverow]').hidden = save <= 0;
     $('[data-rgcs-save]').textContent = '-' + rupiah(save);
-    var hemat = save + P.vProd + P.vShip;
+    var hemat = save + P.vProd + P.vCode + P.vShip;
     $('[data-rgcs-barsave]').hidden = hemat <= 0;
     $('[data-rgcs-barsaveval]').textContent = rupiah(hemat);
     setBusy(state.busy);
@@ -846,7 +904,7 @@
     setBusy(true);
 
     // Sidik pesanan: data yang menentukan isi pesanan. Selama sama, klik ulang memakai pesanan yang sama.
-    var key = JSON.stringify([cartItems(), state.rateKey, state.pay, state.useProd, state.useShip, state.addrSaved,
+    var key = JSON.stringify([cartItems(), state.rateKey, state.pay, state.useProd, state.useShip, state.addrSaved, state.code && state.code.code,
       ['name', 'phone', 'email', 'address', 'note'].map(function (n) { return field(n).value.trim(); })]);
 
     // Pesanan sudah dibuat tapi jendela pembayaran belum terbuka/ditutup: buka lagi pesanan yang sama.
@@ -874,6 +932,7 @@
         return { id: i.id, qty: i.qty, price: p ? p.price : undefined, name: p ? p.name : '' };
       }),
       attempt: state.attempt,
+      voucher_code: state.code ? state.code.code : '',
       rate_key: state.rateKey,
       use_voucher_product: state.useProd,
       use_voucher_shipping: state.useShip,
@@ -910,6 +969,7 @@
   function orderFailed(e2) {
     setBusy(false);
     if (e2.data && e2.data.code === 'cart_changed') return applyCartChanges(e2.data);
+    if (e2.data && e2.data.code === 'voucher_invalid') { state.code = null; updateSummary(); }
     if (e2.status === 409) loadRates();
     showMessage(e2.message);
   }
@@ -962,5 +1022,7 @@
   $('[data-rgcs-shipopts]').addEventListener('click', onRateClick);
   $('[data-rgcs-rates]').addEventListener('click', onRateClick);
   $('[data-rgcs-vlist]').addEventListener('click', onVoucherToggle);
+  $('[data-rgcs-vcodeform]').addEventListener('submit', applyCode);
+  $('[data-rgcs-vcodeon]').addEventListener('click', removeCode);
   $('[data-rgcs-submit]').addEventListener('click', submit);
 })();

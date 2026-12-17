@@ -297,3 +297,28 @@ body.rgcs-lock { overflow: hidden; }
 .rgcs-vtoko { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; gap: 8px; }
 .rgcs-vtoko > span:first-child { flex: 1; }
 .rgcs-shipopt-cost s { color: #999; font-size: 12px; margin-right: 2px; }
+
+/* Voucher Toko: masukkan kode */
+.rgcs-vcode .rgcs-lbl { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.rgcs-vcode-row { display: flex; gap: 10px; }
+.rgcs-vcode-row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid #ddd; border-radius: 6px; font: inherit; font-size: 16px; text-transform: uppercase; }
+.rgcs-vcode-row input::placeholder { text-transform: none; }
+.rgcs-vcode-row .rgcs-submit { min-width: 96px; min-height: 44px; padding: 0 16px; }
+.rgcs-vcode-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+.rgcs-vcode-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; border: 1px dashed var(--rgcs-accent); border-radius: 6px; background: #fff8f6; }
+.rgcs-vcode-card div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.rgcs-vcode-card b { font-size: 15px; color: var(--rgcs-accent); }
+.rgcs-vcode-card .rgcs-link { min-height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer; text-decoration: underline; }
+.rgcs-vok { color: #1a7f37; }
+.rgcs-sheet .rgcs-message { margin-top: 10px; }
+
+/* Ajakan menambah belanja untuk voucher berikutnya */
+.rgcs-upsell { border: 1px solid #ffd9cc; background: #fff8f5; }
+.rgcs-upsell-top { display: flex; gap: 12px; align-items: flex-start; }
+.rgcs-upsell-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--rgcs-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.42l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.82zM6.5 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'/%3E%3C/svg%3E") center / 22px no-repeat; }
+.rgcs-upsell-top div { display: flex; flex-direction: column; gap: 4px; }
+.rgcs-upsell-top b { font-size: 15px; line-height: 1.35; }
+.rgcs-upsell-top small { color: #555; font-size: 13px; }
+.rgcs-upsell-bar { height: 6px; margin: 12px 0; border-radius: 3px; background: #f1e3de; overflow: hidden; }
+.rgcs-upsell-bar i { display: block; height: 100%; background: var(--rgcs-accent); border-radius: 3px; transition: width .3s; }
+.rgcs-upsell-btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--rgcs-accent); border-radius: 6px; color: var(--rgcs-accent); font-size: 15px; text-decoration: none; background: #fff; }

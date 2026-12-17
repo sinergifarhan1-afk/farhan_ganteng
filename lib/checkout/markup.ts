@@ -24,9 +24,9 @@ export const CHECKOUT_HTML = `
       <div class="rgcs-shop-name"><span class="rgcs-badge" data-rgcs-shopbadge>Mall</span> <span data-rgcs-shopname>Reglow Official</span></div>
       <div class="rgcs-products" data-rgcs-products></div>
 
-      <button type="button" class="rgcs-row-link rgcs-vtoko" data-rgcs-open="voucher" data-rgcs-vtoko hidden>
+      <button type="button" class="rgcs-row-link rgcs-vtoko" data-rgcs-open="vcode" data-rgcs-vtoko>
         <span>Voucher Toko</span>
-        <span class="rgcs-vchips" data-rgcs-vtokochip></span>
+        <span class="rgcs-vchips" data-rgcs-vtokochip><span class="rgcs-muted">Masukkan kode</span></span>
         <span class="rgcs-chev-s" aria-hidden="true">›</span>
       </button>
 
@@ -55,6 +55,12 @@ export const CHECKOUT_HTML = `
       <span class="rgcs-chev-s" aria-hidden="true">›</span>
     </button>
 
+    <div class="rgcs-card rgcs-upsell" data-rgcs-upsell hidden>
+      <div class="rgcs-upsell-top"><span class="rgcs-upsell-ico" aria-hidden="true"></span><div><b data-rgcs-upsell-title></b><small data-rgcs-upsell-text></small></div></div>
+      <div class="rgcs-upsell-bar" aria-hidden="true"><i data-rgcs-upsell-bar></i></div>
+      <a class="rgcs-upsell-btn" data-rgcs-upsell-link href="/">Tambah produk ›</a>
+    </div>
+
     <div class="rgcs-card rgcs-paycard">
       <button type="button" class="rgcs-sec-head" data-rgcs-open="pay">
         <span>Metode Pembayaran</span><span class="rgcs-link">Lihat Semua ›</span>
@@ -70,6 +76,7 @@ export const CHECKOUT_HTML = `
       <div class="rgcs-row" data-rgcs-saverow hidden><span>Diskon Produk</span><span class="rgcs-accent" data-rgcs-save>-Rp0</span></div>
       <div class="rgcs-row" data-rgcs-vshiprow hidden><span>Total Diskon Pengiriman</span><span class="rgcs-accent" data-rgcs-vship>-Rp0</span></div>
       <div class="rgcs-row" data-rgcs-vprodrow hidden><span>Voucher Diskon</span><span class="rgcs-accent" data-rgcs-vprod>-Rp0</span></div>
+      <div class="rgcs-row" data-rgcs-vcoderow hidden><span data-rgcs-vcodelabel>Voucher Toko</span><span class="rgcs-accent" data-rgcs-vcode>-Rp0</span></div>
       <div class="rgcs-row rgcs-row-total"><span>Total Pembayaran</span><span data-rgcs-grand>Rp0</span></div>
     </div>
 
@@ -128,6 +135,24 @@ export const CHECKOUT_HTML = `
       <div class="rgcs-sheet-foot rgcs-vfoot">
         <div class="rgcs-vsum" data-rgcs-vsum></div>
         <button type="button" class="rgcs-submit rgcs-block" data-rgcs-close>OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rgcs-sheet" data-rgcs-sheet="vcode" hidden>
+    <div class="rgcs-sheet-box" role="dialog" aria-modal="true" aria-label="Voucher Toko">
+      <div class="rgcs-sheet-head"><span>Voucher Toko</span><button type="button" class="rgcs-x" data-rgcs-close aria-label="Tutup">&times;</button></div>
+      <div class="rgcs-sheet-body">
+        <form class="rgcs-vcode" data-rgcs-vcodeform>
+          <label class="rgcs-lbl" for="rgcs-vcode-input">Kode voucher</label>
+          <div class="rgcs-vcode-row">
+            <input id="rgcs-vcode-input" data-rgcs-vcodeinput autocomplete="off" autocapitalize="characters" maxlength="40" placeholder="Masukkan kode">
+            <button type="submit" class="rgcs-submit">Pakai</button>
+          </div>
+        </form>
+        <div class="rgcs-vcode-on" data-rgcs-vcodeon hidden></div>
+        <p class="rgcs-message" data-rgcs-vcodemsg hidden></p>
+        <p class="rgcs-muted rgcs-vcode-note" data-rgcs-vcodenote></p>
       </div>
     </div>
   </div>

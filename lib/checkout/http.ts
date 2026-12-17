@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db/sql";
 import { saveLead } from "./leads";
 import { throttle } from "./orders";
 import { buildLines, normalizePhone, packageFromLines } from "./pricing";
-import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
+import { checkVoucherCode, handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps, type Reply } from "./service";
 import { districtLabel, getRates, rememberDistricts, ShippingError } from "./shipping";
 
 export interface HttpCtx { db: Db; deps: () => Promise<CheckoutDeps> }
@@ -81,6 +81,14 @@ export async function lead(req: Request, ctx: HttpCtx): Promise<Response> {
   const d = await ctx.deps();
   const r = await saveLead(ctx.db, d.products, b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "", store: d.site?.id });
   return json({ status: 200, body: { success: true, saved: r.saved } });
+}
+
+/** Cek kode voucher (tombol Pakai). Dibatasi per IP agar kode tidak bisa ditebak-tebak. */
+export async function voucher(req: Request, ctx: HttpCtx): Promise<Response> {
+  if (!(await throttle(ctx.db, "voucher", clientIp(req), 20, 600))) return fail("Terlalu banyak percobaan kode. Coba lagi 10 menit lagi.", 429);
+  const b = await body(req);
+  if (!b) return fail("Permintaan tidak valid.");
+  return json(checkVoucherCode(await ctx.deps(), b.code));
 }
 
 export async function status(req: Request, ctx: HttpCtx): Promise<Response> {

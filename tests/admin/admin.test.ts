@@ -60,6 +60,11 @@ test("pengaturan: voucher disimpan terstruktur dengan kode huruf besar", async (
   expect(await getSetting(db, "vouchers")).toEqual([{ code: "HEMAT5", type: "nominal", value: 5000, min: 50000, max: 0, label: "Hemat", until: null }]);
 });
 
+test("pengaturan: voucher khusus kode tersimpan", async () => {
+  await saveSettings(db, { vouchers: [{ code: "vip", type: "nominal", value: 20000, min: 150000, max: 0, label: "", until: null, secret: true }] });
+  expect(await getSetting(db, "vouchers")).toEqual([{ code: "VIP", type: "nominal", value: 20000, min: 150000, max: 0, label: "", until: null, secret: true }]);
+});
+
 test("pengaturan: kunci tak dikenal ditolak", async () => {
   await expect(saveSettings(db, { yt_api_key: "rahasia" } as never)).rejects.toThrow();
 });
