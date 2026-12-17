@@ -14,6 +14,9 @@ import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/prod
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
 import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
 import { checkoutDeps } from "@/lib/checkout/deps";
+import { activeChannels, activeLabels, type ActiveInfo } from "@/lib/checkout/active-methods";
+import { midtrans } from "@/lib/checkout/midtrans";
+import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
 import { setLeadContacted } from "@/lib/checkout/leads";
@@ -93,6 +96,20 @@ export async function chatInboxAction(input: InboxOp): Promise<Result<{ threads?
     return { ok: false, error: "Permintaan tidak dikenal." };
   } catch (e) {
     return e instanceof ChatError ? { ok: false, error: e.message } : fail(e);
+  }
+}
+/** Baca ulang metode pembayaran yang aktif di akun Midtrans (Snap Preferences) sekarang juga. */
+export async function refreshMidtransChannelsAction(): Promise<Result<ActiveInfo>> {
+  try {
+    await requireAdmin("checkout");
+    const conn = db();
+    const keys = (await loadCheckoutSecrets(conn)).midtrans;
+    if (!keys.serverKey) return { ok: false, error: "Midtrans Server Key belum diisi." };
+    const now = new Date();
+    const channels = (await activeChannels(conn, midtrans({ serverKey: keys.serverKey, production: keys.production, siteUrl: "" }), now, true)) ?? [];
+    return { ok: true, data: { labels: activeLabels(channels), at: now.toISOString() }, message: "Metode pembayaran diperbarui dari Midtrans." };
+  } catch (e) {
+    return fail(e);
   }
 }
 export const savePixelAction = async (input: Parameters<typeof savePixel>[1]) => run("checkout", () => savePixel(db(), input, currentStore()), "Pixel disimpan.");

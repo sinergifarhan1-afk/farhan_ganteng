@@ -18,10 +18,16 @@ export const PAY_METHODS: Record<string, { label: string; group: string; desc: s
 
 const list = (s: string) => String(s ?? "").split(",").map((v) => v.trim()).filter(Boolean);
 
-/** Metode aktif: disaring oleh "Metode yang ditampilkan" bila diisi. Urutan tetap seperti PAY_METHODS. */
-export function enabledMethods(settings: Pick<CheckoutSettings, "midtrans_enabled_payments">) {
+/**
+ * Metode yang ditampilkan: hanya yang aktif di akun Midtrans (midtrans_active, dari Snap Preferences), lalu disaring
+ * "Metode yang ditampilkan" bila diisi admin. Urutan tetap seperti PAY_METHODS. Daftar Midtrans belum diketahui atau
+ * tidak ada yang cocok sama sekali = semua (perilaku lama), supaya checkout tidak kosong.
+ */
+export function enabledMethods(settings: Pick<CheckoutSettings, "midtrans_enabled_payments"> & { midtrans_active?: string[] | null }) {
   const only = new Set(list(settings.midtrans_enabled_payments));
-  return Object.fromEntries(Object.entries(PAY_METHODS).filter(([k]) => !only.size || only.has(k)));
+  const active = new Set(settings.midtrans_active ?? []);
+  const useActive = Object.keys(PAY_METHODS).some((k) => active.has(k));
+  return Object.fromEntries(Object.entries(PAY_METHODS).filter(([k]) => (!useActive || active.has(k)) && (!only.size || only.has(k))));
 }
 
 export const snapJsUrl = (production: boolean) =>
@@ -147,6 +153,8 @@ export interface MidtransClient {
   /** Buat VA lewat Core API. Opsional: tanpa ini (atau bila gagal) checkout memakai Snap. */
   chargeVa?(order: OrderRow, method: string, o: { expiryMinutes: number }): Promise<VaInfo>;
   getStatus(orderCode: string): Promise<Record<string, unknown>>;
+  /** Metode pembayaran yang aktif di akun (Snap Preferences: payment_channels.enabled). */
+  getActiveChannels?(): Promise<string[]>;
 }
 
 interface Opts { serverKey: string; production: boolean; siteUrl: string; fetch?: typeof fetch }
@@ -155,6 +163,7 @@ export function midtrans({ serverKey, production, siteUrl, fetch: f = globalThis
   const auth = "Basic " + Buffer.from(`${serverKey}:`).toString("base64");
   const snapUrl = production ? "https://app.midtrans.com/snap/v1/transactions" : "https://app.sandbox.midtrans.com/snap/v1/transactions";
   const apiBase = production ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+  const prefUrl = production ? "https://app.midtrans.com/snap/v3/merchant-preferences" : "https://app.sandbox.midtrans.com/snap/v3/merchant-preferences";
 
   return {
     async createSnap(order, onlyPayment, o) {
@@ -201,6 +210,20 @@ export function midtrans({ serverKey, production, siteUrl, fetch: f = globalThis
       const info = String(data.status_code ?? "") === "201" ? parseCharge(method, data, new Date(), o.expiryMinutes) : null;
       if (!info) throw new MidtransError(String(data.status_message ?? `Midtrans error (HTTP ${res.status})`), res.status || 502);
       return info;
+    },
+
+    async getActiveChannels() {
+      let res: Response;
+      try {
+        res = await f(prefUrl, { headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: auth }, signal: AbortSignal.timeout(10_000) });
+      } catch {
+        throw new MidtransError("Midtrans tidak bisa dihubungi.");
+      }
+      const data = (await res.json().catch(() => null)) as { payment_channels?: { name?: unknown; enabled?: unknown }[]; error_messages?: string[] } | null;
+      if (!res.ok || !data || !Array.isArray(data.payment_channels)) {
+        throw new MidtransError(data?.error_messages?.join("; ") || `Gagal membaca metode pembayaran Midtrans (HTTP ${res.status})`, res.status || 502);
+      }
+      return data.payment_channels.filter((c) => c && c.enabled === true && typeof c.name === "string").map((c) => String(c.name));
     },
 
     async getStatus(code) {
