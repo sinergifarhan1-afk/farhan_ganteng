@@ -9,7 +9,7 @@ type Msg = { id: number; name: string; text: string; host: boolean; time: string
 
 const rupiah = (n: number) => "Rp" + Number(n).toLocaleString("id-ID");
 
-function ChatPanel() {
+export function ChatPanel() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [viewers, setViewers] = useState(0);
   const [text, setText] = useState("");

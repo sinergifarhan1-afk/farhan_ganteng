@@ -2,14 +2,14 @@
 export const ROLES = ["superadmin", "supervisor", "cs"] as const;
 export type Role = (typeof ROLES)[number];
 
-export type Perm = "orders" | "leads" | "reviews" | "live" | "catalog" | "store" | "checkout" | "accounts";
+export type Perm = "orders" | "leads" | "reviews" | "live" | "chat" | "catalog" | "store" | "checkout" | "accounts";
 
 export const ROLE_LABEL: Record<Role, string> = { superadmin: "Superadmin", supervisor: "Supervisor", cs: "CS" };
 
 const PERMS: Record<Role, readonly Perm[]> = {
-  superadmin: ["orders", "leads", "reviews", "live", "catalog", "store", "checkout", "accounts"],
-  supervisor: ["orders", "leads", "reviews", "live", "catalog", "store"],
-  cs: ["orders", "leads", "reviews", "live"],
+  superadmin: ["orders", "leads", "reviews", "live", "chat", "catalog", "store", "checkout", "accounts"],
+  supervisor: ["orders", "leads", "reviews", "live", "chat", "catalog", "store"],
+  cs: ["orders", "leads", "reviews", "live", "chat"],
 };
 
 export const isRole = (v: unknown): v is Role => typeof v === "string" && (ROLES as readonly string[]).includes(v);
@@ -25,6 +25,7 @@ const PATHS: [string, Perm | "any"][] = [
   ["/admin/calon-pembeli", "leads"],
   ["/admin/ulasan", "reviews"],
   ["/admin/sesi-live", "live"],
+  ["/admin/chat", "chat"],
   ["/admin/produk", "catalog"],
   ["/admin/kategori", "catalog"],
   ["/admin/rutinitas", "catalog"],
