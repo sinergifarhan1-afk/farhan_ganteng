@@ -14,8 +14,9 @@ langsung dipasang otomatis ke server produksi, jadi `main` harus selalu dalam ke
    - perubahan database (file migrasi baru) bila ada.
 4. Tunggu cek otomatis "Cek" (lint, TypeScript, tes, build) selesai dan hijau. Kalau merah, perbaiki di
    branch yang sama sampai hijau.
-5. Yang menggabungkan (merge) ke `main` adalah Rene, atau Claude setelah Rene bilang setuju di chat.
-   Merge = deploy ke produksi.
+5. Setelah cek "Cek" hijau, Claude langsung merge ke `main` dan deploy ke produksi (reglowindonesia.com
+   lewat Vercel) tanpa menunggu persetujuan di chat (aturan dari Rene, 17 Des 2026). Setelah deploy,
+   cek situs live masih normal; kalau rusak, perbaiki atau rollback segera lalu laporkan.
 
 Satu-satunya pengecualian: Rene secara eksplisit meminta push langsung ke `main` untuk perbaikan darurat.
 Tetap tulis alasannya di pesan commit.

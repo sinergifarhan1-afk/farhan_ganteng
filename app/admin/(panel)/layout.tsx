@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/session";
 import { Nav } from "@/components/admin/nav";
 import { ROLE_LABEL, type Role } from "@/lib/admin/roles";
@@ -9,6 +10,8 @@ import { currentStore } from "@/lib/store/site";
 async function Gate({ children }: { children: React.ReactNode }) {
   let email: string;
   let role: Role;
+  // Sesi dibaca saat request. Tanpa ini Next membatalkan render (Date.now() saat prerender) di tengah query database.
+  await connection();
   try {
     ({ email, role } = await requireAdmin());
   } catch {
