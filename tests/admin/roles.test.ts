@@ -10,6 +10,10 @@ test("matriks hak akses per role", () => {
   expect(can("supervisor", "accounts")).toBe(false);
   for (const p of ["orders", "leads", "reviews", "live"] as const) expect(can("cs", p)).toBe(true);
   for (const p of ["catalog", "store", "checkout", "accounts"] as const) expect(can("cs", p)).toBe(false);
+  expect(can("superadmin", "analytics")).toBe(true);
+  expect(can("supervisor", "analytics")).toBe(true);
+  expect(can("cs", "analytics")).toBe(false);
+  expect(permForPath("/admin/perilaku")).toBe("analytics");
 });
 
 test("halaman admin dipetakan ke hak akses; halaman tak dikenal hanya superadmin", () => {

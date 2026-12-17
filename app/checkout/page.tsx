@@ -13,6 +13,8 @@ import { CHECKOUT_HTML } from "@/lib/checkout/markup";
 import { checkoutConfig, safeJson } from "@/lib/checkout/page-config";
 import { safePublicPixels } from "@/lib/meta/pixels";
 import { currentStore } from "@/lib/store/site";
+import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
+import { TrackScript } from "@/components/track-script";
 
 const site = currentStore();
 
@@ -28,11 +30,14 @@ async function Checkout() {
   const settings = await withActiveChannels(conn, await getCheckoutSettings(conn), secrets.midtrans);
   const store = await getSettings(conn, site);
   const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
-  const cfg = checkoutConfig({ settings, secrets, products, store, now, pixels: await safePublicPixels(conn, site) });
+  const pixels = await safePublicPixels(conn, site);
+  const tiktok = (await safeTiktokPixels(conn, site)).map((p) => p.pixel_code);
+  const cfg = checkoutConfig({ settings, secrets, products, store, now, pixels });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />
       <div dangerouslySetInnerHTML={{ __html: CHECKOUT_HTML }} />
+      <TrackScript meta={pixels.map((p) => p.id)} tiktok={tiktok} />
       <Script src="/checkout/rgcs.js" strategy="afterInteractive" />
       <Script src="/checkout/lead.js" strategy="afterInteractive" />
     </>

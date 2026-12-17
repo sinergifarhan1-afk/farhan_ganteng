@@ -8,6 +8,7 @@ const ITEMS = [
   ["/admin/calon-pembeli", "Calon Pembeli"],
   ["/admin/produk", "Produk"],
   ["/admin/chat", "Chat"],
+  ["/admin/perilaku", "Perilaku Pengunjung"],
   ["/admin/sesi-live", "Sesi Live"],
   ["/admin/kategori", "Kategori"],
   ["/admin/rutinitas", "Rutinitas"],

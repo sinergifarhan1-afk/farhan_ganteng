@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/db/sql";
+import { saveTiktokPixel } from "@/lib/track/tiktok-pixels";
 import { createTestDb } from "../db/harness";
 import { CHECKOUT_DEFAULTS, type CheckoutSecrets } from "@/lib/checkout/config";
 import { getOrder, getOrderByCode } from "@/lib/checkout/orders";
@@ -286,6 +287,28 @@ describe("Meta CAPI dari alur order", () => {
     await handleMidtransNotify(d, notify(code, "175000.00"));
     await flush();
     expect(sent).toEqual([`IC-${code}`, `PUR-${code}`]);
+  });
+
+  it("TikTok Events API: InitiateCheckout + CompletePayment ke semua Pixel TikTok, event_id sama dengan browser", async () => {
+    const queue: (() => Promise<void>)[] = [];
+    const calls: { url: string; body: Record<string, unknown>; token: string }[] = [];
+    const capiFetch = (async (u: string, init: RequestInit) => {
+      if (u.includes("tiktok")) calls.push({ url: u, body: JSON.parse(String(init.body)), token: (init.headers as Record<string, string>)["Access-Token"] });
+      return new Response("{\"code\":0}", { status: 200 });
+    }) as unknown as typeof fetch;
+    await saveTiktokPixel(db, { key: "tt1", pixel_code: "CTT0001", token: "TTOK", test_code: "" });
+    await saveTiktokPixel(db, { key: "tt2", pixel_code: "CTT0002", token: "", test_code: "" });
+    const d = deps({ defer: (fn) => { queue.push(fn); }, capiFetch });
+    const r = await placeOrder(d, body({ ttp: "ttp-9", ttclid: "clk-1" }), { ip: "9.9.9.9", ua: "UA-1" });
+    const code = String(r.body.order_code);
+    while (queue.length) await queue.shift()!();
+    expect(calls).toHaveLength(2);
+    expect(calls.every((c) => c.token === "TTOK" && c.body.event_source_id === "CTT0001")).toBe(true);
+    const evs = calls.map((c) => (c.body.data as Record<string, unknown>[])[0]);
+    expect(evs.map((e) => [e.event, e.event_id])).toEqual([["InitiateCheckout", `IC-${code}`], ["CompletePayment", `PUR-${code}`]]);
+    expect(evs[1]).toMatchObject({ user: { ip: "9.9.9.9", user_agent: "UA-1", ttp: "ttp-9", ttclid: "clk-1" }, properties: { currency: "IDR", order_id: code } });
+    expect(String((evs[1].user as Record<string, unknown>).phone)).toMatch(/^[a-f0-9]{64}$/);
+    expect((await getOrderByCode(db, code))!.log).toContain("TikTok CompletePayment terkirim ke Pixel tt1.");
   });
 
   it("CAPI gagal tidak menggagalkan order", async () => {

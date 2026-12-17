@@ -9,7 +9,8 @@ import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { THANKYOU_HTML } from "@/lib/checkout/markup";
 import { safeJson, thankyouConfig } from "@/lib/checkout/page-config";
 import { safePublicPixels } from "@/lib/meta/pixels";
-import { MetaPixel } from "@/components/meta-pixel";
+import { TrackScript } from "@/components/track-script";
+import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
 
 export const metadata: Metadata = { title: `Status Pesanan | ${currentStore().title}`, robots: { index: false, follow: false } };
 
@@ -21,7 +22,7 @@ async function Thankyou() {
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCT_CONFIG=${safeJson(cfg)};` }} />
       <div dangerouslySetInnerHTML={{ __html: THANKYOU_HTML }} />
-      <MetaPixel ids={(await safePublicPixels(conn)).map((p) => p.id)} />
+      <TrackScript meta={(await safePublicPixels(conn, currentStore())).map((p) => p.id)} tiktok={(await safeTiktokPixels(conn, currentStore())).map((p) => p.pixel_code)} />
       <Script src="/checkout/rgct.js" strategy="afterInteractive" />
     </>
   );

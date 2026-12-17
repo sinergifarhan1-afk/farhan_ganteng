@@ -17,6 +17,8 @@ import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
 import { sendEvent, type MetaEvent } from "@/lib/meta/capi";
+import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
+import { sendTiktokOrderEvent } from "@/lib/track/tiktok-order";
 import { safePixels, type Pixel } from "@/lib/meta/pixels";
 import { STORES, type StoreDef } from "@/lib/store/site";
 
@@ -48,9 +50,13 @@ function queueCapi(d: CheckoutDeps, orderId: number, events: MetaEvent[]): void 
     if (!o) return;
     // Order dari toko lain (database sama, mis. notifikasi Midtrans masuk ke deploy lain): pakai Pixel toko asal order.
     const own = (d.site ?? STORES.reglow).id;
-    const pixels = (o.store_id ?? own) === own ? (d.pixels ?? []) : await safePixels(d.db, { id: String(o.store_id) });
-    if (!pixels.length) return;
-    for (const e of events) await sendEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels }, e, o);
+    const site = { id: String(o.store_id ?? own) };
+    const pixels = site.id === own ? (d.pixels ?? []) : await safePixels(d.db, site);
+    const tiktok = await safeTiktokPixels(d.db, site);
+    for (const e of events) {
+      if (pixels.length) await sendEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels }, e, o);
+      if (tiktok.length) await sendTiktokOrderEvent({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, pixels: tiktok }, e, o);
+    }
   });
 }
 
@@ -160,6 +166,8 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     ip: client.ip.slice(0, 64),
     ua: client.ua.slice(0, 400),
     url: /^https?:\/\//.test(page) ? page : "",
+    ...(oneLine(input.ttp, 200) ? { ttp: oneLine(input.ttp, 200) } : {}),
+    ...(oneLine(input.ttclid, 300) ? { ttclid: oneLine(input.ttclid, 300) } : {}),
     ...(attempt ? { attempt } : {}),
   };
 

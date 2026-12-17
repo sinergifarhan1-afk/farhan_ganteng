@@ -82,8 +82,11 @@
   // Meta Pixel (per halaman) + TikTok
   // ------------------------------------------------------------------
   var PIXELS = (CFG.pixels || []).map(function (p) { return String(p.id); });
+  // rgtrack.js (window.RG_TRACK) memasang semua Pixel Meta + TikTok dan mencatat perilaku; ini cadangan lama.
+  var RGT = !!window.RG_TRACK;
+  function rgt(name, params, opts) { try { if (window.rgt) window.rgt('track', name, params, opts); } catch (e) {} }
   (function setupPixel() {
-    if (!PIXELS.length) return;
+    if (RGT || !PIXELS.length) return;
     /* eslint-disable */
     if (!window.fbq) {
       !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
@@ -129,13 +132,21 @@
       num_items: itemCount()
     };
   }
+  function withOrder(d, order) {
+    d._order = order.order_code;
+    d._name = field('name').value.trim().slice(0, 80);
+    d.payment_method = state.pay;
+    return d;
+  }
   function trackOrderCreated(order) {
     var d = eventData(order);
+    if (RGT) return rgt('InitiateCheckout', withOrder(d, order), { id: 'IC-' + order.order_code });
     metaTrack('InitiateCheckout', d, 'IC-' + order.order_code);
     ttTrack('InitiateCheckout', { value: d.value, currency: 'IDR' });
   }
   function trackPurchase(order) {
     var d = eventData(order);
+    if (RGT) return rgt('Purchase', withOrder(d, order), { id: 'PUR-' + order.order_code, once: 'PUR-' + order.order_code });
     metaTrack('Purchase', d, 'PUR-' + order.order_code);
     ttTrack('CompletePayment', { value: d.value, currency: 'IDR' });
   }
@@ -602,7 +613,10 @@
   function selectPay(key) {
     var m = METHODS.filter(function (x) { return x.key === key; })[0];
     if (!m) return;
-    if (state.pay !== key) state.pending = null;
+    if (state.pay !== key) {
+      state.pending = null;
+      if (state.pay) rgt('AddPaymentInfo', { payment_method: key, value: Math.round(pricing().total || 0), content_ids: cartItems().map(function (i) { return i.id; }) });
+    }
     state.pay = key;
     var radio = $('[data-rgcs-paylist] input[value="' + key + '"]');
     if (radio) radio.checked = true;
@@ -748,6 +762,7 @@
       btn.disabled = false;
       state.code = res.voucher; state.pending = null;
       input.value = '';
+      rgt('ApplyVoucherCode', { _code: res.voucher.code });
       updateSummary();
       codeMsg('Kode ' + res.voucher.code + ' dipakai.', 'info');
     }).catch(function (err) { btn.disabled = false; codeMsg(err.message); });
@@ -939,6 +954,8 @@
       pixels: (CFG.pixels || []).map(function (p) { return p.key; }),
       fbp: cookie('_fbp'),
       fbc: fbc(),
+      ttp: cookie('_ttp'),
+      ttclid: cookie('rg_ttclid'),
       payment_method: state.pay
     }, utmParams());
 
