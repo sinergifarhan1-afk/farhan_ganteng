@@ -57,6 +57,9 @@ export function toStoreProduct(p: ProductWithRelations, o: StoreProductOptions) 
     categories: p.categories,
     date: Math.floor(time(p.created_at) / 1000),
     order: Number(p.sort_order),
+    rank_terlaris: p.rank_terlaris === null || p.rank_terlaris === undefined ? null : Number(p.rank_terlaris),
+    // Tab Terbaru: ID Shopee naik seiring waktu; produk buatan admin (tanpa ID Shopee) dianggap paling baru.
+    newest: p.shopee_id ? Number(p.shopee_id) : 1e12 + Math.floor(time(p.created_at) / 1000),
     url: `${o.baseUrl}/#/p/${p.slug}`,
   };
 }
