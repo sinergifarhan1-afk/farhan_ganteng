@@ -1269,16 +1269,17 @@
       renderPdSheet(); return;
     }
     if (t.hasAttribute('data-pd-go')) {
-      var mode = pdMode;
+      if (pdMode === 'buy') {
+        // Beli Sekarang / Beli Dengan Voucher: langsung ke halaman checkout (voucher ikut), tanpa lewat keranjang.
+        if (!(unitPrice(p, detailState.variant) > 0)) { toast('Produk ini belum bisa dibeli'); return; }
+        var bv = p.variants && p.variants[detailState.variant];
+        closePdSheet();
+        checkout([{ slug: p.slug, variant: detailState.variant, vname: bv ? bv.name : '', qty: detailState.qty, on: true }], true);
+        return;
+      }
       if (addToCart(p, detailState.variant, detailState.qty) === false) return;
       closePdSheet();
-      if (mode === 'buy') {
-        cart.forEach(function (c) { c.on = c.slug === p.slug && c.variant === detailState.variant; });
-        saveCart();
-        location.hash = '#/keranjang';
-      } else {
-        toast('Dimasukkan ke Keranjang');
-      }
+      toast('Dimasukkan ke Keranjang');
     }
   }
 
