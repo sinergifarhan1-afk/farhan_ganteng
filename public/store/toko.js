@@ -1355,7 +1355,6 @@
       ((bullets.length || media) ? '<div class="rgt-rvs-sum"><div class="rgt-rvs-sumtitle">Rangkuman Penilaian <i aria-hidden="true">✨</i></div>' +
         (bullets.length ? '<ul>' + bullets.map(function (k) { return '<li><b>' + esc(k.aspect) + ':</b> ' + esc(k.phrase) + '</li>'; }).join('') + '</ul>' : '') +
         (media ? '<div class="rgt-rvs-media">' + media + '</div>' : '') + '</div>' : '') +
-      '<a class="rgt-rvs-search" href="' + base + '/cari">' + I.search + '<span>Cari ulasan</span></a>' +
       '<div class="rgt-rvs-top"><div class="rgt-rvs-tophead"><span class="rgt-rv-ava" aria-hidden="true">' + esc((top.name || '?').charAt(0).toUpperCase()) + '</span><b>' + esc(top.name) + '</b>' +
         '<button type="button" class="rgt-rv-help' + (helpedRv(top.id) ? ' on' : '') + '" data-rv-help="' + top.id + '">Membantu' + (top.helpful ? ' (' + top.helpful + ')' : '') + I.thumb + '</button></div>' +
         '<span class="rgt-stars" aria-label="Rating ' + top.rating + ' dari 5">' + starRow(top.rating) + '</span>' +
