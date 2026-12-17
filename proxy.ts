@@ -1,10 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminGate } from "@/lib/admin/auth";
+import { roleOf } from "@/lib/admin/accounts";
+import { homeFor } from "@/lib/admin/roles";
+import { db } from "@/lib/db/server";
 
 /**
  * Segarkan sesi Supabase admin sebelum halaman /admin dirender (agar admin tidak keluar sendiri setiap
- * token habis), lalu tolak semua /admin/* selain login bila bukan admin. Layout, halaman, dan aksi tetap
+ * token habis), lalu tolak semua /admin/* selain login bila bukan admin, dan halaman di luar hak akses role. Layout, halaman, dan aksi tetap
  * memanggil requireAdmin; pengecekan di sini menutup render segmen RSC yang tidak menjalankan layout.
  */
 export async function proxy(request: NextRequest) {
@@ -20,9 +23,12 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getUser();
-  if (adminGate(request.nextUrl.pathname, data.user?.email, process.env.ADMIN_EMAILS) === "login") {
+  const role = data.user?.email ? await roleOf(db(), data.user.email, process.env.ADMIN_EMAILS) : null;
+  const gate = adminGate(request.nextUrl.pathname, role);
+  if (gate !== "allow") {
     const url = request.nextUrl.clone();
-    url.pathname = "/admin/login";
+    // Halaman di luar hak akses role: arahkan ke halaman awal role itu.
+    url.pathname = gate === "forbidden" && role ? homeFor(role) : "/admin/login";
     url.search = "";
     const redirect = NextResponse.redirect(url);
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);

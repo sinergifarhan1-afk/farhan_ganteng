@@ -9,7 +9,7 @@ import { LiveSession } from "@/components/admin/live-session";
 
 export default async function LiveSessionPage() {
   await connection();
-  await requireAdmin();
+  await requireAdmin("live");
   const conn = db();
   const s = await getSettings(conn);
   const products = (await listLiveProducts(conn)).map((p) => ({ ...p, image: p.image ? media(p.image) : "" }));

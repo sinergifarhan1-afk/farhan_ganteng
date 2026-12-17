@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { can, permForPath, type Role } from "@/lib/admin/roles";
 
 const ITEMS = [
   ["/admin/order", "Order"],
@@ -13,13 +14,16 @@ const ITEMS = [
   ["/admin/impor", "Impor dari Shopee"],
   ["/admin/pengaturan", "Pengaturan Toko"],
   ["/admin/pengaturan-checkout", "Pengaturan Checkout"],
+  ["/admin/akun", "Akun Admin"],
+  ["/admin/password", "Ganti Password"],
 ] as const;
 
-export function Nav() {
+/** Menu admin: hanya halaman yang boleh dibuka role ini. */
+export function Nav({ role }: { role: Role }) {
   const path = usePathname();
   return (
     <nav className="flex flex-col gap-1">
-      {ITEMS.map(([href, label]) => {
+      {ITEMS.filter(([href]) => can(role, permForPath(href))).map(([href, label]) => {
         const on = path === href || path.startsWith(href + "/");
         return (
           <Link key={href} href={href} className={`rounded-md px-3 py-2 text-sm ${on ? "bg-brand/10 font-medium text-brand" : "text-zinc-700 hover:bg-zinc-100"}`}>

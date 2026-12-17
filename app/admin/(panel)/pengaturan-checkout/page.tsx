@@ -8,7 +8,7 @@ import { CheckoutSettingsForm } from "@/components/admin/checkout-settings-form"
 
 export default async function CheckoutSettingsPage() {
   await connection();
-  await requireAdmin(); // data pembeli: cek admin di halaman juga, bukan hanya di layout
+  await requireAdmin("checkout"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const conn = db();
   const s = await getCheckoutSettings(conn);
   // Hanya sumber + 4 karakter terakhir; nilai rahasia tidak pernah dikirim ke browser.
