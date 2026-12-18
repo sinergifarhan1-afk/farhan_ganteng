@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
+import { releaseStock } from "./stock";
 
 export type PaymentStatus = "pending" | "paid" | "cod" | "failed" | "refunded";
 
@@ -222,10 +223,12 @@ export async function throttle(db: Db, bucket: string, ip: string, limit: number
  * Ubah status pembayaran ke selain lunas, kecuali order sudah lunas (dicek di SQL, bukan dari baris yang
  * dibaca sebelumnya): notifikasi gagal yang datang terlambat tidak boleh menimpa pembayaran yang berhasil.
  */
-export async function setPaymentStatusUnlessPaid(db: Db, id: number, status: Exclude<PaymentStatus, "paid">, paymentType?: string): Promise<boolean> {
+export async function setPaymentStatusUnlessPaid(db: Db, id: number, status: Exclude<PaymentStatus, "paid">, paymentType?: string, now: Date = new Date()): Promise<boolean> {
   const rows = paymentType === undefined
     ? await db.query("update orders set payment_status = $2, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status])
     : await db.query("update orders set payment_status = $2, payment_type = $3, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status, paymentType]);
+  // Pesanan gagal/kedaluwarsa: stok yang ditahan saat pesanan dibuat dikembalikan (sekali saja).
+  if (rows.length && status === "failed") await releaseStock(db, id, now);
   return rows.length > 0;
 }
 
