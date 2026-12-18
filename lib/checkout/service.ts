@@ -7,12 +7,13 @@ import type { Db } from "@/lib/db/sql";
 import type { CheckoutSecrets, CheckoutSettings } from "./config";
 import { enabledMethods, mapStatus, PAY_METHODS, VA_METHODS, verifySignature, type MidtransClient } from "./midtrans";
 import {
-  addLog, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, savePaymentInfo, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
+  addLog, cacheClaim, createOrder, getOrder, getOrderByCode, getOrderByLincah, newOrderCode, savePaymentInfo, setPaymentStatusUnlessPaid, updateOrder, type OrderRow,
 } from "./orders";
 import {
   buildLines, codeVoucher, normalizePhone, packageFromLines, pricing, productKey, productVouchers, shipVouchers, type CheckoutProduct, type Line,
 } from "./pricing";
 import { markLeadsOrdered } from "./leads";
+import { ensureStockColumn, releaseExpiredHolds, reserveStock, retakeStock, saveHold } from "./stock";
 import { districtLabel, getRates } from "./shipping";
 import type { LincahClient } from "./shipping/lincah";
 import type { ShippingProvider } from "./shipping/types";
@@ -38,6 +39,8 @@ export interface CheckoutDeps {
   /** Jalankan setelah respons dikirim (next/server `after`). Tanpa ini, CAPI tidak dikirim. */
   defer?: (fn: () => Promise<void>) => void;
   capiFetch?: typeof fetch;
+  /** Stok berubah (pesanan dibuat/gagal): segarkan cache halaman toko. */
+  onStockChange?: () => void;
   /** Toko deploy ini (awalan kode order, store_id). Kosong = reglowindonesia.com. */
   site?: StoreDef;
 }
@@ -171,9 +174,19 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     ...(attempt ? { attempt } : {}),
   };
 
+  // Bersihkan dulu pesanan kedaluwarsa (paling sering 5 menit sekali) supaya stoknya bisa dibeli lagi.
+  try {
+    if (await cacheClaim(d.db, "stock-sweep", 300)) await releaseExpiredHolds(d);
+  } catch { /* tidak boleh menggagalkan order */ }
+
   let order: OrderRow;
   try {
-    order = await createOrder(d.db, {
+    await ensureStockColumn(d.db);
+    const placed = await d.db.tx(async (t) => {
+      // Stok dipotong di transaksi yang sama dengan pembuatan order: dua pembeli tidak bisa sama-sama lolos.
+      const held = await reserveStock(t, items);
+      if (!held.ok) return held;
+      const created = await createOrder(t, {
       order_code: newOrderCode(now, undefined, (d.site ?? STORES.reglow).orderPrefix), store_id: (d.site ?? STORES.reglow).id, customer_name: name, customer_phone: phone, customer_email: email,
       address, district_code: district, district_label: label, note, items, subtotal,
       shipping_cost: rate.cost, service_fee: price.service_fee, voucher_product: price.voucher_product,
@@ -181,10 +194,25 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       courier_service: rate.service_name !== "" ? rate.service_name : rate.service,
       courier_label: `${rate.courier_name} ${rate.service_name}`.toUpperCase(),
       payment_status: "pending", utm, tracking,
+      });
+      await saveHold(t, created.id, held.hold, now);
+      return created;
     });
+    if ("ok" in placed) {
+      const text = `${placed.name}: stok tersisa ${placed.left}`;
+      return {
+        status: 409,
+        body: {
+          success: false, code: "cart_changed", changes: [{ id: placed.id, type: "stock", stock: placed.left, text }],
+          message: `Ada perubahan pada pesananmu: ${text}. Periksa lagi lalu tekan Buat Pesanan untuk melanjutkan.`,
+        },
+      };
+    }
+    order = placed;
   } catch {
     return fail("Gagal menyimpan order. Coba lagi.", 500);
   }
+  d.onStockChange?.();
 
   // Calon pembeli dengan nomor sama jadi "jadi beli". Gagal di sini tidak boleh menggagalkan order.
   try {
@@ -226,7 +254,8 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     snap = await d.midtrans.createSnap(order, method, { expiryMinutes: d.settings.midtrans_expiry_minutes, enabledPayments: d.settings.midtrans_enabled_payments });
   } catch (e) {
     await addLog(d.db, order.id, `Midtrans GAGAL: ${e instanceof Error ? e.message : "error"}`, now);
-    await updateOrder(d.db, order.id, { payment_status: "failed" });
+    await setPaymentStatusUnlessPaid(d.db, order.id, "failed", undefined, now);
+    d.onStockChange?.();
     return fail("Gagal membuat pembayaran. Coba lagi atau hubungi admin.", 502);
   }
   await updateOrder(d.db, order.id, { snap_token: snap.token });
@@ -385,6 +414,7 @@ export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: st
   );
   if (changed.length) {
     await addLog(d.db, order.id, `Pembayaran lunas (${paymentType}).`, now);
+    if (await retakeStock(d.db, order.id, now)) d.onStockChange?.();
     queueCapi(d, order.id, ["Purchase"]);
   }
   if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
@@ -467,7 +497,8 @@ export async function handleMidtransNotify(d: CheckoutDeps, payload: unknown): P
   if (mapped === "paid") {
     await markPaid(d, order, ptype);
   } else if (mapped !== "refunded") {
-    if (await setPaymentStatusUnlessPaid(d.db, order.id, mapped, ptype)) {
+    if (await setPaymentStatusUnlessPaid(d.db, order.id, mapped, ptype, d.now())) {
+      if (mapped === "failed") d.onStockChange?.();
       await addLog(d.db, order.id, `Status pembayaran: ${str(status.transaction_status, 40) || mapped}`, d.now());
     }
   }

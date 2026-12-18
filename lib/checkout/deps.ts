@@ -1,4 +1,6 @@
 import "server-only";
+import { revalidateTag } from "next/cache";
+import { STORE_TAG } from "@/lib/store/cached";
 import { after } from "next/server";
 import { safePixels } from "@/lib/meta/pixels";
 import { db } from "@/lib/db/server";
@@ -38,6 +40,8 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
       ? lincah({ token: secrets.lincah.token, partnerId: secrets.lincah.partnerId, settings, db: conn })
       : undefined,
     pixels: await safePixels(conn, site),
+    // Stok di halaman toko di-cache: tandai basi supaya kunjungan berikutnya memuat stok terbaru.
+    onStockChange: () => { try { revalidateTag(STORE_TAG, "max"); } catch { /* di luar request Next */ } },
     site,
     // Event Meta dikirim setelah respons ke pembeli, agar checkout tidak melambat.
     defer: (fn) => after(fn),
