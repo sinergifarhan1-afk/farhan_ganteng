@@ -21,8 +21,8 @@ import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
 import { setLeadContacted } from "@/lib/checkout/leads";
-import { resendAccess } from "@/lib/customer/notify";
-import { accessDeps } from "@/lib/customer/deps";
+import { followupMessage, markFollowup } from "@/lib/customer/followup";
+import { followupDeps } from "@/lib/customer/deps";
 import { pinProduct, saveLiveSession, setLiveFlash } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
 import { deleteTiktokPixel, saveTiktokPixel } from "@/lib/track/tiktok-pixels";
@@ -70,8 +70,11 @@ export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) =
 export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run("checkout", () => saveSecrets(db(), input, clear), "Kunci API disimpan.");
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
   run("live", async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
-export const resendAccessAction = async (orderId: number) =>
-  run("orders", async () => resendAccess(await accessDeps(), z.number().int().positive().parse(orderId)), "Link buat password dibuat.");
+/** Follow up akses akun: pesan WhatsApp siap kirim (wa.me) + tandai sudah dihubungi. */
+export const followupAction = async (orderId: number) =>
+  run("orders", async () => followupMessage(await followupDeps(), z.number().int().positive().parse(orderId)));
+export const markFollowupAction = async (orderId: number, sent: boolean) =>
+  run("orders", () => markFollowup(db(), z.number().int().positive().parse(orderId), !!sent), sent ? "Ditandai sudah dihubungi." : "Dikembalikan ke belum dihubungi.");
 export const pinLiveAction = async (id: number) => run("live", () => pinProduct(db(), id), "Produk ditampilkan di layar live.");
 export const liveFlashAction = async (price: number, minutes: number) =>
   run("live", () => setLiveFlash(db(), { price, minutes }), price ? "Flash sale Live dimulai." : "Flash sale Live dihentikan.");

@@ -45,6 +45,8 @@ export interface OrderRow extends NewOrder {
   ship_claimed_at: Date | null;
   /** Info VA (Core API). Kolom bisa belum ada di server lama: undefined. */
   payment_info?: Record<string, unknown> | null;
+  /** Waktu CS mengirim akses akun lewat WhatsApp (Follow Up Akun). Kolom bisa belum ada: undefined. */
+  access_sent_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 }

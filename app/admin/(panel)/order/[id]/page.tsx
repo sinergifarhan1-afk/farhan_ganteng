@@ -7,7 +7,7 @@ import { getCheckoutSettings } from "@/lib/checkout/config";
 import { getOrder } from "@/lib/checkout/orders";
 import { payLabel, rupiah, SHIP_LOCK, wibLabel } from "@/lib/checkout/service";
 import { OrderActions, StatusPill } from "@/components/admin/order-actions";
-import { CustomerAccess } from "@/components/admin/customer-access";
+import { FollowupButton } from "@/components/admin/followup";
 import { customerByPhone } from "@/lib/customer/account";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,7 +46,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <p className="mt-2 whitespace-pre-line text-sm">{o.address}</p>
           <p className="text-sm text-zinc-600">{o.district_label}</p>
           {o.note && <p className="mt-2 text-sm italic">Catatan: {o.note}</p>}
-          <CustomerAccess orderId={o.id} hasAccount={!!acc} lastLogin={acc?.last_login_at ? wibLabel(acc.last_login_at) : ""} webhook={!!settings.wa_access_webhook} />
+          <div className="mt-3 border-t border-zinc-100 pt-3 text-sm">
+            <p className="font-medium">Akun lacak pesanan</p>
+            <p className="mb-2 text-zinc-600">{acc ? (acc.must_change ? "Belum buat password" : acc.last_login_at ? `Terakhir masuk ${wibLabel(acc.last_login_at)}` : "Sudah buat password") : "Belum ada akun"}{o.access_sent_at ? ` · dihubungi ${wibLabel(o.access_sent_at)}` : ""}</p>
+            <FollowupButton orderId={o.id} sent={!!o.access_sent_at} small />
+          </div>
         </section>
         <section className="card">
           <h2 className="mb-2 font-semibold">Rincian</h2>

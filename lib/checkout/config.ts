@@ -32,8 +32,6 @@ export const CHECKOUT_DEFAULTS = {
   midtrans_expiry_minutes: 1440,
   admin_whatsapp: "",
   thankyou_wa_text: "Halo admin, saya sudah order {kode}",
-  /** Webhook n8n untuk mengirim akses akun pelanggan lewat WhatsApp resmi ("" = tidak dikirim). */
-  wa_access_webhook: "",
 };
 
 export type CheckoutSettings = typeof CHECKOUT_DEFAULTS;
@@ -71,7 +69,6 @@ export const checkoutSettingsSchema = z.object({
   midtrans_expiry_minutes: int(15, 10080),
   admin_whatsapp: text,
   thankyou_wa_text: text,
-  wa_access_webhook: z.union([z.literal(""), z.string().trim().url("URL webhook tidak valid").max(500).refine((u) => u.startsWith("https://"), "URL webhook harus https://")]),
 }).partial().strict();
 
 export type CheckoutSettingsInput = z.input<typeof checkoutSettingsSchema>;
