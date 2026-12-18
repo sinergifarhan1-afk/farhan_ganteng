@@ -22,6 +22,7 @@ export function can(role: Role, perm: Perm | "any"): boolean {
 const PATHS: [string, Perm | "any"][] = [
   ["/admin/password", "any"],
   ["/admin/order", "orders"],
+  ["/admin/follow-up-akun", "orders"],
   ["/admin/calon-pembeli", "leads"],
   ["/admin/ulasan", "reviews"],
   ["/admin/sesi-live", "live"],
