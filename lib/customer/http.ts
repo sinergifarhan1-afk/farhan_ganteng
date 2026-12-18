@@ -1,6 +1,6 @@
 /** API halaman akun pelanggan (/api/akun/*). Sesi di cookie httpOnly rg_akun. */
 import type { Db } from "@/lib/db/sql";
-import { changePassword, customerOrders, login, logout, sessionCustomer } from "./account";
+import { changePassword, customerOrders, login, logout, sessionCustomer, redeemSetupLink } from "./account";
 import { trackHistory } from "./view";
 
 export const COOKIE = "rg_akun";
@@ -79,5 +79,18 @@ export async function trackHandler(req: Request, ctx: AkunCtx): Promise<Response
     return json({ resi: o.resi, courier: o.courier_label, history: trackHistory(await ctx.track(o.lincah_order_id)).slice(0, 40) });
   } catch {
     return json({ resi: o.resi, courier: o.courier_label, history: [], message: "Riwayat dari kurir belum bisa diambil. Coba lagi nanti." });
+  }
+}
+
+/** Buat password dari link WhatsApp (sekali pakai), lalu langsung masuk. */
+export async function setupHandler(req: Request, ctx: AkunCtx): Promise<Response> {
+  const now = (ctx.now ?? (() => new Date()))();
+  if (!allow("setup:" + ipOf(req), now.getTime(), 20)) return json({ message: "Terlalu banyak percobaan. Coba lagi 15 menit lagi." }, 429);
+  const b = await body(req);
+  try {
+    const s = await redeemSetupLink(ctx.db, String(b.token ?? ""), String(b.password ?? ""), now);
+    return json({ ok: true }, 200, { "Set-Cookie": setCookie(s.token, MAX_AGE) });
+  } catch (e) {
+    return json({ message: e instanceof Error ? e.message : "Gagal menyimpan password." }, 400);
   }
 }

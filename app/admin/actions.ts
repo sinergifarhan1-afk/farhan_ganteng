@@ -71,7 +71,7 @@ export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
   run("live", async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
 export const resendAccessAction = async (orderId: number) =>
-  run("orders", async () => resendAccess(await accessDeps(), z.number().int().positive().parse(orderId)), "Akses akun dibuat ulang.");
+  run("orders", async () => resendAccess(await accessDeps(), z.number().int().positive().parse(orderId)), "Link buat password dibuat.");
 export const pinLiveAction = async (id: number) => run("live", () => pinProduct(db(), id), "Produk ditampilkan di layar live.");
 export const liveFlashAction = async (price: number, minutes: number) =>
   run("live", () => setLiveFlash(db(), { price, minutes }), price ? "Flash sale Live dimulai." : "Flash sale Live dihentikan.");

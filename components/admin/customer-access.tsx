@@ -10,7 +10,7 @@ export function CustomerAccess({ orderId, hasAccount, lastLogin, webhook }: { or
   const send = () => act.exec(() => resendAccessAction(orderId), (r) => {
     if (!r) return;
     if (!r.sent) {
-      const text = `Halo kak, berikut akses untuk melacak pesanan di ${r.login_url}\nNomor WhatsApp: ${r.username}\nPassword: ${r.password}\nSilakan ganti password setelah masuk.`;
+      const text = `Halo kak, silakan buat password akun untuk melacak pesanan lewat link ini (berlaku 3 hari):\n${r.setup_url}\n\nSetelah itu masuk di ${r.login_url} dengan nomor WhatsApp ${r.username}.`;
       setManual(`https://wa.me/${r.phone}?text=${encodeURIComponent(text)}`);
     } else setManual("");
   });
@@ -19,8 +19,8 @@ export function CustomerAccess({ orderId, hasAccount, lastLogin, webhook }: { or
       <p className="font-medium">Akun lacak pesanan</p>
       <p className="text-zinc-600">{hasAccount ? (lastLogin ? `Terakhir masuk ${lastLogin}` : "Akun dibuat, belum pernah masuk") : "Belum ada akun"}</p>
       <button type="button" className="btn-2 mt-2 px-3 py-1.5 text-xs" disabled={act.pending}
-        onClick={() => { if (confirm("Buat password baru dan kirim ke WhatsApp pembeli? Password lama tidak berlaku lagi.")) send(); }}>
-        {act.pending ? "Mengirim…" : hasAccount ? "Kirim ulang akses (password baru)" : "Buat & kirim akses"}
+        onClick={() => { if (confirm("Kirim link untuk membuat password baru ke WhatsApp pembeli?")) send(); }}>
+        {act.pending ? "Mengirim…" : hasAccount ? "Kirim link buat password" : "Buat & kirim akses"}
       </button>
       {!webhook && <p className="mt-1 text-xs text-zinc-500">Webhook n8n belum diatur: kirim lewat WhatsApp manual.</p>}
       {manual && <a className="btn mt-2 inline-block px-3 py-1.5 text-xs" href={manual} target="_blank" rel="noopener">Kirim lewat WhatsApp (manual)</a>}

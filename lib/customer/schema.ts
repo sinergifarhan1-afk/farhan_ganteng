@@ -12,13 +12,17 @@ create table if not exists customer_sessions (
   id bigserial primary key, customer_id bigint not null references customers (id) on delete cascade,
   token_hash text not null unique, expires_at timestamptz not null, created_at timestamptz not null default now());
 create index if not exists customer_sessions_customer on customer_sessions (customer_id);
+create table if not exists customer_links (
+  id bigserial primary key, customer_id bigint not null references customers (id) on delete cascade,
+  token_hash text not null unique, expires_at timestamptz not null, created_at timestamptz not null default now());
+alter table customer_links enable row level security;
 alter table customers enable row level security;
 alter table customer_sessions enable row level security;`;
 
 export async function ensureCustomerTables(db: Db): Promise<void> {
   if (done) return;
   pending ??= (async () => {
-    const [r] = await db.query<{ t: string | null }>("select to_regclass('public.customer_sessions')::text t");
+    const [r] = await db.query<{ t: string | null }>("select to_regclass('public.customer_links')::text t");
     if (!r?.t) for (const stmt of CUSTOMER_DDL.split(";").map((s) => s.trim()).filter(Boolean)) await db.query(stmt);
     done = true;
   })().finally(() => { pending = null; });

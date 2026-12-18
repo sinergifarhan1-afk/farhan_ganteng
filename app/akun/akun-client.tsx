@@ -36,13 +36,13 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
     setBusy(true); setErr("");
     try { await call("/api/akun/login", { phone, password: pw }); location.reload(); } catch (x) { setErr((x as Error).message); setBusy(false); }
   };
-  const help = wa(cs, "Halo admin, saya lupa password akun untuk melacak pesanan. Nomor WhatsApp saya: " + phone);
+  const help = wa(cs, "Halo admin, saya minta link untuk membuat password akun lacak pesanan. Nomor WhatsApp saya: " + phone);
   return (
     <div className={s.page}>
       <Head title="Masuk" />
       <form className={s.login} onSubmit={submit}>
         <h2>Lacak pesanan di {storeName}</h2>
-        <p className={s.muted}>Masuk dengan nomor WhatsApp yang dipakai saat memesan dan password yang dikirim lewat WhatsApp.</p>
+        <p className={s.muted}>Masuk dengan nomor WhatsApp yang dipakai saat memesan dan password yang kamu buat lewat link di WhatsApp.</p>
         <label htmlFor="ak-phone">Nomor WhatsApp</label>
         <input id="ak-phone" inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         <label htmlFor="ak-pw">Password</label>
@@ -52,7 +52,7 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
         </div>
         {err && <p role="alert" className={s.err}>{err}</p>}
         <button className={s.primary} disabled={busy}>{busy ? "Memproses…" : "Masuk"}</button>
-        {help && <a className={s.link} href={help} target="_blank" rel="noopener">Lupa password? Hubungi CS lewat WhatsApp</a>}
+        {help && <a className={s.link} href={help} target="_blank" rel="noopener">Belum punya password atau lupa? Minta link ke CS lewat WhatsApp</a>}
       </form>
     </div>
   );
@@ -97,8 +97,8 @@ function PasswordForm({ first, onDone }: { first: boolean; onDone: () => void })
   };
   return (
     <form className={s.card} onSubmit={submit}>
-      <h2 className={s.cardTitle}>{first ? "Ganti password awal" : "Ganti password"}</h2>
-      {first && <p className={s.muted}>Password awal dikirim lewat WhatsApp. Ganti dengan password yang mudah kamu ingat (minimal 8 karakter).</p>}
+      <h2 className={s.cardTitle}>Ganti password</h2>
+      {first && <p className={s.muted}>Buat password yang mudah kamu ingat (minimal 8 karakter).</p>}
       <label htmlFor="ak-old">Password lama</label>
       <input id="ak-old" type="password" autoComplete="current-password" value={a} onChange={(e) => setA(e.target.value)} required />
       <label htmlFor="ak-new">Password baru</label>
@@ -156,5 +156,51 @@ function Order({ o, cs }: { o: OrderCard; cs: string }) {
           : o.reorder && <a className={s.primary} href={o.reorder}>Beli Lagi</a>}
       </div>
     </article>
+  );
+}
+
+/** Halaman buat password dari link WhatsApp (sekali pakai). */
+export function AkunSetup({ token, name, phone, cs }: { token: string; name: string; phone: string; cs: string }) {
+  const [a, setA] = useState(""); const [b, setB] = useState("");
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const help = wa(cs, "Halo admin, link buat password akun saya sudah tidak berlaku. Mohon kirim link baru.");
+  if (!token) {
+    return (
+      <div className={s.page}>
+        <Head title="Buat Password" />
+        <div className={s.login}>
+          <h2>Link sudah tidak berlaku</h2>
+          <p className={s.muted}>Link hanya bisa dipakai sekali dan berlaku 3 hari. Minta link baru ke CS, atau masuk bila sudah punya password.</p>
+          <Link className={s.primary} href="/akun">Masuk</Link>
+          {help && <a className={s.link} href={help} target="_blank" rel="noopener">Minta link baru lewat WhatsApp</a>}
+        </div>
+      </div>
+    );
+  }
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (a !== b) { setErr("Kedua password tidak sama."); return; }
+    setBusy(true); setErr("");
+    try { await call("/api/akun/atur", { token, password: a }); location.replace("/akun"); } catch (x) { setErr((x as Error).message); setBusy(false); }
+  };
+  return (
+    <div className={s.page}>
+      <Head title="Buat Password" />
+      <form className={s.login} onSubmit={submit}>
+        <h2>Halo{name ? ` ${name}` : ""}, buat password akunmu</h2>
+        <p className={s.muted}>Dipakai untuk masuk dan melacak pesanan. Nomor WhatsApp kamu: <b>{phone}</b></p>
+        <input type="text" name="username" autoComplete="username" value={phone} readOnly hidden />
+        <label htmlFor="ak-new1">Password baru (min. 8 karakter)</label>
+        <div className={s.pw}>
+          <input id="ak-new1" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={a} onChange={(e) => setA(e.target.value)} required />
+          <button type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "Sembunyikan" : "Lihat"}</button>
+        </div>
+        <label htmlFor="ak-new2">Ulangi password</label>
+        <input id="ak-new2" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
+        {err && <p role="alert" className={s.err}>{err}</p>}
+        <button className={s.primary} disabled={busy}>{busy ? "Menyimpan…" : "Simpan & Masuk"}</button>
+      </form>
+    </div>
   );
 }

@@ -1,16 +1,16 @@
 /**
  * Akun pelanggan: login dengan nomor WhatsApp + password untuk melacak pesanan di /akun.
- * Akun dibuat otomatis saat pesanan pertama (password awal dikirim lewat WhatsApp oleh n8n).
+ * Akun dibuat otomatis saat pesanan pertama. Pelanggan membuat password sendiri lewat link pribadi sekali pakai
+ * (/akun/atur?t=…) yang dikirim lewat WhatsApp oleh n8n; password tidak pernah dikirim lewat chat.
  * Password disimpan sebagai hash scrypt; sesi berupa token acak yang hanya disimpan hash-nya.
  */
-import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Db } from "@/lib/db/sql";
 import { ensureCustomerTables } from "./schema";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const SESSION_DAYS = 30;
-const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
 
 export interface Customer { id: number; store_id: string; phone: string; name: string; must_change: boolean; last_login_at: Date | null }
 
@@ -24,11 +24,6 @@ export function normalizePhone(raw: unknown): string {
 /** 6281234567890 -> 081234567890 (untuk ditampilkan). */
 export const localPhone = (p: string) => (p.startsWith("62") ? "0" + p.slice(2) : p);
 
-export function newPassword(): string {
-  let s = "";
-  for (let i = 0; i < 8; i++) s += ALPHABET[randomInt(ALPHABET.length)];
-  return s;
-}
 async function hashPassword(pw: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await scrypt(pw, salt, 32);
@@ -52,33 +47,66 @@ export async function customerByPhone(db: Db, store: string, phone: string): Pro
   return r ? row(r) : null;
 }
 
-/** Akun untuk nomor ini (dibuat bila belum ada). password berisi password awal hanya untuk akun baru. */
+/** Akun untuk nomor ini (dibuat bila belum ada). needsSetup = pelanggan belum membuat password sendiri. */
 export async function ensureCustomer(db: Db, store: string, phone: string, name: string, now: Date = new Date()) {
   await ensureCustomerTables(db);
   const p = normalizePhone(phone);
   if (!p) throw new Error("Nomor WhatsApp tidak valid.");
   const found = await customerByPhone(db, store, p);
-  if (found) return { id: found.id, phone: p, created: false, password: null as string | null };
-  const password = newPassword();
+  if (found) return { id: found.id, phone: p, created: false, needsSetup: found.must_change };
+  // Password acak yang tidak diketahui siapa pun: akun baru bisa dipakai setelah pelanggan membuat password lewat link.
   const [r] = await db.query<{ id: number }>(
     `insert into customers (store_id, phone, name, password_hash, created_at) values ($1, $2, $3, $4, $5)
      on conflict (store_id, phone) do nothing returning id`,
-    [store, p, name.slice(0, 80), await hashPassword(password), now.toISOString()],
+    [store, p, name.slice(0, 80), await hashPassword(randomBytes(24).toString("base64url")), now.toISOString()],
   );
   if (!r) { // dibuat bersamaan oleh pesanan lain
     const c = await customerByPhone(db, store, p);
-    return { id: c!.id, phone: p, created: false, password: null };
+    return { id: c!.id, phone: p, created: false, needsSetup: c!.must_change };
   }
-  return { id: Number(r.id), phone: p, created: true, password };
+  return { id: Number(r.id), phone: p, created: true, needsSetup: true };
 }
 
-/** Password baru (lupa password / kirim ulang akses). Semua sesi lama diakhiri. */
-export async function resetPassword(db: Db, id: number): Promise<string> {
+const LINK_HOURS = 72;
+/** Link pribadi sekali pakai untuk membuat / mengganti password (berlaku 72 jam). Link lama untuk akun ini tidak berlaku lagi. */
+export async function createSetupLink(db: Db, id: number, now: Date = new Date()): Promise<string> {
   await ensureCustomerTables(db);
-  const password = newPassword();
-  await db.query("update customers set password_hash = $2, must_change = true where id = $1", [id, await hashPassword(password)]);
-  await db.query("delete from customer_sessions where customer_id = $1", [id]);
-  return password;
+  const token = randomBytes(32).toString("base64url");
+  await db.query("delete from customer_links where customer_id = $1", [id]);
+  await db.query("insert into customer_links (customer_id, token_hash, expires_at, created_at) values ($1, $2, $3, $4)",
+    [id, tokenHash(token), new Date(now.getTime() + LINK_HOURS * 3600000).toISOString(), now.toISOString()]);
+  return token;
+}
+
+/** Pemilik link (untuk ditampilkan di halaman buat password), null bila link salah/kedaluwarsa/sudah dipakai. */
+export async function setupLinkCustomer(db: Db, token: string | undefined, now: Date = new Date()): Promise<Customer | null> {
+  if (!token || token.length > 100) return null;
+  await ensureCustomerTables(db);
+  const [r] = await db.query<Customer>(
+    `select c.id, c.store_id, c.phone, c.name, c.must_change, c.last_login_at from customer_links l join customers c on c.id = l.customer_id
+      where l.token_hash = $1 and l.expires_at > $2`, [tokenHash(token), now.toISOString()]);
+  return r ? row(r) : null;
+}
+
+/** Simpan password dari link, hapus link, akhiri sesi lama, lalu langsung masuk. */
+export async function redeemSetupLink(db: Db, token: string, password: string, now: Date = new Date()): Promise<{ token: string; customer: Customer }> {
+  const c = await setupLinkCustomer(db, token, now);
+  if (!c) throw new Error("Link sudah tidak berlaku. Minta link baru ke CS.");
+  const pw = String(password ?? "");
+  if (pw.length < 8 || pw.length > 100) throw new Error("Password minimal 8 karakter.");
+  await db.query("update customers set password_hash = $2, must_change = false where id = $1", [c.id, await hashPassword(pw)]);
+  await db.query("delete from customer_links where customer_id = $1", [c.id]);
+  await db.query("delete from customer_sessions where customer_id = $1", [c.id]);
+  return { token: await startSession(db, c.id, now), customer: { ...c, must_change: false } };
+}
+
+async function startSession(db: Db, id: number, now: Date): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  const expires = new Date(now.getTime() + SESSION_DAYS * 86400000);
+  await db.query("insert into customer_sessions (customer_id, token_hash, expires_at, created_at) values ($1, $2, $3, $4)", [id, tokenHash(token), expires.toISOString(), now.toISOString()]);
+  await db.query("update customers set last_login_at = $2 where id = $1", [id, now.toISOString()]);
+  await db.query("delete from customer_sessions where customer_id = $1 and expires_at < $2", [id, now.toISOString()]);
+  return token;
 }
 
 export async function login(db: Db, store: string, phone: string, password: string, now: Date = new Date()): Promise<{ token: string; customer: Customer } | null> {
@@ -88,11 +116,7 @@ export async function login(db: Db, store: string, phone: string, password: stri
   const [r] = await db.query<Customer & { password_hash: string }>(
     "select id, store_id, phone, name, must_change, last_login_at, password_hash from customers where store_id = $1 and phone = $2", [store, p]);
   if (!r || !(await checkPassword(String(password).slice(0, 200), r.password_hash))) return null;
-  const token = randomBytes(32).toString("base64url");
-  const expires = new Date(now.getTime() + SESSION_DAYS * 86400000);
-  await db.query("insert into customer_sessions (customer_id, token_hash, expires_at, created_at) values ($1, $2, $3, $4)", [r.id, tokenHash(token), expires.toISOString(), now.toISOString()]);
-  await db.query("update customers set last_login_at = $2 where id = $1", [r.id, now.toISOString()]);
-  await db.query("delete from customer_sessions where customer_id = $1 and expires_at < $2", [r.id, now.toISOString()]);
+  const token = await startSession(db, Number(r.id), now);
   const { password_hash: _h, ...c } = r; // eslint-disable-line @typescript-eslint/no-unused-vars
   return { token, customer: row(c) };
 }
