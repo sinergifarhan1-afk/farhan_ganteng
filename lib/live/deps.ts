@@ -7,7 +7,7 @@ import type { ChatDeps } from "./chat";
 import type { LiveCtx } from "./http";
 import { liveSalt } from "./store";
 import { currentStore } from "@/lib/store/site";
-import { liveStatus, pinnedSlug, type LiveStatus } from "./youtube";
+import { liveStatus, pinnedFlash, pinnedSlug, type LiveStatus } from "./youtube";
 
 /** Kunci YouTube: Vercel (env) menang, selain itu isian admin. */
 export async function youtubeKey(conn: Db): Promise<string> {
@@ -28,6 +28,7 @@ export async function chatDeps(conn: Db = db()): Promise<ChatDeps> {
     settings: { live_chat: s.live_chat, chat_badwords: s.chat_badwords, store_name: s.store_name },
     session: async () => (await currentLiveStatus(conn)).video_id,
     pinned: () => pinnedSlug(conn),
+    flash: () => pinnedFlash(conn),
   };
 }
 

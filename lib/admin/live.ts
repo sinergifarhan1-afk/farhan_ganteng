@@ -36,3 +36,35 @@ export async function pinProduct(db: Db, id: number): Promise<void> {
   }
   await putSetting(db, "live_pinned", pid);
 }
+
+export interface LiveFlashInfo { id: number; name: string; price: number; flash_price: number; flash_end: string | null }
+
+/** Produk yang di-pin beserta flash sale-nya (untuk kartu Flash Sale Live di dashboard). */
+export async function liveFlashInfo(db: Db, now: Date = new Date()): Promise<LiveFlashInfo | null> {
+  const [r] = await db.query<{ id: number; name: string; price: number; flash_price: number; flash_end: Date | string | null }>(
+    `select p.id, p.name, p.price, p.flash_price, p.flash_end from settings s
+       join products p on p.id = (case when jsonb_typeof(s.value) = 'number' then (s.value #>> '{}')::bigint end)
+      where s.key = 'live_pinned'`,
+  );
+  if (!r) return null;
+  const end = r.flash_end ? new Date(r.flash_end) : null;
+  const on = Number(r.flash_price) > 0 && !!end && end > now;
+  return { id: Number(r.id), name: r.name, price: Number(r.price), flash_price: on ? Number(r.flash_price) : 0, flash_end: on ? end!.toISOString() : null };
+}
+
+const flashInput = z.object({ price: z.number().int().min(0), minutes: z.number().int().min(0).max(7 * 1440) });
+
+/** Mulai (harga + durasi menit) atau hentikan (harga 0) flash sale pada produk yang sedang di-pin. */
+export async function setLiveFlash(db: Db, input: z.input<typeof flashInput>, now: Date = new Date()): Promise<void> {
+  const { price, minutes } = flashInput.parse(input);
+  const p = await liveFlashInfo(db, now);
+  if (!p) throw new Error("Pin produk dulu (Tampilkan) sebelum mengatur flash sale.");
+  if (!price) {
+    await db.query("update products set flash_price = 0, flash_end = null, updated_at = now() where id = $1", [p.id]);
+    return;
+  }
+  if (price >= p.price) throw new Error("Harga flash sale harus lebih murah dari harga normal.");
+  if (minutes < 1) throw new Error("Durasi flash sale minimal 1 menit.");
+  const end = new Date(now.getTime() + minutes * 60000);
+  await db.query("update products set flash_price = $2, flash_end = $3, updated_at = now() where id = $1", [p.id, price, end.toISOString()]);
+}

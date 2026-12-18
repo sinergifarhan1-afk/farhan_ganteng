@@ -18,6 +18,8 @@ export interface ChatDeps {
   /** Video live yang sedang berjalan ('' bila tidak live / bukan YouTube). */
   session: () => Promise<string>;
   pinned: () => Promise<string>;
+  /** Flash sale produk yang di-pin (opsional). */
+  flash?: () => Promise<{ slug: string; price: number; end: number } | null>;
 }
 
 export interface Reply { status: number; body: Record<string, unknown> }
@@ -130,6 +132,7 @@ export async function feed(d: ChatDeps) {
   return {
     v: await viewerCount(d),
     pinned: await d.pinned(),
+    flash: d.flash ? await d.flash() : null,
     m: (await messages(d.db)).map((r) => ({ id: r.id, n: r.name, x: r.text, h: r.role === "host" ? 1 : 0 })),
     at: Math.floor(d.now().getTime() / 1000),
   };

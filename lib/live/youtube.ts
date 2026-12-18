@@ -104,3 +104,13 @@ export async function pinnedSlug(db: Db): Promise<string> {
   );
   return r?.slug ?? "";
 }
+
+/** Flash sale produk yang di-pin (untuk kartu & keranjang Live). null bila tidak ada / sudah berakhir. */
+export async function pinnedFlash(db: Db, now: Date = new Date()): Promise<{ slug: string; price: number; end: number } | null> {
+  const [r] = await db.query<{ slug: string; flash_price: number; flash_end: Date | string }>(
+    `select p.slug, p.flash_price, p.flash_end from settings s join products p on p.id = (case when jsonb_typeof(s.value) = 'number' then (s.value #>> '{}')::bigint end)
+      where s.key = 'live_pinned' and p.status = 'publish' and p.live and p.flash_price > 0 and p.flash_end > $1`,
+    [now.toISOString()],
+  );
+  return r ? { slug: r.slug, price: Number(r.flash_price), end: new Date(r.flash_end).getTime() } : null;
+}

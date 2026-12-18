@@ -24,7 +24,9 @@ export function visitorHash(salt: string, ip: string, ua: string): string {
 export async function getStatus(_req: Request, ctx: LiveCtx): Promise<Response> {
   const { error: _e, ...st } = await ctx.status(); // eslint-disable-line @typescript-eslint/no-unused-vars
   const d = await ctx.chat();
-  return json({ ...st, pinned: await d.pinned() }, 200, "public, max-age=30, s-maxage=30");
+  const pinned = await d.pinned();
+  const flash = d.flash ? await d.flash() : null;
+  return json({ ...st, pinned, ...(flash ? { flash } : {}) }, 200, "public, max-age=30, s-maxage=30");
 }
 
 /** Feed komentar untuk penonton: di-cache CDN 2 detik, jadi fungsi server tidak dipanggil per penonton. */
