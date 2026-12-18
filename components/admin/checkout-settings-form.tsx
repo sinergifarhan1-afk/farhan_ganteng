@@ -134,6 +134,10 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
           <div className="grid gap-4 sm:grid-cols-2">
             {txt("admin_whatsapp", "WhatsApp admin", { hint: "Untuk tombol konfirmasi pembeli. mis. 6281234567890" })}
             {txt("thankyou_wa_text", "Teks pesan WhatsApp", { hint: "{kode} diganti nomor pesanan" })}
+            <h3 className="text-base font-semibold sm:col-span-2">Akses akun pelanggan (WhatsApp)</h3>
+            <p className="text-sm text-zinc-600 sm:col-span-2">Setiap pesanan masuk, pembeli otomatis dibuatkan akun di <strong>/akun</strong> (login: nomor WhatsApp + password) untuk melacak pesanan. Nomor, password awal, dan link login dikirim ke workflow n8n, lalu n8n mengirim template WhatsApp resmi.</p>
+            {txt("wa_access_webhook", "URL webhook n8n (Production URL)", { hint: "Kosong = akun tetap dibuat, pesan tidak dikirim. Kirim manual dari halaman order." })}
+            <KeyFields keys={keys} names={["WA_WEBHOOK_SECRET"]} />
           </div>
         )}
       </div>

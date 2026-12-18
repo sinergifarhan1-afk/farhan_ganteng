@@ -1,4 +1,5 @@
 "use server";
+import { z } from "zod";
 
 import { importTiktokReviews, type ReviewImportResult, type TiktokReviewRow } from "@/lib/admin/review-import";
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,8 @@ import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
 import { setLeadContacted } from "@/lib/checkout/leads";
+import { resendAccess } from "@/lib/customer/notify";
+import { accessDeps } from "@/lib/customer/deps";
 import { pinProduct, saveLiveSession, setLiveFlash } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
 import { deleteTiktokPixel, saveTiktokPixel } from "@/lib/track/tiktok-pixels";
@@ -67,6 +70,8 @@ export const saveCheckoutSettingsAction = async (input: CheckoutSettingsInput) =
 export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]) => run("checkout", () => saveSecrets(db(), input, clear), "Kunci API disimpan.");
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
   run("live", async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
+export const resendAccessAction = async (orderId: number) =>
+  run("orders", async () => resendAccess(await accessDeps(), z.number().int().positive().parse(orderId)), "Akses akun dibuat ulang.");
 export const pinLiveAction = async (id: number) => run("live", () => pinProduct(db(), id), "Produk ditampilkan di layar live.");
 export const liveFlashAction = async (price: number, minutes: number) =>
   run("live", () => setLiveFlash(db(), { price, minutes }), price ? "Flash sale Live dimulai." : "Flash sale Live dihentikan.");

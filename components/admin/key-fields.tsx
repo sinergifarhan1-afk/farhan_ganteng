@@ -16,6 +16,7 @@ const LABEL: Record<SecretKey, string> = {
   LINCAH_PARTNER_ID: "Lincah Partner ID",
   LINCAH_WEBHOOK_SECRET: "Lincah Webhook Secret",
   YOUTUBE_API_KEY: "YouTube Data API Key",
+  WA_WEBHOOK_SECRET: "Rahasia webhook WhatsApp (n8n)",
 };
 
 /** Isian kunci API: hanya bisa ditulis; yang tersimpan tampil 4 karakter terakhirnya saja. */

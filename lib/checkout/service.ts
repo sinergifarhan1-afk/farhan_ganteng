@@ -40,6 +40,15 @@ export interface CheckoutDeps {
   capiFetch?: typeof fetch;
   /** Toko deploy ini (awalan kode order, store_id). Kosong = reglowindonesia.com. */
   site?: StoreDef;
+  /** Kirim akses akun pelanggan lewat WhatsApp (n8n) setelah pesanan dibuat. */
+  access?: (orderId: number) => Promise<unknown>;
+}
+
+/** Setelah respons: buat akun pelanggan dan minta n8n mengirim akses lewat WhatsApp. */
+function queueAccess(d: CheckoutDeps, orderId: number): void {
+  const send = d.access;
+  if (!d.defer || !send) return;
+  d.defer(async () => { try { await send(orderId); } catch { /* jangan ganggu pesanan */ } });
 }
 
 /** Jadwalkan event CAPI setelah respons; membaca order terbaru saat dikirim. */
@@ -204,6 +213,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     await updateOrder(d.db, order.id, { payment_status: "cod", payment_type: "cod" });
     await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
     queueCapi(d, order.id, ["InitiateCheckout", "Purchase"]);
+    queueAccess(d, order.id);
     return ok({ cod: true, order_code: order.order_code, total: price.total });
   }
 
@@ -214,6 +224,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       const va = await d.midtrans.chargeVa(order, method, { expiryMinutes: d.settings.midtrans_expiry_minutes });
       await savePaymentInfo(d.db, order.id, va);
       queueCapi(d, order.id, ["InitiateCheckout"]);
+      queueAccess(d, order.id);
       await addLog(d.db, order.id, `Order dibuat, menunggu transfer ${va.label} (VA ${va.number}).`, now);
       return ok({ order_code: order.order_code, total: price.total, payment: va });
     } catch (e) {
@@ -231,6 +242,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   }
   await updateOrder(d.db, order.id, { snap_token: snap.token });
   queueCapi(d, order.id, ["InitiateCheckout"]);
+  queueAccess(d, order.id);
   await addLog(d.db, order.id, `Order dibuat, menunggu pembayaran${method ? ` (${PAY_METHODS[method].label})` : ""}.`, now);
   return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total });
 }
