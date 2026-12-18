@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { liveChatAction, pinLiveAction, saveLiveSessionAction } from "@/app/admin/actions";
+import { liveChatAction, liveFlashAction, pinLiveAction, saveLiveSessionAction } from "@/app/admin/actions";
+import type { LiveFlashInfo } from "@/lib/admin/live";
 import { Notice, useAction } from "./ui";
 
 type P = { id: number; name: string; price: number; stock: number | null; live: boolean; live_order: number; image: string };
@@ -51,7 +52,54 @@ export function ChatPanel() {
   );
 }
 
-export function LiveSession({ products, pin: pin0, chatOn }: { products: P[]; pin: number; chatOn: boolean }) {
+
+const DURATIONS = [15, 30, 60, 120];
+const leftText = (end: string | null, now: number) => {
+  if (!end) return "";
+  const s = Math.max(0, Math.floor((new Date(end).getTime() - now) / 1000));
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${z(Math.floor(s / 3600))}:${z(Math.floor((s % 3600) / 60))}:${z(s % 60)}`;
+};
+
+/** Flash sale untuk produk yang sedang di-pin: tampil di kartu kiri atas & keranjang Live dengan hitung mundur. */
+export function LiveFlashCard({ flash }: { flash: LiveFlashInfo | null }) {
+  const router = useRouter();
+  const act = useAction();
+  const [price, setPrice] = useState(flash?.flash_price || "");
+  const [minutes, setMinutes] = useState(30);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  if (!flash) {
+    return <section className="card mb-6 max-w-3xl text-sm text-zinc-600"><h2 className="mb-1 font-semibold text-zinc-900">Flash Sale Live</h2>Pin produk dulu (klik <strong>Tampilkan</strong> di tabel di bawah). Flash sale berlaku untuk produk yang sedang di-pin.</section>;
+  }
+  const on = flash.flash_price > 0 && !!flash.flash_end && new Date(flash.flash_end).getTime() > now;
+  return (
+    <section className="card mb-6 max-w-3xl">
+      <h2 className="mb-1 font-semibold">Flash Sale Live</h2>
+      <p className="mb-3 text-sm text-zinc-600">Untuk produk yang sedang di-pin: <strong>{flash.name}</strong> (harga normal {rupiah(flash.price)}). Harga flash sale dan hitung mundurnya tampil di kartu produk kiri atas dan di keranjang Live, serta berlaku saat checkout sampai waktu habis.</p>
+      {on && (
+        <p className="mb-3 rounded-lg bg-orange-50 p-2 text-sm text-orange-800">
+          Sedang berjalan: <strong>{rupiah(flash.flash_price)}</strong>, sisa <strong className="tabular-nums">{leftText(flash.flash_end, now)}</strong>
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm"><span className="lbl">Harga flash sale (Rp)</span>
+          <input type="number" min={1} className="inp w-40" value={price} onChange={(e) => setPrice(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))} /></label>
+        <fieldset className="text-sm"><legend className="lbl">Durasi</legend>
+          <div className="flex gap-1">{DURATIONS.map((m) => (
+            <button key={m} type="button" aria-pressed={minutes === m} className={minutes === m ? "btn px-3 py-1.5" : "btn-2 px-3 py-1.5"} onClick={() => setMinutes(m)}>{m < 60 ? `${m} mnt` : `${m / 60} jam`}</button>
+          ))}
+            <input type="number" min={1} max={10080} aria-label="Durasi lain (menit)" className="inp w-24" value={minutes} onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))} />
+          </div></fieldset>
+        <button type="button" className="btn" disabled={act.pending || !price} onClick={() => act.exec(() => liveFlashAction(Number(price), minutes), () => router.refresh())}>{on ? "Perbarui" : "Mulai Flash Sale"}</button>
+        {on && <button type="button" className="btn-2" disabled={act.pending} onClick={() => act.exec(() => liveFlashAction(0, 0), () => { setPrice(""); router.refresh(); })}>Hentikan</button>}
+      </div>
+      <div className="mt-2"><Notice msg={act.msg} /></div>
+    </section>
+  );
+}
+
+export function LiveSession({ products, pin: pin0, chatOn, flash }: { products: P[]; pin: number; chatOn: boolean; flash: LiveFlashInfo | null }) {
   const [rows, setRows] = useState(products.map((p) => ({ ...p })));
   const [pin, setPin] = useState(pin0);
   const [q, setQ] = useState("");
@@ -68,6 +116,7 @@ export function LiveSession({ products, pin: pin0, chatOn }: { products: P[]; pi
       {chatOn ? <ChatPanel /> : (
         <p className="card mb-6 max-w-3xl text-sm text-zinc-600">Komentar website belum aktif. Aktifkan di <strong>Pengaturan Toko → Live & Membership → Komentar di layar live</strong>.</p>
       )}
+      <LiveFlashCard key={`${flash?.id ?? 0}-${flash?.flash_end ?? ""}`} flash={flash} />
       <h2 className="mb-2 text-lg font-semibold">Produk Live</h2>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <input className="inp max-w-xs" placeholder="Cari produk…" aria-label="Cari produk" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -91,7 +140,7 @@ export function LiveSession({ products, pin: pin0, chatOn }: { products: P[]; pi
                 <td className="p-3 whitespace-nowrap">
                   <label className="mr-2 inline-flex items-center gap-1"><input type="radio" name="pin" checked={pin === r.id} onChange={() => setPin(r.id)} /> Pin</label>
                   <button type="button" className="btn-2 px-2 py-1 text-xs" disabled={!savedLive.has(r.id) || pinA.pending} title={savedLive.has(r.id) ? "" : "Centang Live dan simpan dulu"}
-                    onClick={() => pinA.exec(() => pinLiveAction(r.id), () => setPin(r.id))}>Tampilkan</button>
+                    onClick={() => pinA.exec(() => pinLiveAction(r.id), () => { setPin(r.id); router.refresh(); })}>Tampilkan</button>
                 </td>
               </tr>
             ))}

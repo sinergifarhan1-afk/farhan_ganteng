@@ -20,7 +20,7 @@ import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { saveSecrets, type SecretKey, type StoredSecrets } from "@/lib/checkout/secrets";
 import { setShipping, shipLincah, syncMidtrans, trackLincah } from "@/lib/admin/orders";
 import { setLeadContacted } from "@/lib/checkout/leads";
-import { pinProduct, saveLiveSession } from "@/lib/admin/live";
+import { pinProduct, saveLiveSession, setLiveFlash } from "@/lib/admin/live";
 import { deletePixel, savePixel } from "@/lib/meta/pixels";
 import { deleteTiktokPixel, saveTiktokPixel } from "@/lib/track/tiktok-pixels";
 import { adminFeed, blockAuthor, clearChat, deleteComment, hostReply } from "@/lib/live/chat";
@@ -68,6 +68,8 @@ export const saveSecretsAction = async (input: StoredSecrets, clear: SecretKey[]
 export const saveLiveSessionAction = async (rows: Parameters<typeof saveLiveSession>[1], pin: number) =>
   run("live", async () => { const n = await saveLiveSession(db(), rows, pin); return `Disimpan. ${n} produk tampil di keranjang Live.`; });
 export const pinLiveAction = async (id: number) => run("live", () => pinProduct(db(), id), "Produk ditampilkan di layar live.");
+export const liveFlashAction = async (price: number, minutes: number) =>
+  run("live", () => setLiveFlash(db(), { price, minutes }), price ? "Flash sale Live dimulai." : "Flash sale Live dihentikan.");
 
 type ChatOp = { op: "list" } | { op: "reply"; text: string } | { op: "delete" | "block"; id: number } | { op: "clear" };
 

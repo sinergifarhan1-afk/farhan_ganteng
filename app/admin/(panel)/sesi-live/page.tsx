@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/session";
 import { db } from "@/lib/db/server";
 import { getSetting, getSettings } from "@/lib/settings";
-import { listLiveProducts } from "@/lib/admin/live";
+import { listLiveProducts, liveFlashInfo } from "@/lib/admin/live";
 import { media } from "@/lib/admin/media";
 import { currentLiveStatus, youtubeKey } from "@/lib/live/deps";
 import { LiveSession } from "@/components/admin/live-session";
@@ -15,6 +15,7 @@ export default async function LiveSessionPage() {
   const s = await getSettings(conn, currentStore());
   const products = (await listLiveProducts(conn)).map((p) => ({ ...p, image: p.image ? media(p.image) : "" }));
   const pin = Number(await getSetting(conn, "live_pinned")) || 0;
+  const flash = await liveFlashInfo(conn);
   const yt = String(s.live_source) === "youtube";
   const st = yt ? await currentLiveStatus(conn) : null;
   const hasKey = yt ? !!(await youtubeKey(conn)) : false;
@@ -33,7 +34,7 @@ export default async function LiveSessionPage() {
           : "Tidak sedang live."}
         {st?.error && <span className="mt-1 block text-red-700">Pesan YouTube: {st.error}</span>}
       </div>
-      <LiveSession products={products} pin={pin} chatOn={String(s.live_chat) === "web"} />
+      <LiveSession products={products} pin={pin} chatOn={String(s.live_chat) === "web"} flash={flash} />
     </div>
   );
 }
