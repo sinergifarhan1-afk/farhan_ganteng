@@ -14,6 +14,8 @@ import type { CheckoutDeps } from "./service";
 import { shippingProvider } from "./shipping";
 import { lincah } from "./shipping/lincah";
 import { currentStore } from "@/lib/store/site";
+import { notifyOrderAccess } from "@/lib/customer/notify";
+import { accessDeps } from "@/lib/customer/deps";
 
 /** Merakit dependensi checkout dari database + Environment Variables (dibaca per request). */
 export async function checkoutDeps(): Promise<CheckoutDeps> {
@@ -39,6 +41,7 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
       : undefined,
     pixels: await safePixels(conn, site),
     site,
+    access: async (orderId) => notifyOrderAccess(await accessDeps(conn), orderId),
     // Event Meta dikirim setelah respons ke pembeli, agar checkout tidak melambat.
     defer: (fn) => after(fn),
   };

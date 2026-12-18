@@ -223,6 +223,7 @@
     if (waLink()) {
       actions += '<a class="rgct-btn rgct-wa" target="_blank" rel="noopener" href="' + esc(waLink()) + '">Konfirmasi via WhatsApp</a>';
     }
+    actions += '<a class="rgct-btn" href="/akun">Lacak di Pesanan Saya</a>';
     actions += '<a class="rgct-btn" href="' + esc(CFG.shopUrl || '/') + '">Kembali Belanja</a>';
 
     body.innerHTML = (isVa ? '' : '<div class="rgcs-card rgct-hero ' + st.cls + '">' +

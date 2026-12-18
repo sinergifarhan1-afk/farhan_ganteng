@@ -7,6 +7,8 @@ import { getCheckoutSettings } from "@/lib/checkout/config";
 import { getOrder } from "@/lib/checkout/orders";
 import { payLabel, rupiah, SHIP_LOCK, wibLabel } from "@/lib/checkout/service";
 import { OrderActions, StatusPill } from "@/components/admin/order-actions";
+import { CustomerAccess } from "@/components/admin/customer-access";
+import { customerByPhone } from "@/lib/customer/account";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -17,6 +19,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const o = await getOrder(conn, id);
   if (!o) notFound();
   const settings = await getCheckoutSettings(conn);
+  const acc = await customerByPhone(conn, String(o.store_id || "reglow"), o.customer_phone);
   const wa = o.customer_phone.replace(/^0/, "62");
   const lines: [string, number][] = [
     ...o.items.map((it) => [`${it.sku ? `[${it.sku}] ` : ""}${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),
@@ -43,6 +46,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <p className="mt-2 whitespace-pre-line text-sm">{o.address}</p>
           <p className="text-sm text-zinc-600">{o.district_label}</p>
           {o.note && <p className="mt-2 text-sm italic">Catatan: {o.note}</p>}
+          <CustomerAccess orderId={o.id} hasAccount={!!acc} lastLogin={acc?.last_login_at ? wibLabel(acc.last_login_at) : ""} webhook={!!settings.wa_access_webhook} />
         </section>
         <section className="card">
           <h2 className="mb-2 font-semibold">Rincian</h2>

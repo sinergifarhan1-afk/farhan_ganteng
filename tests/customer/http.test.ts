@@ -1,0 +1,41 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Db } from "@/lib/db/sql";
+import { createTestDb } from "../db/harness";
+import { ensureCustomer } from "@/lib/customer/account";
+import { loginHandler, logoutHandler, resetAkunMemory, trackHandler } from "@/lib/customer/http";
+
+let db: Db, pw: string;
+const NOW = new Date("2026-12-18T05:00:00Z");
+beforeEach(async () => {
+  ({ db } = await createTestDb());
+  resetAkunMemory();
+  pw = (await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW)).password!;
+  await db.query(`insert into orders (order_code, customer_name, customer_phone, address, district_code, total, items, store_id, resi, lincah_order_id)
+    values ('RGI-A', 'Rina', '081234567890', 'Jl', '1', 1, '[]', 'reglow', 'JX1', 'L-1'), ('RGI-B', 'Budi', '081111111111', 'Jl', '1', 1, '[]', 'reglow', '', 'L-2')`);
+});
+const ctx = () => ({ db, store: "reglow", now: () => NOW, track: async (id: string) => ({ data: { history: [{ date: "2026-12-03", desc: "Diantar " + id }] } }) });
+const post = (url: string, b: unknown, cookie = "") => new Request("https://x.test" + url, { method: "POST", body: JSON.stringify(b), headers: { cookie, "x-forwarded-for": "1.2.3.4" } });
+
+describe("API akun", () => {
+  it("login benar → cookie httpOnly; salah → 401", async () => {
+    expect((await loginHandler(post("/api/akun/login", { phone: "0812 3456 7890", password: "x" }), ctx())).status).toBe(401);
+    const r = await loginHandler(post("/api/akun/login", { phone: "0812 3456 7890", password: pw }), ctx());
+    expect(r.status).toBe(200);
+    expect(r.headers.get("set-cookie")).toMatch(/^rg_akun=.+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/);
+  });
+
+  it("dibatasi setelah 10 percobaan untuk nomor yang sama", async () => {
+    for (let i = 0; i < 10; i++) await loginHandler(post("/api/akun/login", { phone: "081234567890", password: "salah" }), ctx());
+    expect((await loginHandler(post("/api/akun/login", { phone: "081234567890", password: pw }), ctx())).status).toBe(429);
+  });
+
+  it("lacak: hanya pesanan sendiri; logout mengakhiri sesi", async () => {
+    const r = await loginHandler(post("/api/akun/login", { phone: "081234567890", password: pw }), ctx());
+    const cookie = r.headers.get("set-cookie")!.split(";")[0];
+    const get = (code: string) => trackHandler(new Request("https://x.test/api/akun/lacak?order=" + code, { headers: { cookie } }), ctx());
+    expect(await (await get("RGI-A")).json()).toEqual({ resi: "JX1", courier: "", history: [{ time: "2026-12-03", text: "Diantar L-1", place: "" }] });
+    expect((await get("RGI-B")).status).toBe(404);
+    await logoutHandler(post("/api/akun/logout", {}, cookie), ctx());
+    expect((await get("RGI-A")).status).toBe(401);
+  });
+});
