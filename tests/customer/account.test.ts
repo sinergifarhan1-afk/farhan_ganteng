@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
 import {
-  changePassword, customerByPhone, customerOrders, ensureCustomer, login, logout, normalizePhone,
-  resetPassword, sessionCustomer,
+  changePassword, createSetupLink, customerByPhone, customerOrders, ensureCustomer, login, logout, normalizePhone,
+  sessionCustomer, setupLinkCustomer, redeemSetupLink,
 } from "@/lib/customer/account";
 
 let db: Db;
@@ -20,20 +20,34 @@ describe("nomor WhatsApp", () => {
 });
 
 describe("akun pelanggan", () => {
-  it("dibuat sekali dengan password awal; pesanan berikutnya tidak mengganti password", async () => {
+  it("dibuat sekali per nomor & toko; belum bisa login sebelum password dibuat lewat link", async () => {
     const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
-    expect(a.created).toBe(true);
-    expect(a.password).toMatch(/^[A-Za-z0-9]{8}$/);
+    expect(a).toMatchObject({ created: true, needsSetup: true });
     const b = await ensureCustomer(db, "reglow", "+62 812-3456-7890", "Rina", NOW);
-    expect(b).toMatchObject({ id: a.id, created: false, password: null });
-    const other = await ensureCustomer(db, "ceritacantikku", "081234567890", "Rina", NOW);
-    expect(other.id).not.toBe(a.id);
+    expect(b).toMatchObject({ id: a.id, created: false, needsSetup: true });
+    expect((await ensureCustomer(db, "ceritacantikku", "081234567890", "Rina", NOW)).id).not.toBe(a.id);
+    expect(await login(db, "reglow", "081234567890", "", NOW)).toBeNull();
   });
 
-  it("login dengan nomor + password, sesi berlaku, logout mengakhiri sesi", async () => {
+  it("link buat password: sekali pakai, berlaku 72 jam, link baru membatalkan yang lama, lalu langsung masuk", async () => {
     const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
+    const old = await createSetupLink(db, a.id, NOW);
+    const t = await createSetupLink(db, a.id, NOW);
+    expect(await setupLinkCustomer(db, old, NOW)).toBeNull();
+    expect((await setupLinkCustomer(db, t, NOW))?.phone).toBe("6281234567890");
+    expect(await setupLinkCustomer(db, t, new Date(NOW.getTime() + 73 * 3600000))).toBeNull();
+    await expect(redeemSetupLink(db, t, "pendek", NOW)).rejects.toThrow("minimal 8");
+    const s = await redeemSetupLink(db, t, "rahasiaku1", NOW);
+    expect((await sessionCustomer(db, s.token, NOW))?.must_change).toBe(false);
+    await expect(redeemSetupLink(db, t, "rahasiaku2", NOW)).rejects.toThrow("Link sudah tidak berlaku");
+    expect((await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW)).needsSetup).toBe(false);
+  });
+
+  it("login dengan nomor + password, sesi 30 hari, logout mengakhiri sesi", async () => {
+    const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
+    await redeemSetupLink(db, await createSetupLink(db, a.id, NOW), "rahasiaku1", NOW);
     expect(await login(db, "reglow", "081234567890", "salah123", NOW)).toBeNull();
-    const s = await login(db, "reglow", "0812 3456 7890", a.password!, NOW);
+    const s = await login(db, "reglow", "0812 3456 7890", "rahasiaku1", NOW);
     expect(s?.token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
     expect((await sessionCustomer(db, s!.token, NOW))?.phone).toBe("6281234567890");
     expect(await sessionCustomer(db, s!.token, new Date(NOW.getTime() + 31 * 86400000))).toBeNull();
@@ -41,16 +55,14 @@ describe("akun pelanggan", () => {
     expect(await sessionCustomer(db, s!.token, NOW)).toBeNull();
   });
 
-  it("ganti password: wajib password lama benar & minimal 8 karakter; reset membuat password baru", async () => {
+  it("ganti password: wajib password lama benar & minimal 8 karakter", async () => {
     const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
+    await redeemSetupLink(db, await createSetupLink(db, a.id, NOW), "rahasiaku1", NOW);
     await expect(changePassword(db, a.id, "keliru", "passwordbaru")).rejects.toThrow("Password lama salah");
-    await expect(changePassword(db, a.id, a.password!, "pendek")).rejects.toThrow("minimal 8");
-    await changePassword(db, a.id, a.password!, "passwordbaru");
+    await expect(changePassword(db, a.id, "rahasiaku1", "pendek")).rejects.toThrow("minimal 8");
+    await changePassword(db, a.id, "rahasiaku1", "passwordbaru");
     expect(await login(db, "reglow", "081234567890", "passwordbaru", NOW)).not.toBeNull();
     expect((await customerByPhone(db, "reglow", "081234567890"))?.must_change).toBe(false);
-    const p = await resetPassword(db, a.id);
-    expect(await login(db, "reglow", "081234567890", "passwordbaru", NOW)).toBeNull();
-    expect(await login(db, "reglow", "081234567890", p, NOW)).not.toBeNull();
   });
 
   it("daftar pesanan berdasarkan nomor WhatsApp & toko, terbaru dulu", async () => {

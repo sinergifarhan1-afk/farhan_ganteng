@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
-import { ensureCustomer } from "@/lib/customer/account";
-import { loginHandler, logoutHandler, resetAkunMemory, trackHandler } from "@/lib/customer/http";
+import { createSetupLink, ensureCustomer, redeemSetupLink } from "@/lib/customer/account";
+import { loginHandler, logoutHandler, resetAkunMemory, setupHandler, trackHandler } from "@/lib/customer/http";
 
 let db: Db, pw: string;
 const NOW = new Date("2026-12-18T05:00:00Z");
 beforeEach(async () => {
   ({ db } = await createTestDb());
   resetAkunMemory();
-  pw = (await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW)).password!;
+  const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
+  pw = "rahasiaku1";
+  await redeemSetupLink(db, await createSetupLink(db, a.id, NOW), pw, NOW);
   await db.query(`insert into orders (order_code, customer_name, customer_phone, address, district_code, total, items, store_id, resi, lincah_order_id)
     values ('RGI-A', 'Rina', '081234567890', 'Jl', '1', 1, '[]', 'reglow', 'JX1', 'L-1'), ('RGI-B', 'Budi', '081111111111', 'Jl', '1', 1, '[]', 'reglow', '', 'L-2')`);
 });
@@ -27,6 +29,16 @@ describe("API akun", () => {
   it("dibatasi setelah 10 percobaan untuk nomor yang sama", async () => {
     for (let i = 0; i < 10; i++) await loginHandler(post("/api/akun/login", { phone: "081234567890", password: "salah" }), ctx());
     expect((await loginHandler(post("/api/akun/login", { phone: "081234567890", password: pw }), ctx())).status).toBe(429);
+  });
+
+  it("buat password dari link → cookie sesi; link salah → 400", async () => {
+    const b = await ensureCustomer(db, "reglow", "081111111111", "Budi", NOW);
+    const t = await createSetupLink(db, b.id, NOW);
+    expect((await setupHandler(post("/api/akun/atur", { token: "salah", password: "rahasiabudi" }), ctx())).status).toBe(400);
+    const r = await setupHandler(post("/api/akun/atur", { token: t, password: "rahasiabudi" }), ctx());
+    expect(r.status).toBe(200);
+    expect(r.headers.get("set-cookie")).toMatch(/^rg_akun=.+; Path=\/; HttpOnly/);
+    expect((await loginHandler(post("/api/akun/login", { phone: "081111111111", password: "rahasiabudi" }), ctx())).status).toBe(200);
   });
 
   it("lacak: hanya pesanan sendiri; logout mengakhiri sesi", async () => {
