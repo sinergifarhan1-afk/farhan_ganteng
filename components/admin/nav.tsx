@@ -5,6 +5,7 @@ import { can, permForPath, type Role } from "@/lib/admin/roles";
 
 const ITEMS = [
   ["/admin/order", "Order"],
+  ["/admin/follow-up-akun", "Follow Up Akun"],
   ["/admin/calon-pembeli", "Calon Pembeli"],
   ["/admin/produk", "Produk"],
   ["/admin/chat", "Chat"],
