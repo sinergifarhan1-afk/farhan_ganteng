@@ -1,0 +1,335 @@
+/*
+ * Tema "appleseed" untuk toko yang di lib/store/site.ts memakai theme: "appleseed" (bydokshin.com).
+ * Gaya aplikasi skincare: latar gradasi aurora (biru langit -> lavender -> pink), kartu kaca buram,
+ * tombol utama hitam berbentuk pil, menu bawah kaca yang melayang.
+ * Semua aturan diawali html[data-theme="appleseed"] supaya tidak pernah mengenai toko lain (reglowindonesia.com)
+ * dan menang atas toko.css / rgcs.css tanpa bergantung urutan muat.
+ */
+
+html[data-theme="appleseed"] {
+  --rgt-accent: #15131C;
+  --rgcs-accent: #15131C;
+  --rgt-mall: #9D174D;
+  --rgt-deal: #E11D48;
+  --rgcs-mall: #9D174D;
+  --g-ink: #15131C;
+  --g-muted: #4A4560;
+  --g-pink: #9D174D;
+  --g-pink-bg: #FBD5E3;
+  --g-glass: rgba(255, 255, 255, .55);
+  --g-glass-strong: rgba(255, 255, 255, .8);
+  --g-edge: rgba(255, 255, 255, .7);
+  --g-shadow: 0 8px 24px rgba(60, 40, 120, .10);
+  --g-aurora: linear-gradient(165deg, #BFE3F7 0%, #D9D3FA 38%, #F6CFE6 72%, #EBDDF7 100%);
+  --g-font: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html[data-theme="appleseed"] body { background: var(--g-aurora) fixed !important; min-height: 100vh; }
+
+/* ---------- dasar ---------- */
+html[data-theme="appleseed"] .rgt-app {
+  --rgt-ink: var(--g-ink);
+  --rgt-muted: var(--g-muted);
+  --rgt-line: rgba(255, 255, 255, .6);
+  --rgt-bg: transparent;
+  --rgt-soft: var(--g-glass);
+  --rgt-radius: 22px;
+  --rgt-shadow: var(--g-shadow);
+  max-width: 760px;
+  background: transparent;
+  color: var(--g-ink);
+  font-family: var(--g-font);
+}
+html[data-theme="appleseed"] .rgt-app button,
+html[data-theme="appleseed"] .rgt-app input,
+html[data-theme="appleseed"] .rgt-pd-sheetwrap,
+html[data-theme="appleseed"] .rgt-pd-sheetwrap button,
+html[data-theme="appleseed"] .rgt-chatbox,
+html[data-theme="appleseed"] .rgt-chatbox button,
+html[data-theme="appleseed"] .rgt-toast { font-family: var(--g-font); }
+html[data-theme="appleseed"] .rgt-app.rgt-full { background: transparent; }
+
+/* kaca buram: satu daftar untuk semua kartu */
+html[data-theme="appleseed"] .rgt-app .rgt-search,
+html[data-theme="appleseed"] .rgt-glow-bar .rgt-icon-btn,
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs,
+html[data-theme="appleseed"] .rgt-trust li,
+html[data-theme="appleseed"] .rgt-voucher,
+html[data-theme="appleseed"] .rgt-banner,
+html[data-theme="appleseed"] .rgt-card,
+html[data-theme="appleseed"] .rgt-row-card,
+html[data-theme="appleseed"] .rgt-cat-tile img,
+html[data-theme="appleseed"] .rgt-quiz-cta,
+html[data-theme="appleseed"] .rgt-routine-card,
+html[data-theme="appleseed"] .rgt-review-card,
+html[data-theme="appleseed"] .rgt-sortbar,
+html[data-theme="appleseed"] .rgt-glow-nav,
+html[data-theme="appleseed"] .rgt-dblock,
+html[data-theme="appleseed"] .rgt-pd-sec,
+html[data-theme="appleseed"] .rgt-pd-card,
+html[data-theme="appleseed"] .rgt-buybar,
+html[data-theme="appleseed"] .rgt-checkout-bar,
+html[data-theme="appleseed"] .rgt-cart-shop,
+html[data-theme="appleseed"] .rgt-cart-item,
+html[data-theme="appleseed"] .rgt-cart-voucher,
+html[data-theme="appleseed"] .rgt-full .rgt-top .rgt-icon-btn,
+html[data-theme="appleseed"] .rgt-app .rgt-pd-ico,
+html[data-theme="appleseed"] .rgcs-card,
+html[data-theme="appleseed"] .rgcs-bar,
+html[data-theme="appleseed"] .rgcs-done {
+  background: var(--g-glass);
+  border: 1px solid var(--g-edge);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--g-shadow);
+}
+
+/* ---------- kepala toko ---------- */
+html[data-theme="appleseed"] .rgt-glow-head { padding: 16px 20px 6px; }
+html[data-theme="appleseed"] .rgt-glow-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+html[data-theme="appleseed"] .rgt-glow-logo { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #fff; color: #B4466E; font: italic 700 20px Georgia, serif; box-shadow: var(--g-shadow); }
+html[data-theme="appleseed"] .rgt-glow-logo img { width: 100%; height: 100%; object-fit: cover; }
+html[data-theme="appleseed"] .rgt-glow-hi { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+html[data-theme="appleseed"] .rgt-glow-hi small { font-size: 12px; color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-glow-hi b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-glow-bar .rgt-icon-btn { width: 44px; height: 44px; color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-glow-spark { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 2px solid #fff; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #FBC8E3, #A78BFA 55%, #60A5FA); color: #fff; box-shadow: 0 4px 14px rgba(120, 80, 220, .3); }
+html[data-theme="appleseed"] .rgt-glow-spark svg { width: 20px; height: 20px; }
+html[data-theme="appleseed"] .rgt-app .rgt-search { border-radius: 999px; color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-app .rgt-glow-search { height: 50px; padding: 0 18px; }
+html[data-theme="appleseed"] .rgt-app .rgt-search input::placeholder { color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-app .rgt-search:focus-within { box-shadow: 0 0 0 2px var(--g-ink); }
+
+/* bilah atas saat menggulir & halaman dalam */
+html[data-theme="appleseed"] .rgt-top { background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-bottom: 1px solid var(--g-edge); box-shadow: none; }
+html[data-theme="appleseed"] .rgt-full .rgt-top { background: transparent; border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-theme="appleseed"] .rgt-top-title { font-weight: 600; }
+html[data-theme="appleseed"] .rgt-cart-count { background: #E11D48; color: #fff; }
+
+/* tab Toko / Produk / Kategori: pil kaca */
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs { top: 62px; margin: 10px 20px 4px; padding: 4px; border-radius: 999px; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs a { padding: 10px 4px; border-radius: 999px; color: var(--g-muted); font-weight: 500; transition: background .2s, color .2s; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs a.on { background: var(--g-ink); color: #fff; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs a.on::after,
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tab-ink { display: none; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs sup { padding: 1px 5px; border-radius: 999px; background: #E11D48; color: #fff; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-tabs a.on sup { background: #fff !important; color: #9D174D; }
+html[data-theme="appleseed"] .rgt-store--glow .rgt-body { padding-bottom: 120px; }
+
+/* ---------- bagian beranda ---------- */
+html[data-theme="appleseed"] .rgt-sec { margin-top: 4px; padding: 14px 0; background: transparent; }
+html[data-theme="appleseed"] .rgt-sec-head { padding: 0 20px 12px; }
+html[data-theme="appleseed"] .rgt-sec-head h2 { font-size: 18px; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-sec-head a { color: var(--g-ink); font-size: 12px; text-decoration: underline; }
+html[data-theme="appleseed"] .rgt-hscroll { padding: 0 20px 8px; gap: 12px; scroll-padding-inline: 20px; }
+html[data-theme="appleseed"] .rgt-pad { padding-left: 20px; padding-right: 20px; }
+
+html[data-theme="appleseed"] .rgt-trust { padding: 10px 20px 6px; background: transparent; }
+html[data-theme="appleseed"] .rgt-trust li { padding: 10px; border-radius: 18px; }
+html[data-theme="appleseed"] .rgt-trust svg { color: var(--g-ink); }
+
+html[data-theme="appleseed"] .rgt-vouchers { padding-top: 8px; padding-bottom: 8px; background: transparent; }
+html[data-theme="appleseed"] .rgt-voucher { border-radius: 18px; }
+html[data-theme="appleseed"] .rgt-voucher-mid b { color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-voucher-ico { color: var(--g-pink); }
+html[data-theme="appleseed"] .rgt-app .rgt-btn-sm { border-radius: 999px; background: var(--g-ink); color: #fff; font-weight: 600; }
+
+html[data-theme="appleseed"] .rgt-glow-banner { padding: 10px 0 0; }
+html[data-theme="appleseed"] .rgt-banners { padding: 0 20px 6px; background: transparent; }
+html[data-theme="appleseed"] .rgt-banner { border-radius: 26px; overflow: hidden; }
+html[data-theme="appleseed"] .rgt-banner-default { color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-banner-default::before { display: none; }
+html[data-theme="appleseed"] .rgt-banner-default .rgt-pill { border-radius: 999px; background: #fff; color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-banner-default small { color: var(--g-muted); opacity: 1; letter-spacing: 1px; }
+html[data-theme="appleseed"] .rgt-banner-default strong { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgt-banner-cta { border-radius: 999px; background: #fff; color: var(--g-ink); letter-spacing: .3px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+html[data-theme="appleseed"] .rgt-banner-art img { border-radius: 16px; }
+html[data-theme="appleseed"] .rgt-dots i,
+html[data-theme="appleseed"] .rgt-banner-dots i { background: rgba(21, 19, 28, .25); }
+html[data-theme="appleseed"] .rgt-dots i.on,
+html[data-theme="appleseed"] .rgt-banner-dots i.on { background: var(--g-ink); }
+
+html[data-theme="appleseed"] .rgt-quiz-cta { padding: 18px; border-radius: 24px; }
+html[data-theme="appleseed"] .rgt-quiz-ico { border-radius: 50%; background: radial-gradient(circle at 30% 30%, #FBC8E3, #A78BFA 55%, #60A5FA); color: #fff; }
+html[data-theme="appleseed"] .rgt-quiz-go { border-radius: 999px; background: var(--g-ink); color: #fff; }
+
+html[data-theme="appleseed"] .rgt-cat-tile img { border-radius: 22px; }
+html[data-theme="appleseed"] .rgt-cat-tile span { font-size: 11.5px; font-weight: 500; color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-cat-list { margin: 8px 20px; border-radius: 22px; overflow: hidden; background: var(--g-glass-strong); }
+
+html[data-theme="appleseed"] .rgt-routine-card,
+html[data-theme="appleseed"] .rgt-review-card { border-radius: 22px; overflow: hidden; }
+
+/* ---------- kartu produk ---------- */
+html[data-theme="appleseed"] .rgt-grid { gap: 12px; }
+html[data-theme="appleseed"] .rgt-card { position: relative; padding: 8px; border-radius: 22px; }
+html[data-theme="appleseed"] .rgt-card-img { border-radius: 16px; background: linear-gradient(160deg, #F9D3E6, #F3A6CB); }
+html[data-theme="appleseed"] .rgt-card-body { padding: 8px 4px 2px; }
+html[data-theme="appleseed"] .rgt-card-name { font-weight: 500; color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-card-price { padding-right: 40px; }
+html[data-theme="appleseed"] .rgt-card-price span { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgt-card-meta { color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-off { top: 8px; right: 8px; flex-direction: row; gap: 2px; width: auto; padding: 3px 8px; border-radius: 999px; background: var(--g-pink-bg); color: var(--g-pink); font-size: 10px; }
+html[data-theme="appleseed"] .rgt-off b { font-size: 10px; }
+html[data-theme="appleseed"] .rgt-rank { top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: #fff; color: var(--g-ink); clip-path: none; }
+html[data-theme="appleseed"] .rgt-mini-mall { border-radius: 999px; background: var(--g-pink-bg); color: var(--g-pink); }
+html[data-theme="appleseed"] .rgt-card-add { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--g-ink); color: #fff; font-size: 20px; font-weight: 500; line-height: 1; }
+
+/* daftar Terlaris: kartu panjang */
+html[data-theme="appleseed"] .rgt-row-list { display: grid; gap: 12px; padding: 0 20px; }
+html[data-theme="appleseed"] .rgt-row-card { display: flex; gap: 12px; padding: 10px; border-radius: 24px; color: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-row-img { position: relative; flex: none; width: 104px; height: 104px; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #F9D3E6, #F3A6CB); }
+html[data-theme="appleseed"] .rgt-row-img img { width: 100%; height: 100%; object-fit: cover; }
+html[data-theme="appleseed"] .rgt-row-img em { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; background: #fff; color: var(--g-ink); font-size: 10px; font-style: normal; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+html[data-theme="appleseed"] .rgt-row-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.3; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-row-meta { font-size: 11px; color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-row-foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+html[data-theme="appleseed"] .rgt-row-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 13px; }
+html[data-theme="appleseed"] .rgt-row-price b { font-size: 15px; font-weight: 700; }
+html[data-theme="appleseed"] .rgt-row-price s { font-size: 11px; color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-row-price i { flex-basis: 100%; width: max-content; max-width: max-content; padding: 1px 8px; border-radius: 999px; background: var(--g-pink-bg); color: var(--g-pink); font-size: 10px; font-style: normal; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-row-add { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--g-ink); color: #fff; }
+html[data-theme="appleseed"] .rgt-row-add svg { width: 18px; height: 18px; }
+
+/* urutkan */
+html[data-theme="appleseed"] .rgt-sortbar { margin: 8px 20px; padding: 4px; border-radius: 999px; }
+html[data-theme="appleseed"] .rgt-sortbar button { border-radius: 999px; color: var(--g-muted); }
+html[data-theme="appleseed"] .rgt-sortbar button.on { background: var(--g-ink); color: #fff; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-crumb { background: transparent; }
+
+/* ---------- menu bawah: kaca melayang ---------- */
+html[data-theme="appleseed"] .rgt-glow-nav { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; max-width: 728px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; height: 68px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .65); }
+/* pil putih penanda menu aktif; posisinya diatur syncGlowNav() di toko.js */
+html[data-theme="appleseed"] .rgt-glow-ind { position: absolute; top: 7px; left: 0; width: 0; height: 54px; border-radius: 999px; background: #fff; box-shadow: 0 4px 14px rgba(60, 40, 120, .12); transition: transform .38s cubic-bezier(.3, 1.3, .5, 1), width .3s ease, opacity .2s; pointer-events: none; }
+html[data-theme="appleseed"] .rgt-glow-nav a,
+html[data-theme="appleseed"] .rgt-glow-nav button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 999px; font-size: 10.5px; color: var(--g-muted); transition: color .25s, transform .15s; -webkit-tap-highlight-color: transparent; }
+html[data-theme="appleseed"] .rgt-glow-nav a:active,
+html[data-theme="appleseed"] .rgt-glow-nav button:active { transform: scale(.92); }
+html[data-theme="appleseed"] .rgt-glow-nav svg { width: 21px; height: 21px; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+html[data-theme="appleseed"] .rgt-glow-nav a.on { color: var(--g-ink); font-weight: 600; }
+html[data-theme="appleseed"] .rgt-glow-nav a.on svg { transform: translateY(-2px) scale(1.1); }
+html[data-theme="appleseed"] .rgt-glow-nav a:focus-visible,
+html[data-theme="appleseed"] .rgt-glow-nav button:focus-visible { outline: 2px solid var(--g-ink); outline-offset: -4px; }
+
+/* isi halaman masuk dari arah perpindahan menu */
+@keyframes rgt-enter-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes rgt-enter-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+html[data-theme="appleseed"] .rgt-body.rgt-enter-right { animation: rgt-enter-r .32s cubic-bezier(.2, .8, .3, 1); }
+html[data-theme="appleseed"] .rgt-body.rgt-enter-left { animation: rgt-enter-l .32s cubic-bezier(.2, .8, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="appleseed"] .rgt-glow-ind { transition: none; }
+  html[data-theme="appleseed"] .rgt-body.rgt-enter-right,
+  html[data-theme="appleseed"] .rgt-body.rgt-enter-left { animation: rgt-fade .2s; }
+}
+@keyframes rgt-fade { from { opacity: 0; } to { opacity: 1; } }
+html[data-theme="appleseed"] .rgt-livepop { border: 2px solid #fff; border-radius: 18px; box-shadow: 0 10px 26px rgba(60, 40, 120, .25); }
+html[data-theme="appleseed"] .rgt-livepop-badge { border-radius: 999px; }
+
+/* ---------- detail produk ---------- */
+html[data-theme="appleseed"] .rgt-gallery,
+html[data-theme="appleseed"] .rgt-pd-media { margin: 0 16px; border-radius: 28px; overflow: hidden; background: var(--g-glass); border: 1px solid var(--g-edge); }
+html[data-theme="appleseed"] .rgt-dblock,
+html[data-theme="appleseed"] .rgt-pd-sec,
+html[data-theme="appleseed"] .rgt-pd-card { margin: 0 16px 12px; border-radius: 24px; overflow: hidden; }
+html[data-theme="appleseed"] .rgt-dprice b,
+html[data-theme="appleseed"] .rgt-dprice strong,
+html[data-theme="appleseed"] .rgt-pd-price { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgt-app .rgt-pd-special,
+html[data-theme="appleseed"] .rgt-app .rgt-pd-vbar { margin: 0 16px 12px; border-radius: 18px; background: var(--g-ink); }
+html[data-theme="appleseed"] .rgt-pd-chips span,
+html[data-theme="appleseed"] .rgt-pd-chips em,
+html[data-theme="appleseed"] .rgt-pd-tag-disc,
+html[data-theme="appleseed"] .rgt-pd-tag-best { border-radius: 999px; padding-left: 8px; padding-right: 8px; }
+html[data-theme="appleseed"] .rgt-pd-tag-disc { background: var(--g-pink-bg); color: var(--g-pink); border-color: transparent; }
+html[data-theme="appleseed"] .rgt-chips button,
+html[data-theme="appleseed"] .rgt-pd-sheet .rgt-q-vars button,
+html[data-theme="appleseed"] .rgt-pd-visit { border-radius: 999px; }
+html[data-theme="appleseed"] .rgt-app .rgt-pd-ico { width: 44px; height: 44px; color: var(--g-ink) !important; }
+
+html[data-theme="appleseed"] .rgt-buybar,
+html[data-theme="appleseed"] .rgt-checkout-bar { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); gap: 8px; align-items: center; height: auto; min-height: 72px; padding: 10px; border-radius: 999px; background: rgba(255, 255, 255, .7); }
+html[data-theme="appleseed"] .rgt-app .rgt-pd-barico { flex: 0 0 52px; height: 52px; border: 0; border-radius: 50%; background: #fff; color: var(--g-ink) !important; }
+html[data-theme="appleseed"] .rgt-app .rgt-pd-buy,
+html[data-theme="appleseed"] .rgt-buy-now { align-self: stretch; min-height: 52px; border-radius: 999px; background: var(--g-ink) !important; color: #fff; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-buy-chat { width: 52px; border-right: 0; }
+html[data-theme="appleseed"] .rgt-buy-cart { align-self: stretch; flex-direction: row; gap: 6px; min-height: 52px; border: 0; border-radius: 999px; background: #fff !important; color: var(--g-ink) !important; font-size: 14px; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-app .rgt-btn,
+html[data-theme="appleseed"] .rgt-checkout-bar .rgt-btn,
+html[data-theme="appleseed"] .rgt-pd-go { min-height: 52px; border-radius: 999px; background: var(--g-ink); color: #fff; font-weight: 600; }
+html[data-theme="appleseed"] .rgt-app .rgt-btn-ghost,
+html[data-theme="appleseed"] .rgt-app .rgt-btn-white { border-radius: 999px; background: #fff; color: var(--g-ink); }
+
+/* lembar pilih varian & obrolan */
+html[data-theme="appleseed"] .rgt-pd-sheet,
+html[data-theme="appleseed"] .rgt-lsheet { border-radius: 28px 28px 0 0; }
+
+/* ---------- keranjang ---------- */
+html[data-theme="appleseed"] .rgt-cart-shop { margin: 12px 16px 0; border-radius: 22px 22px 0 0; }
+html[data-theme="appleseed"] .rgt-cart-item { margin: 0 16px; border-radius: 0; border-top: 0; }
+html[data-theme="appleseed"] .rgt-cart-item img { border-radius: 16px; }
+html[data-theme="appleseed"] .rgt-check span { border-radius: 50%; }
+html[data-theme="appleseed"] .rgt-cart-var { border-radius: 999px; background: #fff; padding: 1px 8px; }
+html[data-theme="appleseed"] .rgt-cart-price b,
+html[data-theme="appleseed"] .rgt-total b { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgt-cart-voucher { margin: 12px 16px; border-radius: 22px; }
+html[data-theme="appleseed"] .rgt-voucher-pick button { border-radius: 16px; }
+html[data-theme="appleseed"] .rgt-qty { border-radius: 999px; overflow: hidden; background: #fff; }
+
+/* ---------- kuis & rutinitas ---------- */
+html[data-theme="appleseed"] .rgt-quiz-progress { border-radius: 999px; overflow: hidden; }
+html[data-theme="appleseed"] .rgt-quiz-opts button,
+html[data-theme="appleseed"] .rgt-quiz-opts label { border-radius: 18px; background: var(--g-glass); }
+html[data-theme="appleseed"] .rgt-result-hero { background: transparent; }
+html[data-theme="appleseed"] .rgt-member-card { border: 0; border-radius: 24px; background: var(--g-glass); }
+
+/* ---------- checkout & status pesanan ---------- */
+html[data-theme="appleseed"] .rgcs,
+html[data-theme="appleseed"] .rgcs-bar,
+html[data-theme="appleseed"] .rgcs-sheet {
+  --rgcs-accent: #15131C;
+  --rgcs-ink: var(--g-ink);
+  --rgcs-muted: var(--g-muted);
+  --rgcs-line: rgba(255, 255, 255, .7);
+  --rgcs-bg: transparent;
+  --rgcs-radius: 22px;
+  font-family: var(--g-font);
+}
+html[data-theme="appleseed"] .rgcs { background: transparent; min-height: 100vh; }
+html[data-theme="appleseed"] .rgcs-head { background: transparent; border-bottom: 0; font-weight: 600; }
+html[data-theme="appleseed"] .rgcs-main { gap: 12px; padding: 8px 16px 12px; }
+html[data-theme="appleseed"] .rgcs-payrow,
+html[data-theme="appleseed"] .rgcs-paycard,
+html[data-theme="appleseed"] .rgcs-vcode-card { border-radius: 16px; background: rgba(255, 255, 255, .8); }
+html[data-theme="appleseed"] .rgcs-field input,
+html[data-theme="appleseed"] .rgcs-field textarea,
+html[data-theme="appleseed"] .rgcs-vcode-row input { border-radius: 14px; background: rgba(255, 255, 255, .85); }
+html[data-theme="appleseed"] .rgcs-bar { bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: calc(var(--rgcs-w) - 24px); padding: 8px; border-radius: 999px; background: rgba(255, 255, 255, .7); transform: translate(-50%, calc(100% + 40px)); }
+html[data-theme="appleseed"] .rgcs-bar.is-visible { transform: translate(-50%, 0); }
+html[data-theme="appleseed"] .rgcs-bar-line strong { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgcs-submit,
+html[data-theme="appleseed"] .rgct-okbtn { min-height: 52px; border-radius: 999px; background: var(--g-ink); font-weight: 600; }
+html[data-theme="appleseed"] .rgcs-block,
+html[data-theme="appleseed"] .rgcs-upsell-btn { border-radius: 999px; }
+html[data-theme="appleseed"] .rgcs-sheet-box { border-radius: 28px 28px 0 0; }
+html[data-theme="appleseed"] .rgcs-badge { border-radius: 999px; padding: 2px 7px; }
+
+/* blok detail yang diberi margin samping tidak boleh melebar melewati layar */
+html[data-theme="appleseed"] .rgt-app .rgt-pd-special,
+html[data-theme="appleseed"] .rgt-app .rgt-pd-vbar,
+html[data-theme="appleseed"] .rgt-gallery,
+html[data-theme="appleseed"] .rgt-pd-media,
+html[data-theme="appleseed"] .rgt-pd-card,
+html[data-theme="appleseed"] .rgt-dblock,
+html[data-theme="appleseed"] .rgt-pd-sec { width: auto; max-width: none; box-sizing: border-box; }
+
+/* carousel banner dari admin (Pengaturan Toko > Banner); ukuran gambar yang disarankan 1200 x 600 (2:1) */
+html[data-theme="appleseed"] .rgt-carousel { position: relative; margin: 0 20px 6px; }
+html[data-theme="appleseed"] .rgt-carousel-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 26px; border: 1px solid var(--g-edge); background: var(--g-glass); box-shadow: var(--g-shadow); }
+html[data-theme="appleseed"] .rgt-carousel-track::-webkit-scrollbar { display: none; }
+html[data-theme="appleseed"] .rgt-carousel-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+html[data-theme="appleseed"] .rgt-carousel-slide img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+html[data-theme="appleseed"] .rgt-carousel-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+html[data-theme="appleseed"] .rgt-carousel-dots button { pointer-events: auto; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+html[data-theme="appleseed"] .rgt-carousel-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: width .2s, background .2s; }
+html[data-theme="appleseed"] .rgt-carousel-dots button.on::before { width: 20px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { html[data-theme="appleseed"] .rgt-carousel-track { scroll-behavior: auto; } }

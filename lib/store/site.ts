@@ -18,14 +18,14 @@ export interface StoreDef {
   brands: Brand[];
   /** Awalan kode order, mis. RGI-261217-AB12CD. Harus beda per toko karena akun Midtrans sama. */
   orderPrefix: string;
-  /** Gaya tampilan: "marketplace" (ala Shopee, oranye) atau "glowra" (aplikasi skincare, pink berry). */
+  /** Gaya tampilan: "marketplace" (ala Shopee, oranye) atau "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam). */
   theme: StoreTheme;
 }
 
-export type StoreTheme = "marketplace" | "glowra";
+export type StoreTheme = "marketplace" | "appleseed";
 
 /** Warna aksen bawaan per gaya tampilan, dipakai bila admin belum memilih warna sendiri. */
-export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", glowra: "#B4466E" };
+export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", appleseed: "#15131C" };
 
 export const DEFAULT_STORE_ID = "reglow";
 
@@ -36,7 +36,7 @@ export const STORES: Record<string, StoreDef> = {
   },
   ceritacantikku: {
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
-    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "glowra",
+    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed",
   },
 };
 

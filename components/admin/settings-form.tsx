@@ -14,7 +14,7 @@ const VOUCHER_TABS = [["toko", "Voucher Toko"], ["otomatis", "Voucher"]] as cons
 type LiveBrands = Record<string, { url: string; video: string }>;
 
 /** brands: brand yang dijual toko ini; brand pertama memakai Live toko, brand lain bisa punya Live sendiri. */
-export function SettingsForm({ initial, keys, brands = [] }: { initial: S; keys: Keys; brands?: { id: string; name: string }[] }) {
+export function SettingsForm({ initial, keys, brands = [], carousel = false }: { initial: S; keys: Keys; brands?: { id: string; name: string }[]; carousel?: boolean }) {
   const [s, setS] = useState<S>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Identitas");
   const [vTab, setVTab] = useState<(typeof VOUCHER_TABS)[number][0]>("toko");
@@ -69,6 +69,7 @@ export function SettingsForm({ initial, keys, brands = [] }: { initial: S; keys:
 
         {tab === "Banner" && (
           <div className="space-y-3">
+            {carousel && <p className="text-xs text-zinc-500">Banner tampil sebagai carousel di beranda. Ukuran gambar yang disarankan 1200 × 600 piksel (2:1).</p>}
             {(s.banners ?? []).map((b, i) => (
               <div key={i} className="grid items-end gap-3 rounded-lg border border-zinc-200 p-3 md:grid-cols-[auto_1fr_1fr_auto]">
                 <Thumb path={b.image} />
