@@ -61,7 +61,9 @@ Satu repo dan satu database Supabase dipakai beberapa toko. Tiap deploy memilih 
 | `STORE_ID` | Domain | Brand yang tampil | Awalan order |
 |---|---|---|---|
 | `reglow` (default) | reglowindonesia.com | Reglow | `RGI` |
-| `ceritacantikku` | ceritacantikku.com | Reglow + Amura | `CCK` |
+| `ceritacantikku` | bydokshin.com (ceritacantikku.com redirect ke sini) | Reglow + Amura | `CCK` |
+
+`SITE_URL` tiap project Vercel harus sama dengan domain utamanya (project ceritacantikku: `https://bydokshin.com`), karena dipakai untuk URL notifikasi Midtrans dan halaman terima kasih.
 
 - **Dipakai bersama:** produk, harga, voucher, berat default, moderasi komentar, kunci checkout, akun admin.
 - **Per toko:** brand yang tampil, identitas & tampilan (Pengaturan Toko di `/admin` domain itu), Meta Pixel, awalan kode order.

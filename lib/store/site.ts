@@ -35,7 +35,7 @@ export const STORES: Record<string, StoreDef> = {
     brands: ["reglow"], orderPrefix: "RGI", theme: "marketplace",
   },
   ceritacantikku: {
-    id: "ceritacantikku", label: "ceritacantikku.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
+    id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
     brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "glowra",
   },
 };
