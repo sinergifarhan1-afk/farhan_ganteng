@@ -699,27 +699,49 @@
   // supaya kerangka toko sama di semua tab.
   function glowNav() {
     var link = function (href, label, ico) { return '<a href="' + href + '">' + ico + '<span>' + label + '</span></a>'; };
-    return '<nav class="rgt-glow-nav" aria-label="Menu utama">' +
+    return '<nav class="rgt-glow-nav" aria-label="Menu utama"><span class="rgt-glow-ind" aria-hidden="true"></span>' +
       link('#/', 'Beranda', I.home) + link('#/produk', 'Produk', I.bag) + link('#/kategori', 'Kategori', I.cats) +
       link('#/keranjang', 'Keranjang', I.cart) + '<button type="button" data-open-chat>' + I.chat + '<span>Chat</span></button>' +
       '</nav>';
   }
 
+  // Tanda menu aktif berupa pil putih yang meluncur dari menu sebelumnya ke menu baru, dan isi halaman
+  // masuk dari arah perpindahan (kanan bila pindah ke menu di kanan, kiri bila sebaliknya).
+  var glowNavPrev = -1;
   function syncGlowNav(p0) {
     var nav = app.querySelector('.rgt-glow-nav');
     if (!nav) return;
     var cur = '#/' + (p0 === 'cari' ? 'produk' : p0);
-    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
-      var on = a.getAttribute('href') === cur || (cur === '#/' && a.getAttribute('href') === '#/');
+    var items = nav.querySelectorAll('a, button'), k = -1;
+    Array.prototype.forEach.call(items, function (a, i) {
+      var on = a.getAttribute('href') === cur;
       a.classList.toggle('on', on);
-      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (on) { a.setAttribute('aria-current', 'page'); k = i; } else a.removeAttribute('aria-current');
     });
+    var ind = nav.querySelector('.rgt-glow-ind');
+    var place = function (i) {
+      var it = items[i];
+      ind.style.width = it.offsetWidth + 'px';
+      ind.style.transform = 'translateX(' + it.offsetLeft + 'px)';
+    };
+    if (k < 0) { ind.style.opacity = '0'; glowNavPrev = -1; return; }
+    ind.style.opacity = '1';
+    if (glowNavPrev >= 0 && glowNavPrev !== k && items[glowNavPrev]) {
+      ind.style.transition = 'none';
+      place(glowNavPrev);
+      void ind.offsetWidth; // paksa posisi lama terpasang dulu agar perpindahan teranimasi
+      ind.style.transition = '';
+      var body = app.querySelector('.rgt-store--glow .rgt-body');
+      if (body) body.classList.add(k > glowNavPrev ? 'rgt-enter-right' : 'rgt-enter-left');
+    }
+    place(k);
+    glowNavPrev = k;
   }
 
   function storeView(tab, body, q) {
     if (GLOW) {
       return '<div class="rgt-store rgt-store--glow">' + '<div class="rgt-fixedbar" aria-hidden="true">' + header({ q: q }) + '</div>' +
-        glowHead(q) + tabs(tab) + '<div class="rgt-body">' + (tab === 'toko' ? trustStrip() : '') + body + '</div>' + glowNav() + '</div>';
+        glowHead(q) + '<div class="rgt-body">' + (tab === 'toko' ? trustStrip() : '') + body + '</div>' + glowNav() + '</div>';
     }
     return '<div class="rgt-store rgt-store--cover">' + '<div class="rgt-fixedbar" aria-hidden="true">' + header({ q: q }) + '</div>' +
       cover(q) + tabs(tab) + '<div class="rgt-body">' + (tab === 'toko' ? trustStrip() : '') + body + '</div></div>';

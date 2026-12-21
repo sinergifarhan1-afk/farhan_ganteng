@@ -199,10 +199,29 @@ html[data-theme="appleseed"] .rgt-crumb { background: transparent; }
 
 /* ---------- menu bawah: kaca melayang ---------- */
 html[data-theme="appleseed"] .rgt-glow-nav { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; max-width: 728px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; height: 68px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .65); }
+/* pil putih penanda menu aktif; posisinya diatur syncGlowNav() di toko.js */
+html[data-theme="appleseed"] .rgt-glow-ind { position: absolute; top: 7px; left: 0; width: 0; height: 54px; border-radius: 999px; background: #fff; box-shadow: 0 4px 14px rgba(60, 40, 120, .12); transition: transform .38s cubic-bezier(.3, 1.3, .5, 1), width .3s ease, opacity .2s; pointer-events: none; }
 html[data-theme="appleseed"] .rgt-glow-nav a,
-html[data-theme="appleseed"] .rgt-glow-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 999px; font-size: 10.5px; color: var(--g-muted); }
-html[data-theme="appleseed"] .rgt-glow-nav svg { width: 21px; height: 21px; }
-html[data-theme="appleseed"] .rgt-glow-nav a.on { background: #fff; color: var(--g-ink); font-weight: 600; box-shadow: 0 2px 10px rgba(60, 40, 120, .08); }
+html[data-theme="appleseed"] .rgt-glow-nav button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 999px; font-size: 10.5px; color: var(--g-muted); transition: color .25s, transform .15s; -webkit-tap-highlight-color: transparent; }
+html[data-theme="appleseed"] .rgt-glow-nav a:active,
+html[data-theme="appleseed"] .rgt-glow-nav button:active { transform: scale(.92); }
+html[data-theme="appleseed"] .rgt-glow-nav svg { width: 21px; height: 21px; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+html[data-theme="appleseed"] .rgt-glow-nav a.on { color: var(--g-ink); font-weight: 600; }
+html[data-theme="appleseed"] .rgt-glow-nav a.on svg { transform: translateY(-2px) scale(1.1); }
+html[data-theme="appleseed"] .rgt-glow-nav a:focus-visible,
+html[data-theme="appleseed"] .rgt-glow-nav button:focus-visible { outline: 2px solid var(--g-ink); outline-offset: -4px; }
+
+/* isi halaman masuk dari arah perpindahan menu */
+@keyframes rgt-enter-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes rgt-enter-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+html[data-theme="appleseed"] .rgt-body.rgt-enter-right { animation: rgt-enter-r .32s cubic-bezier(.2, .8, .3, 1); }
+html[data-theme="appleseed"] .rgt-body.rgt-enter-left { animation: rgt-enter-l .32s cubic-bezier(.2, .8, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="appleseed"] .rgt-glow-ind { transition: none; }
+  html[data-theme="appleseed"] .rgt-body.rgt-enter-right,
+  html[data-theme="appleseed"] .rgt-body.rgt-enter-left { animation: rgt-fade .2s; }
+}
+@keyframes rgt-fade { from { opacity: 0; } to { opacity: 1; } }
 html[data-theme="appleseed"] .rgt-livepop { border: 2px solid #fff; border-radius: 18px; box-shadow: 0 10px 26px rgba(60, 40, 120, .25); }
 html[data-theme="appleseed"] .rgt-livepop-badge { border-radius: 999px; }
 
