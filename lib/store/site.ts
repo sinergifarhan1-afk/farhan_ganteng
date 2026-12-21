@@ -18,18 +18,25 @@ export interface StoreDef {
   brands: Brand[];
   /** Awalan kode order, mis. RGI-261217-AB12CD. Harus beda per toko karena akun Midtrans sama. */
   orderPrefix: string;
+  /** Gaya tampilan: "marketplace" (ala Shopee, oranye) atau "glowra" (aplikasi skincare, pink berry). */
+  theme: StoreTheme;
 }
+
+export type StoreTheme = "marketplace" | "glowra";
+
+/** Warna aksen bawaan per gaya tampilan, dipakai bila admin belum memilih warna sendiri. */
+export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", glowra: "#B4466E" };
 
 export const DEFAULT_STORE_ID = "reglow";
 
 export const STORES: Record<string, StoreDef> = {
   reglow: {
     id: "reglow", label: "reglowindonesia.com", title: "Reglow Indonesia", description: "Toko resmi Reglow Skincare: 100% original, terdaftar BPOM.",
-    brands: ["reglow"], orderPrefix: "RGI",
+    brands: ["reglow"], orderPrefix: "RGI", theme: "marketplace",
   },
   ceritacantikku: {
     id: "ceritacantikku", label: "ceritacantikku.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
-    brands: ["reglow", "amura"], orderPrefix: "CCK",
+    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "glowra",
   },
 };
 
@@ -45,3 +52,10 @@ export function currentStore(): StoreDef {
 }
 
 export const isDefaultStore = (s: StoreDef) => s.id === DEFAULT_STORE_ID;
+
+/** Warna aksen toko: pilihan admin, kecuali masih warna bawaan lama (#ee4d2d) di toko bergaya lain. */
+export function storeAccent(site: StoreDef, saved: unknown): string {
+  const v = String(saved || "").trim();
+  if (!v || (v.toLowerCase() === THEME_ACCENT.marketplace && site.theme !== "marketplace")) return THEME_ACCENT[site.theme];
+  return v;
+}
