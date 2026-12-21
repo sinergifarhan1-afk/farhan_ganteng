@@ -90,6 +90,7 @@ export const config = {
         "chat_url": "",
         "live_url": "https://id.shp.ee/WuCCQK5s",
         "live_video": "https://bundacantikalami.com/wp-content/uploads/2026/12/live.mp4",
+        "live_brands": {},
         "live_source": "video",
         "live_offline": "hide",
         "live_chat": "web",

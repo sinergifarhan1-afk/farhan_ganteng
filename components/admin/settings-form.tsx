@@ -7,11 +7,14 @@ import { KeyFields, type Keys } from "./key-fields";
 type Voucher = { code: string; type: string; value: number; min: number; max: number; label: string; until: string | null; secret?: boolean };
 type S = Record<string, unknown> & { vouchers: Voucher[]; banners: { image: string; link: string; title: string }[]; trust_badges: { title: string; text: string }[] };
 
-const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url", "price_voucher"];
+const KEYS = ["store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats", "chat_url", "live_url", "live_video", "live_brands", "live_offline", "live_source", "live_chat", "yt_channel", "chat_badwords", "weight_default", "badge_all", "accent", "banners", "vouchers", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url", "price_voucher"];
 const TABS = ["Identitas", "Banner", "Voucher", "Penegasan", "Live & Membership"] as const;
 const VOUCHER_TABS = [["toko", "Voucher Toko"], ["otomatis", "Voucher"]] as const;
 
-export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
+type LiveBrands = Record<string, { url: string; video: string }>;
+
+/** brands: brand yang dijual toko ini; brand pertama memakai Live toko, brand lain bisa punya Live sendiri. */
+export function SettingsForm({ initial, keys, brands = [] }: { initial: S; keys: Keys; brands?: { id: string; name: string }[] }) {
   const [s, setS] = useState<S>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Identitas");
   const [vTab, setVTab] = useState<(typeof VOUCHER_TABS)[number][0]>("toko");
@@ -145,8 +148,23 @@ export function SettingsForm({ initial, keys }: { initial: S; keys: Keys }) {
             <div><label className="lbl" htmlFor="live_chat">Komentar di layar live</label>
               <select id="live_chat" className="inp" value={String(s.live_chat)} onChange={(e) => set("live_chat", e.target.value)}><option value="web">Komentar website (dimoderasi di Sesi Live)</option><option value="youtube">Chat YouTube</option><option value="off">Tidak ada</option></select></div>
             {txt("chat_badwords", "Kata yang ditolak di komentar", { area: true, hint: "Satu per baris atau pisah koma. Kata kasar umum sudah ditolak otomatis." })}
-            {txt("live_url", "Link Live (Shopee/YouTube)", { type: "url" })}
-            {txt("live_video", "Video .mp4 pop-up", { type: "url" })}
+            {txt("live_url", brands.length > 1 ? `Link Live ${brands[0].name} (Shopee/YouTube)` : "Link Live (Shopee/YouTube)", { type: "url" })}
+            {txt("live_video", brands.length > 1 ? `Video .mp4 pop-up ${brands[0].name}` : "Video .mp4 pop-up", { type: "url" })}
+            {brands.slice(1).map((b) => {
+              const lb = (s.live_brands ?? {}) as LiveBrands;
+              const cur = lb[b.id] ?? { url: "", video: "" };
+              const setB = (patch: Partial<{ url: string; video: string }>) => set("live_brands", { ...lb, [b.id]: { ...cur, ...patch } });
+              return (
+                <div key={b.id} className="grid gap-4 rounded border border-zinc-200 p-3 sm:col-span-2 sm:grid-cols-2">
+                  <p className="text-sm font-medium sm:col-span-2">Live {b.name}</p>
+                  <div><label className="lbl" htmlFor={`live_url_${b.id}`}>Link Live {b.name} (Shopee/YouTube)</label>
+                    <input id={`live_url_${b.id}`} type="url" className="inp" value={cur.url} onChange={(e) => setB({ url: e.target.value })} /></div>
+                  <div><label className="lbl" htmlFor={`live_video_${b.id}`}>Video .mp4 pop-up {b.name}</label>
+                    <input id={`live_video_${b.id}`} type="url" className="inp" value={cur.video} onChange={(e) => setB({ video: e.target.value })} /></div>
+                  <p className="hint sm:col-span-2">Tampil saat pengunjung membuka produk atau kategori {b.name}. Di beranda, Live {brands[0].name} dan {b.name} tampil bergantian. Kosong = selalu Live {brands[0].name}.</p>
+                </div>
+              );
+            })}
             <div><label className="lbl" htmlFor="live_offline">Saat tidak sedang live</label>
               <select id="live_offline" className="inp" value={String(s.live_offline)} onChange={(e) => set("live_offline", e.target.value)}><option value="hide">Sembunyikan pop-up</option><option value="video">Tampilkan video .mp4</option></select></div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={Boolean(s.membership_enabled)} onChange={(e) => set("membership_enabled", e.target.checked)} /> Tampilkan tab Membership</label>

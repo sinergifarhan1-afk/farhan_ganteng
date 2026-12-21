@@ -119,6 +119,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       name: str(s.store_name), logo: media(s.store_logo), cover: media(s.store_cover),
       rating: str(s.store_rating), followers: str(s.store_followers), videos: str(s.store_videos),
       stats: lines(s.store_stats), chat_url: str(s.chat_url), live_url: str(s.live_url), live_video: media(s.live_video),
+      live_brands: liveBrands(s.live_brands, site.brands, media),
     },
     // Sama dengan RGT_Front::data. feed kosong: toko.js membaca komentar lewat chat_api (di-cache CDN).
     live: {
@@ -171,4 +172,19 @@ export type StorePayload = Awaited<ReturnType<typeof buildStorePayload>>;
 /** JSON untuk <script type="application/json">: "<" di-escape agar tidak bisa menutup tag. */
 export function serializePayload(p: StorePayload): string {
   return JSON.stringify(p).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Live per brand untuk pop-up: hanya brand yang dijual toko ini dan punya link Live.
+ * toko.js memilih live sesuai brand produk/kategori yang sedang dibuka; brand tanpa isian memakai Live toko.
+ */
+export function liveBrands(raw: unknown, brands: readonly string[], media: (v: unknown) => string): Record<string, { url: string; video: string }> {
+  const out: Record<string, { url: string; video: string }> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const b of brands) {
+    const v = (raw as Record<string, unknown>)[b] as { url?: unknown; video?: unknown } | undefined;
+    const url = String(v?.url ?? "").trim();
+    if (url) out[b] = { url, video: media(v?.video) };
+  }
+  return out;
 }
