@@ -7,7 +7,7 @@ import { buildStorePayload, serializePayload } from "./payload";
 import { youtubeKey } from "@/lib/live/deps";
 import { safePublicPixels } from "@/lib/meta/pixels";
 import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
-import { currentStore } from "./site";
+import { currentStore, storeAccent } from "./site";
 
 export const STORE_TAG = "store";
 
@@ -19,7 +19,7 @@ export async function cachedStore() {
   const d = db();
   const site = currentStore();
   const payload = await buildStorePayload(d, { baseUrl: "", mediaUrl, now: new Date(), youtubeKey: !!(await youtubeKey(d)), site });
-  const accent = String((await getSetting(d, "accent", site)) || "#ee4d2d");
+  const accent = storeAccent(site, await getSetting(d, "accent", site));
   // ID Pixel ikut di-cache (admin menyimpan Pixel -> updateTag(STORE_TAG) menyegarkannya).
   const pixels = (await safePublicPixels(d, site)).map((p) => p.id);
   const tiktok = (await safeTiktokPixels(d, site)).map((p) => p.pixel_code);
