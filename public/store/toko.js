@@ -1534,6 +1534,12 @@
   function pdSpecialBar(p) {
     var save = specialSaving(p, detailState.variant);
     if (!save) return pdVoucherBar(p);
+    if (GLOW) {
+      // Tema appleseed: kartu kaca, label kecil di atas angka, hitung mundur dengan keterangan.
+      return '<button type="button" class="rgt-pd-special" data-pd-sheet="price"><span class="rgt-pd-special-ic" aria-hidden="true">%</span>' +
+        '<b><small>Diskon Spesial</small>' + rbShort3(save) + '</b><span class="rgt-pd-special-end"><small>Berakhir dalam</small>' +
+        timerHtml(specialEnd(p.slug)) + '</span></button>';
+    }
     return '<button type="button" class="rgt-pd-special" data-pd-sheet="price"><span class="rgt-pd-special-ic" aria-hidden="true">%</span>' +
       '<b>Diskon Spesial ' + rbShort3(save) + '</b><span class="rgt-pd-special-end" aria-label="Berakhir dalam">' + timerHtml(specialEnd(p.slug)) + '</span></button>';
   }
@@ -2989,6 +2995,35 @@
       if (n > 1 && t.clientWidth) carouselGo(t, (carouselIndex(t) + 1) % n);
     }
   }, 4500);
+
+  // Galeri detail bisa ditarik dengan mouse juga (di HP sudah bisa digeser dengan jari).
+  (function galleryMouseDrag() {
+    var g = null, x0 = 0, s0 = 0, moved = false;
+    app.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      g = e.target.closest && e.target.closest('.rgt-pd-media .rgt-gallery');
+      if (!g) return;
+      x0 = e.clientX; s0 = g.scrollLeft; moved = false;
+      g.classList.add('is-drag');
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!g) return;
+      var dx = e.clientX - x0;
+      if (Math.abs(dx) > 4) moved = true;
+      g.scrollLeft = s0 - dx;
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!g) return;
+      var t = g, w = t.clientWidth, dx = e.clientX - x0;
+      var i = Math.round(s0 / w) + (dx < -w * 0.15 ? 1 : dx > w * 0.15 ? -1 : 0);
+      i = Math.max(0, Math.min(t.children.length - 1, i));
+      t.classList.remove('is-drag');
+      t.scrollTo({ left: i * w, behavior: 'smooth' });
+      g = null;
+      if (moved) { var stop = function (ev) { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener('click', stop, { capture: true, once: true }); setTimeout(function () { window.removeEventListener('click', stop, true); }, 50); }
+    });
+  })();
 
   app.addEventListener('scroll', function (e) {
     var g = e.target;

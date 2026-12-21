@@ -226,16 +226,14 @@ html[data-theme="appleseed"] .rgt-livepop { border: 2px solid #fff; border-radiu
 html[data-theme="appleseed"] .rgt-livepop-badge { border-radius: 999px; }
 
 /* ---------- detail produk ---------- */
-html[data-theme="appleseed"] .rgt-gallery,
-html[data-theme="appleseed"] .rgt-pd-media { margin: 0 16px; border-radius: 28px; overflow: hidden; background: var(--g-glass); border: 1px solid var(--g-edge); }
+
 html[data-theme="appleseed"] .rgt-dblock,
 html[data-theme="appleseed"] .rgt-pd-sec,
 html[data-theme="appleseed"] .rgt-pd-card { margin: 0 16px 12px; border-radius: 24px; overflow: hidden; }
 html[data-theme="appleseed"] .rgt-dprice b,
 html[data-theme="appleseed"] .rgt-dprice strong,
 html[data-theme="appleseed"] .rgt-pd-price { color: var(--g-ink); font-weight: 700; }
-html[data-theme="appleseed"] .rgt-app .rgt-pd-special,
-html[data-theme="appleseed"] .rgt-app .rgt-pd-vbar { margin: 0 16px 12px; border-radius: 18px; background: var(--g-ink); }
+
 html[data-theme="appleseed"] .rgt-pd-chips span,
 html[data-theme="appleseed"] .rgt-pd-chips em,
 html[data-theme="appleseed"] .rgt-pd-tag-disc,
@@ -316,7 +314,6 @@ html[data-theme="appleseed"] .rgcs-badge { border-radius: 999px; padding: 2px 7p
 /* blok detail yang diberi margin samping tidak boleh melebar melewati layar */
 html[data-theme="appleseed"] .rgt-app .rgt-pd-special,
 html[data-theme="appleseed"] .rgt-app .rgt-pd-vbar,
-html[data-theme="appleseed"] .rgt-gallery,
 html[data-theme="appleseed"] .rgt-pd-media,
 html[data-theme="appleseed"] .rgt-pd-card,
 html[data-theme="appleseed"] .rgt-dblock,
@@ -333,3 +330,32 @@ html[data-theme="appleseed"] .rgt-carousel-dots button { pointer-events: auto; w
 html[data-theme="appleseed"] .rgt-carousel-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: width .2s, background .2s; }
 html[data-theme="appleseed"] .rgt-carousel-dots button.on::before { width: 20px; background: #fff; }
 @media (prefers-reduced-motion: reduce) { html[data-theme="appleseed"] .rgt-carousel-track { scroll-behavior: auto; } }
+
+/* ---------- galeri detail produk: foto pas sampai tepi bingkai dan bisa digeser ---------- */
+html[data-theme="appleseed"] .rgt-pd-media { margin: 8px 16px 12px; border-radius: 28px; overflow: hidden; background: #fff; border: 0; box-shadow: var(--g-shadow); isolation: isolate; }
+html[data-theme="appleseed"] .rgt-pd-media .rgt-gallery { margin: 0; border: 0; border-radius: 0; background: none; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; cursor: grab; }
+html[data-theme="appleseed"] .rgt-pd-media .rgt-gallery.is-drag { cursor: grabbing; scroll-snap-type: none; }
+html[data-theme="appleseed"] .rgt-pd-media .rgt-gallery img { display: block; scroll-snap-stop: always; -webkit-user-drag: none; user-select: none; }
+html[data-theme="appleseed"] .rgt-pd-media .rgt-gallery-count { right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(21, 19, 28, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 11.5px; font-weight: 500; }
+
+/* ---------- Diskon Spesial + hitung mundur ---------- */
+html[data-theme="appleseed"] .rgt-app .rgt-pd-special,
+html[data-theme="appleseed"] .rgt-app .rgt-pd-vbar { width: auto; margin: 0 16px 12px; min-height: 64px; padding: 10px 12px; gap: 10px; border-radius: 22px; background: linear-gradient(120deg, rgba(255, 255, 255, .85), rgba(251, 213, 227, .75)); border: 1px solid var(--g-edge); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: var(--g-shadow); color: var(--g-ink); font-family: var(--g-font); }
+html[data-theme="appleseed"] .rgt-app .rgt-pd-special-ic { width: 40px; height: 40px; border-radius: 14px; background: var(--g-ink); color: #fff; font: 700 17px/1 var(--g-font); }
+html[data-theme="appleseed"] .rgt-pd-special b { display: flex; flex-direction: column; gap: 1px; font-size: 17px; font-weight: 700; line-height: 1.15; color: var(--g-pink); }
+html[data-theme="appleseed"] .rgt-pd-special b small,
+html[data-theme="appleseed"] .rgt-pd-special-end small { font-size: 11px; font-weight: 500; color: var(--g-muted); letter-spacing: .2px; }
+html[data-theme="appleseed"] .rgt-pd-special-end { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+html[data-theme="appleseed"] .rgt-pd-special-end .rgt-digits,
+html[data-theme="appleseed"] .rgt-pd-vbar .rgt-digits { margin: 0; gap: 3px; }
+html[data-theme="appleseed"] .rgt-pd-special-end .rgt-digits i,
+html[data-theme="appleseed"] .rgt-pd-vbar .rgt-digits i { min-width: 28px; padding: 4px 0; border-radius: 9px; background: var(--g-ink); color: #fff; font: 600 13px/1.2 var(--g-font); font-variant-numeric: tabular-nums; }
+html[data-theme="appleseed"] .rgt-pd-special-end .rgt-digits i.rgt-day,
+html[data-theme="appleseed"] .rgt-pd-vbar .rgt-digits i.rgt-day { padding: 4px 8px; background: var(--g-pink); }
+html[data-theme="appleseed"] .rgt-pd-special-end .rgt-digits b,
+html[data-theme="appleseed"] .rgt-pd-vbar .rgt-digits b { color: var(--g-ink); font-weight: 700; }
+html[data-theme="appleseed"] .rgt-pd-vbar svg { color: var(--g-pink); }
+html[data-theme="appleseed"] .rgt-pd-vbar b { color: var(--g-ink); font-weight: 600; }
+html[data-theme="appleseed"] .rgt-pd-vbar-end { color: var(--g-muted); font-size: 11px; }
+html[data-theme="appleseed"] .rgt-pd-special + .rgt-pd-main,
+html[data-theme="appleseed"] .rgt-pd-vbar + .rgt-pd-main { background: transparent; }
