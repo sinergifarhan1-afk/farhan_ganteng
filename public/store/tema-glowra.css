@@ -90,7 +90,7 @@ html[data-theme="glowra"] .rgt-trust { padding: 10px 16px 6px; background: trans
 html[data-theme="glowra"] .rgt-trust li { padding: 10px; border-radius: 18px; background: #fff; box-shadow: var(--g-shadow); }
 html[data-theme="glowra"] .rgt-trust b { font-weight: 700; }
 
-html[data-theme="glowra"] .rgt-vouchers { padding-top: 8px; padding-bottom: 8px; }
+html[data-theme="glowra"] .rgt-vouchers { padding-top: 8px; padding-bottom: 8px; background: transparent; }
 html[data-theme="glowra"] .rgt-voucher { border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--rgt-accent) 45%, #fff); background: #fff; box-shadow: none; }
 html[data-theme="glowra"] .rgt-app .rgt-btn-sm { border-radius: 999px; font-weight: 700; }
 
