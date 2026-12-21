@@ -6,8 +6,9 @@
   var dataEl = document.getElementById('rgt-data');
   if (!app || !dataEl) return;
 
-  // Gaya tampilan toko dari <html data-theme>: "marketplace" (bawaan) atau "glowra" (bydokshin.com).
-  var GLOW = document.documentElement.getAttribute('data-theme') === 'glowra';
+  // Gaya tampilan toko dari <html data-theme>: "marketplace" (bawaan) atau "appleseed" (bydokshin.com).
+  // GLOW = tata letak gaya aplikasi (kepala toko bersapaan, daftar produk, menu bawah melayang).
+  var GLOW = document.documentElement.getAttribute('data-theme') === 'appleseed';
 
   var D;
   try { D = JSON.parse(dataEl.textContent); } catch (e) { app.innerHTML = '<p>Data toko tidak bisa dibaca.</p>'; return; }
@@ -334,6 +335,7 @@
 
   /* ---------- ikon ---------- */
   var I = {
+    cats: '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></g></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="19" cy="12" r="2.2" fill="currentColor"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M14 5V1l9 8-9 8v-4.1C8 12.6 4.3 14.6 1 20c1.2-6.2 4.7-12.2 13-15z" fill="currentColor"/></svg>',
@@ -405,7 +407,7 @@
     return out;
   }
 
-  // Baris produk gaya glowra: foto kecil, nama, harga, tombol + (seluruh baris membuka detail).
+  // Baris produk gaya aplikasi: foto, nama, rating, harga + chip diskon, tombol keranjang (seluruh baris membuka detail).
   function rowCard(p, rank) {
     var price = showPrice(p, 0), strike = strikePrice(p, 0);
     var pct = discountPct(p, price, strike);
@@ -413,9 +415,9 @@
       '<span class="rgt-row-img"><img loading="lazy" src="' + esc(img(p)) + '" alt="">' + (rank ? '<em>TOP ' + rank + '</em>' : '') + '</span>' +
       '<span class="rgt-row-body"><b class="rgt-row-name">' + esc(p.name) + '</b>' +
       '<small class="rgt-row-meta">' + stars(p.rating) + (p.sold ? ' · ' + shortNum(p.sold) + ' terjual' : '') + '</small>' +
-      (price > 0 ? '<span class="rgt-row-price"><b>' + rp(price) + '</b>' + (strike ? '<s>' + rp(strike) + '</s>' : '') + (pct ? '<i>-' + pct + '%</i>' : '') + '</span>' :
-        '<span class="rgt-row-price">Harga segera tersedia</span>') + '</span>' +
-      (price > 0 ? '<span class="rgt-row-add" aria-hidden="true">+</span>' : '') + '</a>';
+      (price > 0 ? '<span class="rgt-row-foot"><span class="rgt-row-price"><b>' + rp(price) + '</b>' + (strike ? '<s>' + rp(strike) + '</s>' : '') +
+          (pct ? '<i>' + pct + '% OFF</i>' : '') + '</span><span class="rgt-row-add" aria-hidden="true">' + I.cart + '</span></span>' :
+        '<span class="rgt-row-price">Harga segera tersedia</span>') + '</span></a>';
   }
 
   function grid(list) {
@@ -593,24 +595,25 @@
     return out;
   }
 
-  // Beranda gaya glowra: kuis & promo di atas, terlaris sebagai daftar "Rekomendasi untuk kamu".
+  // Beranda gaya aplikasi: banner, voucher, kategori, Terlaris sebagai daftar kartu panjang.
   function viewTokoGlow() {
-    var out = '';
-    if (routines.length) out += '<div class="rgt-pad rgt-quiz-wrap">' + quizCta() + '</div>';
+    var out = '<div class="rgt-glow-banner">' + bannerHtml() + '</div>';
     if ((D.vouchers || []).length) {
       out += '<div class="rgt-hscroll rgt-vouchers">' + D.vouchers.map(function (v) { return voucherCard(v, true); }).join('') + '</div>';
     }
-    out += section('Untuk kamu', '', bannerHtml(), 'rgt-glow-foryou');
+    if ((D.categories || []).length) out += section('Kategori', '#/kategori', catTiles());
+    var top = products.slice().sort(byTerlaris).slice(0, 5);
+    if (top.length && top[0].sold > 0) {
+      out += section('Terlaris', '#/produk?sort=terlaris', '<div class="rgt-row-list">' + top.map(function (p, i) { return rowCard(p, i + 1); }).join('') + '</div>', 'rgt-glow-recs');
+    }
     var flash = products.filter(flashActive).sort(function (a, b) { return a.flash_end - b.flash_end; });
     if (flash.length) {
       out += section('<span class="rgt-flash-title">' + I.bolt + 'FLASH SALE</span>' + timerHtml(flash[0].flash_end), '', hscroll(flash, false, true), 'rgt-flash');
     }
-    var top = products.slice().sort(byTerlaris).slice(0, 5);
-    if (top.length && top[0].sold > 0) {
-      out += section('Rekomendasi untuk kamu', '#/produk?sort=terlaris', '<div class="rgt-row-list">' + top.map(function (p, i) { return rowCard(p, i + 1); }).join('') + '</div>', 'rgt-glow-recs');
+    if (routines.length) {
+      out += '<div class="rgt-pad rgt-quiz-wrap">' + quizCta() + '</div>';
+      out += section('Rutinitas', '#/rutinitas', '<div class="rgt-hscroll rgt-routine-row">' + routines.map(routineCard).join('') + '</div>');
     }
-    if ((D.categories || []).length) out += section('Kategori', '#/kategori', catTiles());
-    if (routines.length) out += section('Rutinitas', '#/rutinitas', '<div class="rgt-hscroll rgt-routine-row">' + routines.map(routineCard).join('') + '</div>');
     var fav = products.filter(function (p) { return p.favorite; });
     if (fav.length) out += section('Produk Favorit', '', hscroll(fav), 'rgt-fav');
     out += reviewStrip();
@@ -665,35 +668,31 @@
     return out;
   }
 
-  // Kepala toko gaya glowra: logo + nama, sapaan besar, kotak cari bulat.
+  // Kepala toko gaya aplikasi: logo, sapaan kecil + nama toko, tombol keranjang & kuis, kotak cari kaca.
   function glowHead(q) {
     var s = D.store;
     var word = String(s.name || 'S').split(/\s+/)[0];
     var logo = s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '<span>' + esc(word.charAt(0)) + '</span>';
-    var meta = [];
-    if (s.rating) meta.push('<b>★ ' + esc(s.rating) + '</b>');
-    if (s.followers) meta.push(esc(s.followers) + ' pengikut');
+    var spark = routines.length
+      ? '<a class="rgt-glow-spark" href="#/kuis" aria-label="Kuis kulit">' + I.spark + '</a>'
+      : '<button type="button" class="rgt-glow-spark" data-open-chat aria-label="Chat dengan penjual">' + I.chat + '</button>';
     return '<header class="rgt-glow-head" data-cover>' +
-      '<div class="rgt-glow-bar"><span class="rgt-glow-logo">' + logo + '</span><span class="rgt-glow-brand">' + esc(s.name) + '</span>' +
-        '<button type="button" class="rgt-icon-btn rgt-glow-chat" data-open-chat aria-label="Chat dengan penjual">' + I.chat + '</button>' +
-        '<a class="rgt-icon-btn rgt-cart-btn rgt-glow-cart" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a></div>' +
-      '<h1 class="rgt-glow-hello">Halo, <em>Cantik</em></h1>' +
-      '<p class="rgt-glow-sub">' + (meta.length ? meta.join(' · ') + ' · ' : '') + 'Toko resmi ' + esc(s.name) + '</p>' +
+      '<div class="rgt-glow-bar"><span class="rgt-glow-logo">' + logo + '</span>' +
+        '<span class="rgt-glow-hi"><small>Hai, Cantik</small><b>' + esc(s.name) + '</b></span>' +
+        '<a class="rgt-icon-btn rgt-cart-btn rgt-glow-cart" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a>' +
+        spark + '</div>' +
       '<form class="rgt-search rgt-glow-search" data-search>' + I.search +
-        '<input type="search" name="q" aria-label="Cari produk di toko" placeholder="Cari serum, sunscreen…" value="' + esc(q || '') + '"></form>' +
+        '<input type="search" name="q" aria-label="Cari produk di toko" placeholder="Cari produk skincare…" value="' + esc(q || '') + '"></form>' +
       '</header>';
   }
 
-  // Menu bawah gaya glowra; tombol tengah menonjol (Kuis kulit bila ada rutinitas, selain itu Keranjang).
-  // Tanda menu aktif dipasang setelah render (syncGlowNav), supaya kerangka toko sama di semua tab.
+  // Menu bawah kaca yang melayang, 5 menu berlabel. Tanda menu aktif dipasang setelah render (syncGlowNav),
+  // supaya kerangka toko sama di semua tab.
   function glowNav() {
     var link = function (href, label, ico) { return '<a href="' + href + '">' + ico + '<span>' + label + '</span></a>'; };
-    var mid = routines.length ? ['#/kuis', 'Kuis kulit', I.spark] : ['#/keranjang', 'Keranjang', I.cart];
     return '<nav class="rgt-glow-nav" aria-label="Menu utama">' +
-      link('#/', 'Beranda', I.home) + link('#/produk', 'Produk', I.bag) +
-      '<a class="rgt-glow-nav-mid" href="' + mid[0] + '" aria-label="' + mid[1] + '">' + mid[2] + '</a>' +
-      (routines.length ? link('#/rutinitas', 'Rutinitas', I.sun) + link('#/keranjang', 'Keranjang', I.cart)
-        : link('#/kategori', 'Kategori', I.grid) + '<button type="button" data-open-chat>' + I.chat + '<span>Chat</span></button>') +
+      link('#/', 'Beranda', I.home) + link('#/produk', 'Produk', I.bag) + link('#/kategori', 'Kategori', I.cats) +
+      link('#/keranjang', 'Keranjang', I.cart) + '<button type="button" data-open-chat>' + I.chat + '<span>Chat</span></button>' +
       '</nav>';
   }
 
@@ -701,7 +700,7 @@
     var nav = app.querySelector('.rgt-glow-nav');
     if (!nav) return;
     var cur = '#/' + (p0 === 'cari' ? 'produk' : p0);
-    Array.prototype.forEach.call(nav.querySelectorAll('a:not(.rgt-glow-nav-mid)'), function (a) {
+    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
       var on = a.getAttribute('href') === cur || (cur === '#/' && a.getAttribute('href') === '#/');
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
