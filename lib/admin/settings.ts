@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
 import { putSetting } from "@/lib/settings";
-import type { StoreDef } from "@/lib/store/site";
+import { BRAND_IDS, type Brand, type StoreDef } from "@/lib/store/site";
 
 const text = z.string().nullish().transform((v) => v ?? "");
 
@@ -10,6 +10,8 @@ export const settingsSchema = z.object({
   store_name: z.string().trim().min(1, "Nama toko wajib diisi"),
   store_logo: text, store_cover: text, store_rating: text, store_followers: text, store_videos: text, store_stats: text,
   chat_url: text, live_url: text, live_video: text,
+  /** Live per brand (toko lebih dari satu brand): link Live + video .mp4. Kosong = pakai Live toko. */
+  live_brands: z.partialRecord(z.enum(BRAND_IDS as [Brand, ...Brand[]]), z.object({ url: text, video: text })),
   live_offline: z.enum(["hide", "video"]),
   live_source: z.enum(["video", "youtube"]),
   live_chat: z.enum(["web", "youtube", "off"]),

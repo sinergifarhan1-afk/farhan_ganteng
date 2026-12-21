@@ -55,6 +55,7 @@ export function toStoreProduct(p: ProductWithRelations, o: StoreProductOptions) 
       ...(v.stock !== null && v.stock !== undefined ? { stock: Number(v.stock) } : {}),
     })),
     categories: p.categories,
+    brand: p.brand || "reglow",
     date: Math.floor(time(p.created_at) / 1000),
     order: Number(p.sort_order),
     rank_terlaris: p.rank_terlaris === null || p.rank_terlaris === undefined ? null : Number(p.rank_terlaris),

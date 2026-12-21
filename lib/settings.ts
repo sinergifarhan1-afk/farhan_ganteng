@@ -12,7 +12,7 @@ type Defaults = typeof config.defaults;
  */
 export const STORE_KEYS = new Set<string>([
   "store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats",
-  "chat_url", "live_url", "live_video", "live_source", "yt_channel", "badge_all", "accent",
+  "chat_url", "live_url", "live_video", "live_brands", "live_source", "yt_channel", "badge_all", "accent",
   "banners", "trust_badges", "membership_enabled", "membership_title", "membership_text", "membership_url",
 ]);
 

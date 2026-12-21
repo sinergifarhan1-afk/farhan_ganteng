@@ -24,6 +24,8 @@ export interface ProductRow {
   rank_terlaris?: number | null;
   status: "publish" | "draft";
   created_at: string | Date;
+  /** Brand produk (kolom dari migrasi 20261217000005; lama = reglow). */
+  brand?: string | null;
 }
 
 export interface VariantRow {

@@ -118,3 +118,23 @@ test("ensureMultiStore menambah kolom yang belum ada dan aman diulang", async ()
   );
   expect(cols.map((r) => r.c).sort()).toEqual(["orders.store_id", "products.brand"]);
 });
+
+test("live per brand: hanya brand toko ini yang punya link, video lewat media", async () => {
+  await saveSettings(db, { live_brands: { amura: { url: "https://shp.ee/amura", video: "live/amura.mp4" }, reglow: { url: "", video: "x.mp4" } } }, cck);
+  const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
+  expect(c.store.live_brands).toEqual({ amura: { url: "https://shp.ee/amura", video: "https://cdn.test/live/amura.mp4" } });
+  // Pengaturan per toko: reglowindonesia.com tidak ikut mendapat Live Amura.
+  const r = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now });
+  expect(r.store.live_brands).toEqual({});
+});
+
+test("produk di payload membawa brand-nya", async () => {
+  await product({ name: "Serum Reglow" });
+  await product({ name: "Sabun Amura", brand: "amura" });
+  const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
+  expect(c.products.map((p) => p.brand)).toEqual(["reglow", "amura"]);
+});
+
+test("live_brands menolak brand yang tidak dikenal", async () => {
+  await expect(saveSettings(db, { live_brands: { purela: { url: "x", video: "" } } as never }, cck)).rejects.toThrow();
+});
