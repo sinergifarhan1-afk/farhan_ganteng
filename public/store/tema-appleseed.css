@@ -302,3 +302,15 @@ html[data-theme="appleseed"] .rgt-pd-media,
 html[data-theme="appleseed"] .rgt-pd-card,
 html[data-theme="appleseed"] .rgt-dblock,
 html[data-theme="appleseed"] .rgt-pd-sec { width: auto; max-width: none; box-sizing: border-box; }
+
+/* carousel banner dari admin (Pengaturan Toko > Banner); ukuran gambar yang disarankan 1200 x 600 (2:1) */
+html[data-theme="appleseed"] .rgt-carousel { position: relative; margin: 0 20px 6px; }
+html[data-theme="appleseed"] .rgt-carousel-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 26px; border: 1px solid var(--g-edge); background: var(--g-glass); box-shadow: var(--g-shadow); }
+html[data-theme="appleseed"] .rgt-carousel-track::-webkit-scrollbar { display: none; }
+html[data-theme="appleseed"] .rgt-carousel-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+html[data-theme="appleseed"] .rgt-carousel-slide img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+html[data-theme="appleseed"] .rgt-carousel-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+html[data-theme="appleseed"] .rgt-carousel-dots button { pointer-events: auto; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+html[data-theme="appleseed"] .rgt-carousel-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: width .2s, background .2s; }
+html[data-theme="appleseed"] .rgt-carousel-dots button.on::before { width: 20px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { html[data-theme="appleseed"] .rgt-carousel-track { scroll-behavior: auto; } }

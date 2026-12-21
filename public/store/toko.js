@@ -555,6 +555,15 @@
         '<span class="rgt-banner-cta">BELANJA SEKARANG ' + I.chev + '</span></div>' +
         '<div class="rgt-banner-art">' + showcase.map(function (p) { return '<img src="' + esc(img(p)) + '" alt="">'; }).join('') + '</div></a></div>';
     }
+    if (GLOW) {
+      // Tema appleseed: banner admin tampil sebagai carousel selebar layar (geser sendiri + titik penanda).
+      return '<div class="rgt-carousel"><div class="rgt-carousel-track">' + b.map(function (x) {
+        var pic = '<img src="' + esc(x.image) + '" alt="' + esc(x.title) + '" loading="lazy">';
+        return x.link ? '<a class="rgt-carousel-slide" href="' + esc(x.link) + '">' + pic + '</a>' : '<div class="rgt-carousel-slide">' + pic + '</div>';
+      }).join('') + '</div>' + (b.length > 1 ? '<div class="rgt-carousel-dots">' + b.map(function (x, i) {
+        return '<button type="button" data-slide="' + i + '" aria-label="Banner ' + (i + 1) + '"' + (i ? '' : ' class="on"') + '></button>';
+      }).join('') + '</div>' : '') + '</div>';
+    }
     return '<div class="rgt-banners' + (b.length > 1 ? ' is-multi' : '') + '">' + b.map(function (x) {
       var inner = '<img src="' + esc(x.image) + '" alt="' + esc(x.title) + '" loading="lazy">';
       return x.link ? '<a class="rgt-banner" href="' + esc(x.link) + '">' + inner + '</a>' : '<div class="rgt-banner">' + inner + '</div>';
@@ -2929,6 +2938,35 @@
     var q = f.q.value.trim();
     location.hash = q ? '#/cari/' + encodeURIComponent(q) : '#/produk';
   });
+
+  // Carousel banner (tema appleseed): titik mengikuti posisi geser, titik bisa diklik,
+  // dan pindah sendiri tiap 4,5 detik kecuali baru saja disentuh.
+  var carouselTouched = 0;
+  function carouselIndex(t) { return Math.round(t.scrollLeft / Math.max(1, t.clientWidth)); }
+  function carouselGo(t, i) { t.scrollTo({ left: i * t.clientWidth, behavior: 'smooth' }); }
+  app.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (!t.classList || !t.classList.contains('rgt-carousel-track')) return;
+    var dots = t.parentNode.querySelectorAll('.rgt-carousel-dots button'), k = carouselIndex(t);
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i === k);
+  }, true);
+  app.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('.rgt-carousel')) carouselTouched = Date.now();
+  }, true);
+  app.addEventListener('click', function (e) {
+    var d = e.target.closest && e.target.closest('.rgt-carousel-dots button');
+    if (!d) return;
+    carouselTouched = Date.now();
+    carouselGo(d.closest('.rgt-carousel').querySelector('.rgt-carousel-track'), +d.getAttribute('data-slide'));
+  });
+  setInterval(function () {
+    if (document.hidden || Date.now() - carouselTouched < 6000) return;
+    var tracks = app.querySelectorAll('.rgt-carousel-track');
+    for (var i = 0; i < tracks.length; i++) {
+      var t = tracks[i], n = t.children.length;
+      if (n > 1 && t.clientWidth) carouselGo(t, (carouselIndex(t) + 1) % n);
+    }
+  }, 4500);
 
   app.addEventListener('scroll', function (e) {
     var g = e.target;
