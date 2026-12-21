@@ -82,7 +82,7 @@ const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const rand6 = () => Array.from({ length: 6 }, () => ALPHA[randomInt(ALPHA.length)]).join("");
 
 /**
- * Kode order: <awalan>-yymmdd-XXXXXX (tanggal WIB). Awalan per toko (RGI reglowindonesia.com, CCK ceritacantikku.com),
+ * Kode order: <awalan>-yymmdd-XXXXXX (tanggal WIB). Awalan per toko (RGI reglowindonesia.com, CCK bydokshin.com),
  * beda dari RGL milik reglowofficial.com, karena semuanya memakai akun Midtrans yang sama.
  */
 export function newOrderCode(now: Date, rand: () => string = rand6, prefix = "RGI"): string {
