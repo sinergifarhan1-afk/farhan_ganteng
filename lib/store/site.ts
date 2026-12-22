@@ -19,14 +19,14 @@ export interface StoreDef {
   /** Awalan kode order, mis. RGI-261217-AB12CD. Harus beda per toko karena akun Midtrans sama. */
   orderPrefix: string;
   /** Gaya tampilan: "marketplace" (ala Shopee, oranye) "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam),
-   *  atau "space" (My Beauty Space: latar putih, kartu warna pastel, foto produk tanpa latar). */
+   *  atau "space" (My Beauty Space: hijau mint, kartu lembut, foto produk tanpa latar, scan wajah). */
   theme: StoreTheme;
 }
 
 export type StoreTheme = "marketplace" | "appleseed" | "space";
 
 /** Warna aksen bawaan per gaya tampilan, dipakai bila admin belum memilih warna sendiri. */
-export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", appleseed: "#15131C", space: "#141414" };
+export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", appleseed: "#15131C", space: "#4E6B4B" };
 
 export const DEFAULT_STORE_ID = "reglow";
 

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Pustaka pihak ketiga yang sudah diminify (pendeteksi wajah untuk Scan Wajah).
+    "public/store/scan/face-api.js",
   ]),
 ]);
 

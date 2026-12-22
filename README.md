@@ -70,6 +70,7 @@ Satu repo dan satu database Supabase dipakai beberapa toko. Tiap deploy memilih 
 - **Per toko:** brand yang tampil, identitas & tampilan (Pengaturan Toko di `/admin` domain itu), Meta Pixel, awalan kode order.
 - Produk punya kolom `brand` (dipilih di form produk dan saat impor Shopee). Impor file Amura hanya men-draft produk Amura.
 - Tampilan mybeautyspace.id ada di `public/store/tema-space.css` dan bagian "Tema space" di `public/store/toko.js`; foto produk tanpa latar diatur di `lib/store/cutouts.ts`.
+- Scan Wajah (`#/scan`, hanya mybeautyspace.id) ada di `public/store/scan/`. Analisis berjalan di HP pembeli; foto tidak dikirim ke server. Produk yang boleh direkomendasikan dan kecocokannya diatur di `lib/store/scan-products.ts`.
 - Daftar Order bisa disaring per toko.
 - Simpan di admin satu domain langsung memperbarui toko itu; toko lain menyusul dalam beberapa menit (cache).
 - Sesi Live (produk yang dipin dan komentar) masih dipakai bersama.
