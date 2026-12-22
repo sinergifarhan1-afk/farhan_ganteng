@@ -82,18 +82,22 @@ export async function orderInsights(db: Db, now: Date, o: { store?: string; rang
   };
 }
 
-/** ID item order ("shp-<shopee_id>[-varian]") → URL foto pertama produknya di katalog. */
+/**
+ * ID item order → URL foto pertama produknya di katalog.
+ * ID item = "shp-<shopee_variation_id>" (varian) atau products.rgc_id (produk tanpa varian).
+ */
 export async function itemImages(db: Db, ids: string[], mediaUrl: (p: string) => string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const sid = (id: string) => /^shp-(\d+)/.exec(id)?.[1];
-  const shopee = [...new Set(ids.map(sid).filter(Boolean))] as string[];
-  if (!shopee.length) return out;
-  const rows = await db.query<{ shopee_id: string; path: string | null }>(
-    `select p.shopee_id::text shopee_id, (select path from product_images i where i.product_id = p.id and path is not null order by position limit 1) path
-       from products p where p.shopee_id::text = any($1::text[])`, [shopee]).catch(() => []);
-  for (const id of ids) {
-    const path = rows.find((r) => r.shopee_id === sid(id))?.path;
-    if (path) out.set(id, mediaUrl(path));
-  }
+  const uniq = [...new Set(ids.filter(Boolean))];
+  if (!uniq.length) return out;
+  const rows = await db.query<{ item: string; path: string | null }>(
+    `with m as (
+       select p.rgc_id item, p.id product_id from products p where p.rgc_id = any($1::text[])
+       union
+       select 'shp-' || v.shopee_variation_id, v.product_id from product_variants v where 'shp-' || v.shopee_variation_id = any($1::text[])
+     )
+     select m.item, (select path from product_images i where i.product_id = m.product_id and path is not null order by position, id limit 1) path from m`,
+    [uniq]).catch(() => []);
+  for (const r of rows) if (r.path && !out.has(r.item)) out.set(r.item, mediaUrl(r.path));
   return out;
 }

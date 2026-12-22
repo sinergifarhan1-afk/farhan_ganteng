@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
-import { orderInsights } from "@/lib/admin/order-insights";
+import { itemImages, orderInsights } from "@/lib/admin/order-insights";
 
 let db: Db;
 let n = 0;
@@ -40,5 +40,16 @@ describe("panel ringkasan order", () => {
     const d = await orderInsights(db, NOW, { store: "", range: "7d" });
     expect(d.receipt.orders).toBe(1);
     expect(d.range).toBe("7d");
+  });
+});
+
+describe("foto item order", () => {
+  it("cocok lewat varian Shopee (shp-<variation_id>) dan rgc_id produk tanpa varian", async () => {
+    const [a] = await db.query<{ id: number }>("insert into products (shopee_id, slug, name, rgc_id) values ('900', 'a', 'A', null) returning id");
+    const [b] = await db.query<{ id: number }>("insert into products (shopee_id, slug, name, rgc_id) values ('901', 'b', 'B', 'shp-555') returning id");
+    await db.query("insert into product_variants (product_id, name, shopee_variation_id) values ($1, 'V', '777')", [a.id]);
+    await db.query("insert into product_images (product_id, path, position) values ($1, 'a/2.webp', 2), ($1, 'a/1.webp', 1), ($2, 'b/1.webp', 1)", [a.id, b.id]);
+    const m = await itemImages(db, ["shp-777", "shp-555", "shp-404"], (p) => `/m/${p}`);
+    expect(Object.fromEntries(m)).toEqual({ "shp-777": "/m/a/1.webp", "shp-555": "/m/b/1.webp" });
   });
 });
