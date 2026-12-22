@@ -5,6 +5,7 @@ import { db } from "@/lib/db/server";
 import { orderStats, queryOrders } from "@/lib/checkout/orders";
 import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
 import { adSource } from "@/lib/checkout/ad-source";
+import { adNamesForOrders, nameOr } from "@/lib/checkout/ad-names";
 import { StatusPill } from "@/components/admin/order-actions";
 import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
 
@@ -21,6 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const conn = db();
   const st = await orderStats(conn, new Date(), toko);
   const { total, rows } = await queryOrders(conn, { status, search: sp.q?.trim(), page, perPage: PER_PAGE, store: toko });
+  const names = await adNamesForOrders(conn, rows.map((r) => r.utm));
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const href = (o: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
@@ -77,7 +79,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td className="p-3"><StatusPill status={o.payment_status} /><div className="mt-1 text-xs text-zinc-500">{o.payment_type ? payLabel(o.payment_type) : ""}</div></td>
                 <td className="p-3">{o.courier_label}<div className="text-xs text-zinc-500">{o.resi || "-"}</div></td>
                 <td className="p-3">{o.shipping_status || "-"}</td>
-                <td className="max-w-[16rem] p-3 text-xs"><AdCell utm={o.utm} /></td>
+                <td className="max-w-[16rem] p-3 text-xs"><AdCell utm={o.utm} names={names} /></td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={10} className="p-6 text-center text-zinc-500">Belum ada order.</td></tr>}
@@ -95,15 +97,15 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   );
 }
 
-function AdCell({ utm }: { utm: Record<string, string> | null }) {
+function AdCell({ utm, names }: { utm: Record<string, string> | null; names: Map<string, string> }) {
   const ad = adSource(utm);
   if (!ad) return <span className="text-zinc-400">Organik / langsung</span>;
   return (
     <div className="space-y-0.5 break-all">
       <div className="font-medium">{ad.platform}</div>
-      <div><span className="text-zinc-500">C:</span> {ad.campaign}</div>
-      <div><span className="text-zinc-500">S:</span> {ad.adset}</div>
-      <div><span className="text-zinc-500">A:</span> {ad.ad}</div>
+      <div><span className="text-zinc-500">C:</span> {nameOr(names, ad.campaign)}</div>
+      <div><span className="text-zinc-500">S:</span> {nameOr(names, ad.adset)}</div>
+      <div><span className="text-zinc-500">A:</span> {nameOr(names, ad.ad)}</div>
     </div>
   );
 }
