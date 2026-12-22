@@ -22,3 +22,8 @@ body {
   .h1 { @apply mb-5 text-2xl font-bold; }
   .h2 { @apply mb-3 text-base font-semibold; }
 }
+
+/* Pratinjau order (popover): muncul halus, hormati reduced motion. */
+.qv:popover-open { animation: qv-in 160ms ease-out; }
+@keyframes qv-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .qv:popover-open { animation: none; } }
