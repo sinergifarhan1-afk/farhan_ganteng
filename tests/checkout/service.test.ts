@@ -295,6 +295,17 @@ describe("Meta CAPI dari alur order", () => {
     expect((await getOrderByCode(db, code))!.utm).toMatchObject({ rg_px: "hkm" });
   });
 
+  it("WhatsApp otomatis ke pembeli lewat n8n setelah COD dibuat", async () => {
+    const queue: (() => Promise<void>)[] = [];
+    const calls: string[] = [];
+    const capiFetch = (async (u: string) => { calls.push(u); return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
+    const d = deps({ defer: (fn) => { queue.push(fn); }, capiFetch, settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah", cod_enabled: true }, secrets: { ...secrets, waAccess: { url: "https://n8n.test/webhook/akses", secret: "S" } } });
+    const r = await placeOrder(d, body({ payment_method: "cod" }));
+    expect(r.status).toBe(200);
+    while (queue.length) await queue.shift()!();
+    expect(calls).toContain("https://n8n.test/webhook/akses");
+  });
+
   it("online: InitiateCheckout saat order, Purchase sekali walau notifikasi dobel", async () => {
     const { d, sent, flush } = metaDeps();
     const code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
