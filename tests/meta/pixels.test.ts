@@ -26,7 +26,7 @@ describe("Pixel Meta", () => {
     await savePixel(db, { key: "dua", pixel_id: "22222", token: "", test_code: "" });
     expect(await publicPixels(db)).toEqual([{ key: "bca", id: "11111" }, { key: "dua", id: "22222" }]);
     const admin = await pixelsForAdmin(db);
-    expect(admin).toEqual([{ key: "bca", pixel_id: "11111", test_code: "", token_hint: "9876" }, { key: "dua", pixel_id: "22222", test_code: "", token_hint: "" }]);
+    expect(admin).toEqual([{ key: "bca", pixel_id: "11111", test_code: "", token_hint: "9876", ad_account_id: "" }, { key: "dua", pixel_id: "22222", test_code: "", token_hint: "", ad_account_id: "" }]);
     expect(JSON.stringify(admin)).not.toContain("EAAsecret");
     await deletePixel(db, "dua");
     expect((await listPixels(db)).map((p) => p.key)).toEqual(["bca"]);

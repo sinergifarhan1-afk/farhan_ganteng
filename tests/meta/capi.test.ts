@@ -71,3 +71,20 @@ describe("event CAPI (sama dengan RGC_Meta)", () => {
     expect((await getOrder(db, order.id))!.log).toContain("Meta CAPI Purchase GAGAL ke Pixel bca: down");
   });
 });
+
+describe("Purchase ke Pixel akun iklan yang diklik", () => {
+  it("purchase_pixels membatasi Purchase saja, InitiateCheckout tetap ke Pixel order", async () => {
+    const urls: string[] = [];
+    const f = (async (url: string) => { urls.push(url); return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
+    const pixels = [
+      { key: "bca", pixel_id: "111", token: "A", test_code: "" },
+      { key: "hkm", pixel_id: "222", token: "B", test_code: "" },
+    ];
+    const o = { ...order, tracking: { pixels: ["bca", "hkm"], purchase_pixels: ["hkm"] } } as OrderRow;
+    await sendEvent({ db, fetch: f, now: () => new Date(), siteUrl: "x", pixels }, "Purchase", o);
+    expect(urls).toEqual(["https://graph.facebook.com/v21.0/222/events"]);
+    await sendEvent({ db, fetch: f, now: () => new Date(), siteUrl: "x", pixels }, "InitiateCheckout", o);
+    expect(urls.slice(1)).toEqual(["https://graph.facebook.com/v21.0/111/events", "https://graph.facebook.com/v21.0/222/events"]);
+  });
+});
+

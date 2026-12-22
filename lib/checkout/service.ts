@@ -21,6 +21,7 @@ import { sendEvent, type MetaEvent } from "@/lib/meta/capi";
 import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
 import { sendTiktokOrderEvent } from "@/lib/track/tiktok-order";
 import { safePixels, type Pixel } from "@/lib/meta/pixels";
+import { purchasePixelKeys } from "@/lib/meta/purchase-target";
 import { STORES, type StoreDef } from "@/lib/store/site";
 
 export interface CheckoutDeps {
@@ -154,7 +155,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   });
 
   const utm: Record<string, string> = {};
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "fbclid", "ttclid", "page"]) {
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "rg_px", "fbclid", "ttclid", "page"]) {
     const v = oneLine(input[k], 300);
     if (v) utm[k] = v;
   }
@@ -173,6 +174,8 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     ...(oneLine(input.ttclid, 300) ? { ttclid: oneLine(input.ttclid, 300) } : {}),
     ...(attempt ? { attempt } : {}),
   };
+  const purchasePixels = await purchasePixelKeys(d.db, d.pixels ?? [], utm, { now, fetchFn: d.capiFetch, site: d.site });
+  if (purchasePixels.length) Object.assign(tracking, { purchase_pixels: purchasePixels });
 
   // Bersihkan dulu pesanan kedaluwarsa (paling sering 5 menit sekali) supaya stoknya bisa dibeli lagi.
   try {
@@ -232,7 +235,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     await updateOrder(d.db, order.id, { payment_status: "cod", payment_type: "cod" });
     await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
     queueCapi(d, order.id, ["InitiateCheckout", "Purchase"]);
-    return ok({ cod: true, order_code: order.order_code, total: price.total });
+    return ok({ cod: true, order_code: order.order_code, total: price.total, pixels: orderPixelIds(d, order) });
   }
 
   // Transfer bank (VA): nomor VA dibuat langsung (Core API) dan ditampilkan di halaman pembayaran toko.
@@ -243,7 +246,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       await savePaymentInfo(d.db, order.id, va);
       queueCapi(d, order.id, ["InitiateCheckout"]);
         await addLog(d.db, order.id, `Order dibuat, menunggu transfer ${va.label} (VA ${va.number}).`, now);
-      return ok({ order_code: order.order_code, total: price.total, payment: va });
+      return ok({ order_code: order.order_code, total: price.total, payment: va, pixels: orderPixelIds(d, order) });
     } catch (e) {
       await addLog(d.db, order.id, `VA Core API gagal (${e instanceof Error ? e.message : "error"}), memakai Snap.`, now);
     }
@@ -261,7 +264,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   await updateOrder(d.db, order.id, { snap_token: snap.token });
   queueCapi(d, order.id, ["InitiateCheckout"]);
   await addLog(d.db, order.id, `Order dibuat, menunggu pembayaran${method ? ` (${PAY_METHODS[method].label})` : ""}.`, now);
-  return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total });
+  return ok({ order_code: order.order_code, token: snap.token, redirect_url: snap.redirect_url, total: price.total, pixels: orderPixelIds(d, order) });
 }
 
 export interface CartChange { id: string; type: "price" | "gone" | "stock"; price?: number; stock?: number; text: string }
@@ -344,9 +347,10 @@ export function payLabel(type: string): string {
   return PAY_METHODS[type]?.label ?? type.replace(/_/g, " ").toUpperCase();
 }
 
-/** ID Pixel order (kosong = semua Pixel, seperti RGC_Meta::select). */
+/** ID Pixel untuk Purchase di browser (akun iklan yang diklik bila dikenali; kosong = semua Pixel). */
 function orderPixelIds(d: CheckoutDeps, order: OrderRow): string[] {
-  const keys = ((order.tracking ?? {}) as { pixels?: string[] }).pixels ?? [];
+  const t = (order.tracking ?? {}) as { pixels?: string[]; purchase_pixels?: string[] };
+  const keys = t.purchase_pixels?.length ? t.purchase_pixels : (t.pixels ?? []);
   return (d.pixels ?? []).filter((p) => !keys.length || keys.includes(p.key)).map((p) => p.pixel_id);
 }
 

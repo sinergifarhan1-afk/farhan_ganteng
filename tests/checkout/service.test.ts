@@ -277,6 +277,24 @@ describe("Meta CAPI dari alur order", () => {
     expect((await orderStatus(d, code)).body.pixels).toEqual(["1304364997462204"]);
   });
 
+  it("Purchase hanya ke Pixel akun iklan yang diklik (rg_px di link iklan)", async () => {
+    const queue: (() => Promise<void>)[] = [];
+    const sent: string[] = [];
+    const capiFetch = (async (u: string, init: RequestInit) => {
+      sent.push(`${u.split("/")[4]}:${JSON.parse(String(new URLSearchParams(String(init.body)).get("data")))[0].event_name}`);
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const pixels = [{ key: "bca", pixel_id: "111", token: "A", test_code: "" }, { key: "hkm", pixel_id: "222", token: "B", test_code: "" }];
+    const d = deps({ pixels, defer: (fn) => { queue.push(fn); }, capiFetch });
+    const r = await placeOrder(d, body({ pixels: ["bca", "hkm"], rg_px: "hkm" }));
+    expect(r.body.pixels).toEqual(["222"]);
+    while (queue.length) await queue.shift()!();
+    expect(sent).toEqual(["111:InitiateCheckout", "222:InitiateCheckout", "222:Purchase"]);
+    const code = String(r.body.order_code);
+    expect((await orderStatus(d, code)).body.pixels).toEqual(["222"]);
+    expect((await getOrderByCode(db, code))!.utm).toMatchObject({ rg_px: "hkm" });
+  });
+
   it("online: InitiateCheckout saat order, Purchase sekali walau notifikasi dobel", async () => {
     const { d, sent, flush } = metaDeps();
     const code = String((await placeOrder(d, body({ payment_method: "gopay" }))).body.order_code);
