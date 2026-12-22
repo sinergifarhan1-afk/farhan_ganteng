@@ -148,14 +148,14 @@ test("mybeautyspace: tiga brand, awalan order sendiri, foto tanpa latar hanya di
   await product({ name: "Sabun Amura", brand: "amura" });
   await product({ name: "Losion Purela", brand: "purela" });
   const m = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: mbs });
-  expect(m.products.map((p) => p.brand)).toEqual(["reglow", "amura", "purela"]);
+  expect(m.products.map((p) => p.brand)).toEqual(["amura", "purela", "reglow"]); // urut ID
   expect(m.brands).toEqual([{ id: "reglow", name: "Reglow" }, { id: "amura", name: "Amura" }, { id: "purela", name: "Purela" }]);
-  expect(m.products[0]).toMatchObject({ cutout: "/store/produk/17.webp", tint: expect.stringMatching(/^#/) });
-  expect(m.products[1]).not.toHaveProperty("cutout");
+  expect(m.products[2]).toMatchObject({ cutout: "/store/produk/17.webp", tint: expect.stringMatching(/^#/) });
+  expect(m.products[0]).not.toHaveProperty("cutout");
   // Toko lain tidak berubah: tanpa foto khusus dan tanpa produk Purela.
   const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
-  expect(c.products.map((p) => p.brand)).toEqual(["reglow", "amura"]);
-  expect(c.products[0]).not.toHaveProperty("cutout");
+  expect(c.products.map((p) => p.brand)).toEqual(["amura", "reglow"]);
+  expect(c.products[1]).not.toHaveProperty("cutout");
   expect(newOrderCode(now, () => "ABC123", mbs.orderPrefix)).toBe("MBS-261217-ABC123");
 });
 
