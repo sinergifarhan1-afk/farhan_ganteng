@@ -44,7 +44,14 @@ test("kategori dihitung tanpa produk habis atau draft, kosong disembunyikan", as
     const id = await product(over);
     await db.query("insert into category_product values ($1, $2)", [c.id, id]);
   }
-  expect((await payload()).categories).toEqual([{ slug: "sunscreen", name: "Sunscreen", count: 1, image: "" }]);
+  expect((await payload()).categories).toEqual([{ slug: "sunscreen", name: "Sunscreen", count: 1, image: "", banner: "", home: false }]);
+});
+
+test("kategori membawa banner dan tanda tampil di beranda", async () => {
+  await db.query("insert into categories (slug, name, banner, home) values ('kgs', 'Korean Glass Skin', 'categories/kgs.png', true)");
+  const [c] = await db.query<{ id: number }>("select id from categories where slug = 'kgs'");
+  await db.query("insert into category_product values ($1, $2)", [c.id, await product()]);
+  expect((await payload()).categories).toEqual([{ slug: "kgs", name: "Korean Glass Skin", count: 1, image: "", banner: "https://cdn.test/categories/kgs.png", home: true }]);
 });
 
 test("payload memuat kunci yang dipakai toko.js", async () => {

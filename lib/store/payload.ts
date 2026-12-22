@@ -43,8 +43,9 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
   // Berurutan (bukan Promise.all): koneksi pooler dan PGlite lokal tidak suka query paralel di satu koneksi.
   const variants = await db.query<VariantRow & { product_id: number }>("select * from product_variants where product_id = any($1::bigint[])", [ids]);
   const images = await db.query<ImageRow & { product_id: number }>("select * from product_images where product_id = any($1::bigint[]) and path is not null", [ids]);
-  const cats = await db.query<{ product_id: number; id: number; slug: string; name: string; image: string | null; position: number }>(
-      "select cp.product_id, c.id, c.slug, c.name, c.image, c.position from category_product cp join categories c on c.id = cp.category_id where cp.product_id = any($1::bigint[]) order by c.position, c.id",
+  const cats = await db.query<{ product_id: number; id: number; slug: string; name: string; image: string | null; banner: string | null; home: boolean | null; position: number }>(
+      // banner dan home lewat to_jsonb: aman bila kolomnya belum ada di database
+      "select cp.product_id, c.id, c.slug, c.name, c.image, to_jsonb(c)->>'banner' banner, (to_jsonb(c)->>'home')::boolean home, c.position from category_product cp join categories c on c.id = cp.category_id where cp.product_id = any($1::bigint[]) order by c.position, c.id",
       [ids],
   );
   const group = <T extends { product_id: number }>(rows: T[]) => {
@@ -55,11 +56,11 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
   const vBy = group(variants), iBy = group(images), cBy = group(cats);
   const badgeAll = str(s.badge_all);
 
-  const categoryCount = new Map<number, { slug: string; name: string; count: number; image: string; position: number; id: number }>();
+  const categoryCount = new Map<number, { slug: string; name: string; count: number; image: string; banner: string; home: boolean; position: number; id: number }>();
   for (const c of cats) {
     const cur = categoryCount.get(Number(c.id));
     if (cur) cur.count++;
-    else categoryCount.set(Number(c.id), { slug: c.slug, name: plain(c.name), count: 1, image: media(c.image), position: c.position, id: Number(c.id) });
+    else categoryCount.set(Number(c.id), { slug: c.slug, name: plain(c.name), count: 1, image: media(c.image), banner: media(c.banner), home: c.home === true, position: c.position, id: Number(c.id) });
   }
 
   const today = jakartaDate(o.now);
@@ -158,7 +159,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     concerns: config.concerns,
     skin_types: config.skin_types,
     categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)
-      .map(({ slug, name, count, image }) => ({ slug, name, count, image })),
+      .map(({ slug, name, count, image, banner, home }) => ({ slug, name, count, image, banner, home })),
     products: products.map((p) => toStoreProduct(
       { ...p, variants: vBy.get(Number(p.id)) ?? [], images: iBy.get(Number(p.id)) ?? [], categories: (cBy.get(Number(p.id)) ?? []).map((c) => c.slug) },
       { badgeAll, now: o.now, mediaUrl: o.mediaUrl, baseUrl: o.baseUrl },
