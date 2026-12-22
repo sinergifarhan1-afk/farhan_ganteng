@@ -6,6 +6,7 @@ import { checkoutSecrets, type CheckoutSecrets } from "./config";
 export const SECRET_KEYS = [
   "MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY", "RAJAONGKIR_API_KEY",
   "LINCAH_API_TOKEN", "LINCAH_PARTNER_ID", "LINCAH_WEBHOOK_SECRET", "YOUTUBE_API_KEY",
+  "WA_ACCESS_WEBHOOK_URL", "WA_ACCESS_WEBHOOK_SECRET",
 ] as const;
 export type SecretKey = (typeof SECRET_KEYS)[number];
 export type StoredSecrets = Partial<Record<SecretKey, string>>;

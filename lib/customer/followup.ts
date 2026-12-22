@@ -12,7 +12,7 @@ export interface FollowupDeps { db: Db; siteUrl: string; storeName: string; site
 
 let colDone = false;
 /** Kolom penanda "sudah dihubungi" di orders (dibuat otomatis bila migrasi belum dijalankan). */
-async function ensureColumn(db: Db): Promise<void> {
+export async function ensureColumn(db: Db): Promise<void> {
   if (colDone) return;
   await db.query("alter table orders add column if not exists access_sent_at timestamptz");
   colDone = true;

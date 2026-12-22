@@ -134,6 +134,11 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
           <div className="grid gap-4 sm:grid-cols-2">
             {txt("admin_whatsapp", "WhatsApp admin", { hint: "Untuk tombol konfirmasi pembeli. mis. 6281234567890" })}
             {txt("thankyou_wa_text", "Teks pesan WhatsApp", { hint: "{kode} diganti nomor pesanan" })}
+            <div className="space-y-2 sm:col-span-2">
+              <h3 className="text-base font-semibold">WhatsApp otomatis ke pembeli</h3>
+              <p className="text-sm text-zinc-600">Setelah order COD dibuat atau order online lunas, situs memanggil n8n yang mengirim WhatsApp: terima kasih + link pantau pesanan di /akun (pelanggan baru juga mendapat link buat password). Sekali per order. Kosongkan untuk mematikan.</p>
+              <KeyFields keys={keys} names={["WA_ACCESS_WEBHOOK_URL", "WA_ACCESS_WEBHOOK_SECRET"]} />
+            </div>
           </div>
         )}
       </div>

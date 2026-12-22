@@ -22,6 +22,7 @@ import { safeTiktokPixels } from "@/lib/track/tiktok-pixels";
 import { sendTiktokOrderEvent } from "@/lib/track/tiktok-order";
 import { safePixels, type Pixel } from "@/lib/meta/pixels";
 import { purchasePixelKeys } from "@/lib/meta/purchase-target";
+import { sendAccessWebhook } from "@/lib/customer/auto-access";
 import { STORES, type StoreDef } from "@/lib/store/site";
 
 export interface CheckoutDeps {
@@ -47,6 +48,13 @@ export interface CheckoutDeps {
 }
 
 /** Jadwalkan event CAPI setelah respons; membaca order terbaru saat dikirim. */
+/** WhatsApp otomatis ke pembeli (terima kasih + link pantau pesanan) lewat n8n, sekali per order. */
+function queueAccess(d: CheckoutDeps, orderId: number): void {
+  const hook = d.secrets.waAccess;
+  if (!d.defer || !hook?.url || !hook.secret) return;
+  d.defer(async () => { await sendAccessWebhook({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, hook }, orderId); });
+}
+
 function queueCapi(d: CheckoutDeps, orderId: number, events: MetaEvent[]): void {
   if (!d.defer) return;
   d.defer(async () => {
@@ -235,6 +243,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     await updateOrder(d.db, order.id, { payment_status: "cod", payment_type: "cod" });
     await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
     queueCapi(d, order.id, ["InitiateCheckout", "Purchase"]);
+    queueAccess(d, order.id);
     return ok({ cod: true, order_code: order.order_code, total: price.total, pixels: orderPixelIds(d, order) });
   }
 
@@ -420,6 +429,7 @@ export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: st
     await addLog(d.db, order.id, `Pembayaran lunas (${paymentType}).`, now);
     if (await retakeStock(d.db, order.id, now)) d.onStockChange?.();
     queueCapi(d, order.id, ["Purchase"]);
+    queueAccess(d, order.id);
   }
   if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
 }
