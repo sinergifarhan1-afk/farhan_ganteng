@@ -15,7 +15,7 @@ export type Stage = (typeof STAGES)[number]["key"];
 export const isStage = (s: unknown): s is Stage => STAGES.some((x) => x.key === s);
 
 /** Tahap tiap baris event (SQL). Dipakai corong & daftar pengunjung. */
-const STAGE_SQL = `case
+export const STAGE_SQL = `case
   when event = 'Purchase' then 5
   when event = 'InitiateCheckout' then 4
   when event = 'PageView' and url ilike '%/checkout%' then 3
@@ -23,7 +23,7 @@ const STAGE_SQL = `case
   when event in ('ViewContent', 'ProductInterest', 'SelectVariant', 'ViewReviews') then 1
   else 0 end`;
 
-const SOURCE_SQL = `coalesce(nullif(utm->>'source', ''), nullif(substring(referrer from '^https?://([^/]+)'), ''), 'Langsung')`;
+export const SOURCE_SQL = `coalesce(nullif(utm->>'source', ''), nullif(substring(referrer from '^https?://([^/]+)'), ''), 'Langsung')`;
 
 const since = (days: number) => `now() - make_interval(days => ${Math.max(1, Math.min(365, Math.floor(days)))})`;
 const n = (v: unknown) => Number(v ?? 0);
