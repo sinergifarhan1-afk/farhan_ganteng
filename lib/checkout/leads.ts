@@ -115,7 +115,7 @@ export async function saveLead(
   const items: LeadItem[] = buildLines(products, input.items).map((l) => ({ id: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty }));
   const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
   const utm: Record<string, string> = {};
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "ttclid"]) {
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "rg_px", "fbclid", "ttclid"]) {
     const v = oneLine(input[k], 300);
     if (v) utm[k] = v;
   }

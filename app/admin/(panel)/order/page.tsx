@@ -4,8 +4,8 @@ import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { orderStats, queryOrders } from "@/lib/checkout/orders";
 import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
-import { adSource } from "@/lib/checkout/ad-source";
-import { accountLabel, accountOf, adInfoForOrders, nameOr, type AdInfo } from "@/lib/checkout/ad-names";
+import { adInfoForOrders } from "@/lib/checkout/ad-names";
+import { AdCell } from "@/components/admin/ad-cell";
 import { StatusPill } from "@/components/admin/order-actions";
 import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
 
@@ -97,17 +97,3 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   );
 }
 
-function AdCell({ utm, names }: { utm: Record<string, string> | null; names: Map<string, AdInfo> }) {
-  const ad = adSource(utm);
-  const acc = accountOf(names, utm);
-  if (!ad) return <span className="text-zinc-400">Organik / langsung</span>;
-  return (
-    <div className="space-y-0.5 break-all">
-      <div className="font-medium">{ad.platform}</div>
-      {acc && <div><span className="text-zinc-500">Akun:</span> {accountLabel(acc)}</div>}
-      <div><span className="text-zinc-500">C:</span> {nameOr(names, ad.campaign)}</div>
-      <div><span className="text-zinc-500">S:</span> {nameOr(names, ad.adset)}</div>
-      <div><span className="text-zinc-500">A:</span> {nameOr(names, ad.ad)}</div>
-    </div>
-  );
-}

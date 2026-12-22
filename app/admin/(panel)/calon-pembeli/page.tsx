@@ -5,6 +5,8 @@ import { db } from "@/lib/db/server";
 import { leadStats, queryLeads, waLink } from "@/lib/checkout/leads";
 import { rupiah, wibLabel } from "@/lib/checkout/service";
 import { LeadContactButton, LeadPill } from "@/components/admin/lead-actions";
+import { AdCell } from "@/components/admin/ad-cell";
+import { adInfoForOrders } from "@/lib/checkout/ad-names";
 
 const TABS: [string, string][] = [["open", "Belum beli"], ["contacted", "Sudah dihubungi"], ["ordered", "Jadi beli"], ["all", "Semua"]];
 const PER_PAGE = 30;
@@ -34,6 +36,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     );
   }
   const { total, rows } = res;
+  const names = await adInfoForOrders(conn, rows.map((r) => r.utm)).catch(() => new Map());
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const href = (o: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
@@ -74,7 +77,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr><th className="p-3">Terakhir diisi</th><th className="p-3">Nama / WhatsApp</th><th className="p-3">Alamat</th><th className="p-3">Produk</th><th className="p-3">Subtotal</th><th className="p-3">Status</th><th className="p-3"></th></tr>
+            <tr><th className="p-3">Terakhir diisi</th><th className="p-3">Nama / WhatsApp</th><th className="p-3">Alamat</th><th className="p-3">Produk</th><th className="p-3">Subtotal</th><th className="p-3">Sumber iklan</th><th className="p-3">Status</th><th className="p-3"></th></tr>
           </thead>
           <tbody>
             {rows.map((l) => (
@@ -93,15 +96,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <td className="max-w-xs p-3">{l.address || "-"}<div className="text-xs text-zinc-500">{l.district_label}</div>{l.note && <div className="text-xs text-zinc-500">Catatan: {l.note}</div>}</td>
                 <td className="max-w-xs p-3">{l.items.length ? l.items.map((it) => `${it.name} x${it.qty}`).join(", ") : "-"}</td>
                 <td className="p-3 whitespace-nowrap">{l.subtotal ? rupiah(l.subtotal) : "-"}</td>
+                <td className="min-w-48 max-w-xs p-3 text-xs"><AdCell utm={l.utm} names={names} /></td>
                 <td className="p-3">
                   <LeadPill status={l.status} />
                   {l.order_code && <div className="mt-1 text-xs text-zinc-500">{l.order_code}</div>}
-                  {l.utm.utm_source && <div className="mt-1 text-xs text-zinc-500">{[l.utm.utm_source, l.utm.utm_campaign].filter(Boolean).join(" / ")}</div>}
                 </td>
                 <td className="p-3">{l.status !== "ordered" && <LeadContactButton id={l.id} contacted={l.status === "contacted"} />}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="p-6 text-center text-zinc-500">Belum ada calon pembeli.</td></tr>}
+            {!rows.length && <tr><td colSpan={8} className="p-6 text-center text-zinc-500">Belum ada calon pembeli.</td></tr>}
           </tbody>
         </table>
       </div>
