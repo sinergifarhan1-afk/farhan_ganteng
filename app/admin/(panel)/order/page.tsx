@@ -11,6 +11,7 @@ import { itemImages, orderInsights, RANGES, type Range } from "@/lib/admin/order
 import { mediaUrl } from "@/lib/store/media";
 import { AdCell } from "@/components/admin/ad-cell";
 import { OrderInsightsPanel } from "@/components/admin/order-insights-panel";
+import { Avatar, Pic, shortDate, Thumbs } from "@/components/admin/mate";
 import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
 
 const TABS: [string, string][] = [["", "Semua"], ["paid", "Lunas"], ["cod", "COD"], ["pending", "Menunggu"], ["failed", "Gagal/Expired"]];
@@ -34,33 +35,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-const AVATAR = ["bg-rose-100 text-rose-700", "bg-sky-100 text-sky-700", "bg-amber-100 text-amber-800", "bg-emerald-100 text-emerald-700", "bg-violet-100 text-violet-700"];
-function Avatar({ name }: { name: string }) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const ini = ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
-  const c = AVATAR[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVATAR.length];
-  return <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${c}`}>{ini}</span>;
-}
-
-const shortDate = (d: Date) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(d));
 const isCod = (o: OrderRow) => o.payment_status === "cod" || o.payment_type === "cod";
-
-/** Foto produk dari katalog (URL Supabase publik), atau dua huruf nama bila tidak ada foto. */
-function Pic({ src, name, size, className }: { src?: string; name: string; size: number; className: string }) {
-  if (!src) return <span aria-hidden="true" className={`grid place-items-center text-[10px] font-medium text-zinc-500 ${className}`}>{name.slice(0, 2)}</span>;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={name} width={size} height={size} loading="lazy" className={`object-cover ${className}`} />;
-}
-
-function Thumbs({ o, imgs }: { o: OrderRow; imgs: Map<string, string> }) {
-  const shown = o.items.slice(0, 3);
-  return (
-    <div className="flex items-center" title={o.items.map((i) => `${i.name} x${i.qty}`).join(", ")}>
-      {shown.map((it, i) => <Pic key={i} src={imgs.get(it.id)} name={it.name} size={32} className="-ml-1.5 h-8 w-8 rounded-lg border-2 border-white bg-zinc-100 first:ml-0" />)}
-      {o.items.length > 3 && <span className="ml-1 text-xs text-zinc-500">+{o.items.length - 3}</span>}
-    </div>
-  );
-}
 
 /** Pratinjau cepat (popover bawaan browser, tanpa JS): pembeli, barang, total, sumber iklan. */
 function QuickView({ o, imgs, names }: { o: OrderRow; imgs: Map<string, string>; names: Map<string, AdInfo> }) {
@@ -199,7 +174,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-600">{isCod(o) ? "COD" : "Transfer"}</td>
                   <td className="px-3 py-3"><StatusBadge status={o.payment_status} />{o.resi && <div className="mt-1 text-[11px] text-zinc-500">Resi {o.resi}</div>}</td>
-                  <td className="px-3 py-3"><Thumbs o={o} imgs={imgs} /></td>
+                  <td className="px-3 py-3"><Thumbs items={o.items} imgs={imgs} /></td>
                   <td className="px-3 py-3 text-right font-medium whitespace-nowrap tabular-nums">{rupiah(o.total)}</td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-600">{shortDate(o.created_at)}</td>
                   <td className="px-3 py-3 text-xs"><Source utm={o.utm} names={names} /></td>
