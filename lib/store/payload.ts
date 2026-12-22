@@ -9,6 +9,7 @@ import { REVIEW_ORDER, reviewOut, type ReviewRow } from "./reviews";
 import { pinnedSlug } from "@/lib/live/youtube";
 import { BRANDS, STORES, type StoreDef } from "./site";
 import { cutoutOf } from "./cutouts";
+import { scanInfoOf } from "./scan-products";
 
 export interface PayloadOptions {
   baseUrl: string;
@@ -166,7 +167,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     products: products.map((p) => ({ ...toStoreProduct(
       { ...p, variants: vBy.get(Number(p.id)) ?? [], images: iBy.get(Number(p.id)) ?? [], categories: (cBy.get(Number(p.id)) ?? []).map((c) => c.slug) },
       { badgeAll, now: o.now, mediaUrl: o.mediaUrl, baseUrl: o.baseUrl },
-    ), ...(site.theme === "space" ? cutoutOf(p.id) : {}) })),
+    ), ...(site.theme === "space" ? { ...cutoutOf(p.id), ...scanInfoOf(p.id) } : {}) })),
     now: o.now.getTime(),
   };
 }

@@ -10,7 +10,7 @@
   // atau "space" (mybeautyspace.id).
   // GLOW = tata letak gaya aplikasi (kepala toko bersapaan, daftar produk, menu bawah melayang).
   var THEME = document.documentElement.getAttribute('data-theme');
-  // SPACE = turunan GLOW dengan kartu pastel, tab brand, dan halaman detail sendiri (lihat bagian "Tema space").
+  // SPACE = turunan GLOW dengan kartu, tab brand, halaman detail, dan scan wajah sendiri (lihat bagian "Tema space").
   var SPACE = THEME === 'space';
   var GLOW = THEME === 'appleseed' || SPACE;
 
@@ -329,8 +329,8 @@
         num_items: lines.reduce(function (n, l) { return n + l.qty; }, 0),
         value: lines.reduce(function (n, l) { return n + showPrice(bySlug[l.slug], l.variant) * l.qty; }, 0)
       });
-    } else if (p0 === 'kuis') {
-      // kuis: tidak dicatat sebagai katalog
+    } else if (p0 === 'kuis' || p0 === 'scan') {
+      // kuis & scan wajah: tidak dicatat sebagai katalog, hasilnya tidak pernah dikirim ke pelacak
     } else {
       var tab = TAB_NAMES[p0 || 'toko'] ? (p0 || 'toko') : 'toko';
       track('ViewCategory', { content_category: TAB_NAMES[tab], _tab: tab });
@@ -765,12 +765,13 @@
   var SP = {
     basket: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-1.6 8a2 2 0 0 1-2 1.6H7.6a2 2 0 0 1-2-1.6L4 10zM8 10l3-5.5M16 10l-3-5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     bottle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7.5 11a4 4 0 0 1 4-4h1a4 4 0 0 1 4 4v8.5A1.5 1.5 0 0 1 15 21H9a1.5 1.5 0 0 1-1.5-1.5zM7.5 13.5h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-    menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="8" cy="8" r="2.2"/><circle cx="16" cy="8" r="2.2"/><circle cx="8" cy="16" r="2.2"/><circle cx="16" cy="16" r="2.2"/></g></svg>'
+    drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 4.8 6 7.9 6 11a6 6 0 0 1-12 0c0-3.1 2-6.2 6-11z" fill="currentColor"/></svg>',
+    scan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V7.5A3.5 3.5 0 0 1 7.5 4H9M15 4h1.5A3.5 3.5 0 0 1 20 7.5V9M20 15v1.5a3.5 3.5 0 0 1-3.5 3.5H15M9 20H7.5A3.5 3.5 0 0 1 4 16.5V15M8 12h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    stars: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5c.6 4 2.5 5.900 6.5 6.5-4 .6-5.900 2.5-6.5 6.5-.6-4-2.5-5.900-6.5-6.5 4-.6 5.900-2.5 6.5-6.5zM6.5 3.5c.2 1.5 1 2.300 2.5 2.5-1.5.2-2.300 1-2.5 2.5C6.300 7 5.5 6.200 4 6c1.5-.2 2.300-1 2.5-2.5zM6 15.5c.2 1.5 1 2.300 2.5 2.5-1.5.2-2.300 1-2.5 2.5-.2-1.5-1-2.300-2.5-2.5 1.5-.2 2.300-1 2.5-2.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5h15l-5.8 7v6.5l-3.400-2V12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 20c.4-3.8 3-6 6.5-6s6.100 2.200 6.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
   };
-  // Warna kartu untuk produk tanpa foto khusus, tetap sama untuk produk yang sama.
-  var SP_TINTS = ['#E1F8B8', '#FFD9BC', '#DCCBFA', '#C9E5FC', '#F6D0CF', '#DDE4C6', '#F8E6AE'];
   var spaceBrand = '';
-  function tintOf(p) { return p.tint || SP_TINTS[(+p.id || 0) % SP_TINTS.length]; }
   function brandName(id) { var b = (D.brands || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : ''; }
   function ofBrand(list) { return spaceBrand ? list.filter(function (p) { return p.brand === spaceBrand; }) : list; }
   // Nama katalog Shopee sangat panjang: ambil bagian sebelum pemisah pertama dan buang nama brand di depan.
@@ -784,18 +785,19 @@
     return p.cutout ? '<img class="' + cls + ' is-cut" loading="lazy" src="' + esc(p.cutout) + '" alt="">'
       : '<img class="' + cls + '" loading="lazy" src="' + esc(img(p)) + '" alt="">';
   }
+  // Tombol keranjang berdiri di luar tautan kartu supaya bisa dipencet tanpa membuka halaman produk.
   function spaceCard(p, opts) {
     var price = showPrice(p, 0), strike = strikePrice(p, 0);
-    return '<a class="rgt-card sp-card' + (opts.big ? ' sp-card--big' : '') + (p.cutout ? '' : ' sp-card--photo') + '" style="background:' + tintOf(p) + '" href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '">' +
+    return '<div class="rgt-card sp-card' + (p.cutout ? '' : ' sp-card--photo') + (opts.tall ? ' sp-card--tall' : '') + '"><a href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '">' +
+      '<span class="sp-card-pic">' + spacePic(p, 'sp-pic') + '</span>' +
       '<span class="sp-card-name">' + esc(shortName(p)) + '</span>' +
       '<span class="sp-card-sub">' + (p.rating ? stars(p.rating) : '') + (p.sold ? (p.rating ? ' · ' : '') + shortNum(p.sold) + ' terjual' : '') + '</span>' +
-      '<span class="sp-card-pic">' + spacePic(p, 'sp-pic') + '</span>' +
-      '<span class="sp-card-bar"><span class="sp-card-price">' + (price > 0 ? '<b>' + rp(price) + '</b>' + (strike ? '<s>' + rp(strike) + '</s>' : '') : '<b>Segera</b>') + '</span>' +
-      '<span class="sp-round" aria-hidden="true">' + SP.basket + '</span></span></a>';
+      '<span class="sp-card-price">' + (price > 0 ? '<b>' + rp(price) + '</b>' + (strike ? '<s>' + rp(strike) + '</s>' : '') : '<b>Segera</b>') + '</span></a>' +
+      (price > 0 && p.stock !== 0 ? '<button type="button" class="sp-round" data-space-add="' + esc(p.slug) + '" aria-label="Masukkan ' + esc(shortName(p)) + ' ke keranjang">' + SP.basket + '</button>' : '') + '</div>';
   }
   function spaceRow(p) {
     var price = showPrice(p, 0), strike = strikePrice(p, 0);
-    return '<a class="sp-row" href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '"><span class="sp-row-pic" style="background:' + tintOf(p) + '">' + spacePic(p, 'sp-pic') + '</span>' +
+    return '<a class="sp-row" href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '"><span class="sp-row-pic">' + spacePic(p, 'sp-pic') + '</span>' +
       '<span class="sp-row-body"><b>' + esc(shortName(p)) + '</b><span class="sp-row-foot"><small>' + [p.rating ? stars(p.rating) : '', esc(brandName(p.brand))].filter(Boolean).join(' · ') + '</small>' +
       '<span class="sp-row-price">' + (strike ? '<s>' + rp(strike) + '</s>' : '') + '<strong>' + (price > 0 ? rp(price) : 'Segera') + '</strong></span></span></span>' + I.chev + '</a>';
   }
@@ -808,21 +810,31 @@
       return '<button type="button" data-space-brand="' + esc(b.id) + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : '') + '>' + esc(b.name) + '</button>';
     }).join('') + '</div>';
   }
+  // Pil di puncak beranda: skor scan terakhir di HP ini, atau ajakan scan bila belum pernah.
+  function skinPill() {
+    var last = (store.get('mbs_scan', null) || [])[0];
+    if (!last) return '<a class="sp-skin" href="#/scan"><span class="sp-skin-ico">' + SP.scan + '</span><span class="sp-skin-txt">Scan wajahmu<small>Lihat produk yang cocok</small></span><span class="sp-skin-go">Mulai</span></a>';
+    var word = last.total >= 75 ? 'Bagus' : last.total >= 50 ? 'Cukup' : 'Rawat';
+    return '<a class="sp-skin" href="#/scan"><span class="sp-skin-ico">' + SP.drop + '</span><span class="sp-skin-txt">Tampilan kulit<small>Scan ' + new Date(last.at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + '</small></span>' +
+      '<span class="sp-skin-num">' + last.total + '</span><span class="sp-skin-ring" style="--v:' + last.total + '">' + word + '</span></a>';
+  }
   function viewTokoSpace() {
-    var list = ofBrand(products), out = spaceBrandTabs();
-    if ((D.banners || []).length) out += '<div class="rgt-glow-banner">' + bannerHtml() + '</div>';
-    var best = list.slice().sort(byTerlaris);
-    // Kartu besar: produk terlaris yang sudah punya foto tanpa latar; selang-seling brand supaya semua brand terlihat.
-    var cut = best.filter(function (p) { return p.cutout; }), heroes = [];
-    while (cut.length && heroes.length < 6) {
-      var last = heroes.length ? heroes[heroes.length - 1].brand : '';
+    var list = ofBrand(products), best = list.slice().sort(byTerlaris);
+    var out = '<div class="sp-tools"><div class="sp-tools-l"><a href="#/produk" aria-label="Cari produk">' + I.search + '</a><a href="#/scan" aria-label="Scan wajah">' + SP.scan + '</a></div>' +
+      '<a class="sp-cart" href="#/keranjang">Keranjang<span class="rgt-cart-count sp-cart-n">0</span></a></div>' + spaceBrandTabs();
+    // Produk terlaris dengan foto tanpa latar tampil dulu, selang-seling brand supaya semua brand terlihat.
+    var cut = best.filter(function (p) { return p.cutout; }), top = [];
+    while (cut.length && top.length < 6) {
+      var last = top.length ? top[top.length - 1].brand : '';
       var next = cut.filter(function (p) { return p.brand !== last; })[0] || cut[0];
-      heroes.push(next); cut.splice(cut.indexOf(next), 1);
+      top.push(next); cut.splice(cut.indexOf(next), 1);
     }
-    if (!heroes.length) heroes = best.slice(0, 6);
-    out += '<div class="rgt-hscroll sp-heroes">' + heroes.map(function (p) { return spaceCard(p, { big: true }); }).join('') + '</div>';
+    if (!top.length) top = best.slice(0, 6);
+    var col = function (odd) { return '<div>' + top.filter(function (p, i) { return i % 2 === odd; }).map(function (p, i) { return spaceCard(p, { tall: i % 2 === (odd ? 0 : 1) }); }).join('') + '</div>'; };
+    out += '<div class="sp-stagger">' + col(0) + col(1) + '</div>';
     if ((D.vouchers || []).length) out += '<div class="rgt-hscroll rgt-vouchers">' + D.vouchers.map(function (v) { return voucherCard(v, true); }).join('') + '</div>';
-    var rows = best.filter(function (p) { return heroes.slice(0, 2).indexOf(p) === -1; }).slice(0, 5);
+    if ((D.banners || []).length) out += '<div class="rgt-glow-banner">' + bannerHtml() + '</div>';
+    var rows = best.filter(function (p) { return top.indexOf(p) === -1; }).slice(0, 5);
     if (rows.length) out += section('Paling laris', '#/produk?sort=terlaris', '<div class="sp-rows">' + rows.map(spaceRow).join('') + '</div>');
     var flash = list.filter(flashActive).sort(function (a, b) { return a.flash_end - b.flash_end; });
     if (flash.length) out += section('<span class="rgt-flash-title">' + I.bolt + 'Flash sale</span>' + timerHtml(flash[0].flash_end), '', hscroll(flash), 'rgt-flash');
@@ -837,28 +849,45 @@
       '<input type="search" name="q" aria-label="Cari produk di toko" placeholder="Cari produk" value="' + esc(q || '') + '"><button type="submit" class="sp-round" aria-label="Cari">' + I.search + '</button></form>';
     if (!p0) {
       var s = D.store, logo = s.logo ? '<img class="sp-logo" src="' + esc(s.logo) + '" alt="">' : '';
-      return '<header class="rgt-glow-head" data-cover><div class="sp-head">' + logo + '<span class="sp-hi"><small>Hai, Cantik!</small><b>' + esc(s.name) + '</b></span>' +
-        '<a class="sp-pillbtn" href="#/produk" aria-label="Cari produk">' + I.search + '</a></div></header>';
+      return '<header class="rgt-glow-head" data-cover><div class="sp-head">' + logo + '<span class="sp-hi"><b>Hai, Cantik</b><small>' + esc(s.name) + '</small></span>' +
+        '<button type="button" class="sp-pillbtn" data-open-chat aria-label="Chat penjual">' + I.chat + '</button><a class="sp-pillbtn" href="#/kategori" aria-label="Kategori">' + SP.filter + '</a></div>' +
+        skinPill() + '<h2 class="sp-title">Untuk kulitmu</h2></header>';
     }
     var title = { kategori: 'Kategori', rutinitas: 'Rutinitas', membership: 'Membership' }[p0] || 'Jelajahi produk';
-    return '<header class="rgt-glow-head" data-cover><div class="sp-head"><span class="sp-hi"><b>' + title + '</b></span>' +
-      '<button type="button" class="sp-pillbtn" data-back aria-label="Kembali">' + I.back + '</button></div>' + search + '</header>';
+    return '<header class="rgt-glow-head" data-cover><div class="sp-head sp-head--mid"><button type="button" class="sp-pillbtn" data-back aria-label="Kembali">' + I.back + '</button><span class="sp-hi"><b>' + title + '</b></span>' +
+      '<a class="sp-pillbtn" href="' + (p0 === 'kategori' ? '#/scan' : '#/kategori') + '" aria-label="' + (p0 === 'kategori' ? 'Scan wajah' : 'Kategori') + '">' + (p0 === 'kategori' ? SP.scan : SP.filter) + '</a></div>' + search + '</header>';
   }
   function spaceNav() {
-    var link = function (href, label, ico, extra) { return '<a href="' + href + '" aria-label="' + label + '">' + ico + (extra || '') + '</a>'; };
-    var item = function (href, label, ico) { return '<a href="' + href + '">' + ico + '<span>' + label + '</span></a>'; };
-    return '<div class="sp-nav"><div class="sp-menu" id="sp-menu" hidden>' + item('#/kategori', 'Kategori', I.cats) +
-        (routines.length ? item('#/kuis', 'Kuis kulit', I.spark) + item('#/rutinitas', 'Rutinitas', I.leaf) : '') +
-        (D.membership && D.membership.enabled ? item('#/membership', 'Membership', I.gift) : '') + item('/akun', 'Lacak pesanan', I.truck) + '</div>' +
-      '<nav class="rgt-glow-nav" aria-label="Menu utama"><span class="rgt-glow-ind" aria-hidden="true"></span>' +
-      link('#/', 'Beranda', I.home) + link('#/produk', 'Produk', SP.bottle) + link('#/keranjang', 'Keranjang', SP.basket, '<span class="rgt-cart-count"></span>') +
-      '<button type="button" data-open-chat aria-label="Chat penjual">' + I.chat + '</button></nav>' +
-      '<button type="button" class="sp-more" data-space-menu aria-expanded="false" aria-controls="sp-menu" aria-label="Menu lainnya">' + SP.menu + '</button></div>';
+    var link = function (href, label, ico, cls, extra) { return '<a href="' + href + '" aria-label="' + label + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + ico + (extra || '') + '</a>'; };
+    return '<div class="sp-nav"><nav class="rgt-glow-nav" aria-label="Menu utama"><span class="rgt-glow-ind" aria-hidden="true"></span>' +
+      link('#/', 'Beranda', I.home) + link('#/produk', 'Produk', SP.bottle) + link('#/scan', 'Scan wajah', SP.stars, 'sp-nav-scan') +
+      link('/akun', 'Akun dan pesanan', SP.user) + link('#/keranjang', 'Keranjang', SP.basket, '', '<span class="rgt-cart-count"></span>') + '</nav></div>';
   }
-  function toggleSpaceMenu(open) {
-    var m = app.querySelector('.sp-menu'), b = app.querySelector('[data-space-menu]');
-    if (!m || !b) return;
-    m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  /* Halaman #/scan: berkas scan.js dan model wajah baru dimuat saat dibuka. */
+  function viewScan() { return '<div class="sp-scan" data-scan><p class="sc-say sc-wait">Memuat pemindai…</p></div>'; }
+  var scanFile = null;
+  function syncScan(on) {
+    if (!on) { if (window.MBScan) window.MBScan.unmount(); return; }
+    scanFile = scanFile || new Promise(function (ok, no) {
+      var el = document.createElement('script'); el.src = '/store/scan/scan.js'; el.onload = ok; el.onerror = no; document.head.appendChild(el);
+    });
+    scanFile.then(function () {
+      var box = app.querySelector('[data-scan]');
+      if (box) window.MBScan.mount(box, {
+        products: products, name: shortName, icon: { back: I.back, scan: SP.scan },
+        pic: function (p) { return spacePic(p, 'sp-pic'); },
+        price: function (p) { return rp(showPrice(p, firstVariant(p))); },
+        back: function () { location.hash = '#/'; },
+        add: function (list) {
+          var n = list.filter(function (p) { return addToCart(p, firstVariant(p), 1) !== false; }).length;
+          if (n) toast(n > 1 ? n + ' produk dimasukkan ke Keranjang' : 'Dimasukkan ke Keranjang', true);
+        }
+      });
+    }).catch(function () {
+      scanFile = null;
+      var box = app.querySelector('[data-scan]');
+      if (box) box.innerHTML = '<p class="sc-say sc-wait">Pemindai gagal dimuat. Periksa koneksi, lalu buka lagi halaman ini. <a href="#/">Ke beranda</a></p>';
+    });
   }
   // Bagian atas halaman detail: judul besar, foto, dan pengatur jumlah.
   function spaceHero(p, imgs) {
@@ -896,7 +925,12 @@
   }
   function onSpaceClick(t) {
     if (t.hasAttribute('data-space-brand')) { spaceBrand = t.getAttribute('data-space-brand'); rerenderKeep(); return true; }
-    if (t.hasAttribute('data-space-menu')) { toggleSpaceMenu(t.getAttribute('aria-expanded') !== 'true'); return true; }
+    if (t.hasAttribute('data-space-add')) {
+      var ap = bySlug[t.getAttribute('data-space-add')];
+      if (ap && ap.variants && ap.variants.length) location.hash = '#/p/' + encodeURIComponent(ap.slug);
+      else if (ap && addToCart(ap, 0, 1) !== false) cartAdded(ap, 0, t);
+      return true;
+    }
     if (t.hasAttribute('data-space-peek')) {
       var hero = app.querySelector('.sp-hero');
       if (hero) window.scrollTo({ top: hero.getBoundingClientRect().bottom + window.pageYOffset - 70, behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -904,11 +938,6 @@
     }
     return false;
   }
-  if (SPACE) {
-    document.addEventListener('click', function (e) { if (!e.target.closest('[data-space-menu]')) toggleSpaceMenu(false); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleSpaceMenu(false); });
-  }
-
   function storeView(tab, body, q) {
     if (GLOW) {
       return '<div class="rgt-store rgt-store--glow">' + '<div class="rgt-fixedbar" aria-hidden="true">' + header({ q: q }) + '</div>' +
@@ -2663,6 +2692,9 @@
       if (!r.parts[1] && lastRoute !== 'kuis') quiz = { i: 0, a: {} };
       html = r.parts[1] === 'hasil' ? viewQuizResult() : viewQuiz();
       isStore = false;
+    } else if (p0 === 'scan' && SPACE) {
+      html = viewScan();
+      isStore = false;
     } else if (p0 === 'keranjang') {
       if (lastRoute !== 'keranjang') { cartEdit = false; cartSum = false; }
       html = viewCart();
@@ -2716,9 +2748,10 @@
     // Pop-up LIVE hanya di halaman toko, supaya tidak menutupi tombol di detail, kuis & keranjang.
     // Pop-up LIVE tidak menutupi keranjang dan halaman Penilaian & Ulasan (seperti Shopee).
     applyLiveBrand(pageBrand(p0, r.parts));
-    setLiveShown(p0 !== 'keranjang' && !(p0 === 'p' && r.parts[2] === 'ulasan'));
+    setLiveShown(p0 !== 'keranjang' && p0 !== 'scan' && !(p0 === 'p' && r.parts[2] === 'ulasan'));
     updateCartBadge();
     syncGlowNav(p0);
+    if (SPACE) syncScan(p0 === 'scan');
 
     if (!isStore) {
       var anchor = null;
@@ -3459,6 +3492,6 @@
   });
 
   render();
-  liveShown = (function (pr) { return pr.parts[0] !== 'keranjang' && !(pr.parts[0] === 'p' && pr.parts[2] === 'ulasan'); })(parseRoute());
+  liveShown = (function (pr) { return pr.parts[0] !== 'keranjang' && pr.parts[0] !== 'scan' && !(pr.parts[0] === 'p' && pr.parts[2] === 'ulasan'); })(parseRoute());
   startLive();
 })();

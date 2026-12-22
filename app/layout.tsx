@@ -10,7 +10,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="id" data-theme={site.theme}>
-      <body style={{ margin: 0, background: appleseed ? "#D9D3FA" : space ? "#fff" : "#f5f5f5" }}>
+      <body style={{ margin: 0, background: appleseed ? "#D9D3FA" : space ? "#E1F0E0" : "#f5f5f5" }}>
         {appleseed && (
           <>
             <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {space && (
           <>
             <link rel="preconnect" href="https://fonts.googleapis.com" />
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" precedence="default" />
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" precedence="default" />
             <link rel="stylesheet" href="/store/tema-space.css" precedence="default" />
           </>
         )}
