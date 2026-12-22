@@ -3,7 +3,7 @@
  * Produk, harga, voucher, dan kunci checkout dipakai bersama; yang beda per toko: brand yang tampil,
  * identitas toko (pengaturan per toko), Meta Pixel, dan awalan kode order.
  */
-export const BRANDS = { reglow: "Reglow", amura: "Amura" } as const;
+export const BRANDS = { reglow: "Reglow", amura: "Amura", purela: "Purela" } as const;
 export type Brand = keyof typeof BRANDS;
 export const BRAND_IDS = Object.keys(BRANDS) as Brand[];
 export const isBrand = (v: unknown): v is Brand => typeof v === "string" && v in BRANDS;
@@ -18,14 +18,15 @@ export interface StoreDef {
   brands: Brand[];
   /** Awalan kode order, mis. RGI-261217-AB12CD. Harus beda per toko karena akun Midtrans sama. */
   orderPrefix: string;
-  /** Gaya tampilan: "marketplace" (ala Shopee, oranye) atau "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam). */
+  /** Gaya tampilan: "marketplace" (ala Shopee, oranye) "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam),
+   *  atau "space" (My Beauty Space: latar putih, kartu warna pastel, foto produk tanpa latar). */
   theme: StoreTheme;
 }
 
-export type StoreTheme = "marketplace" | "appleseed";
+export type StoreTheme = "marketplace" | "appleseed" | "space";
 
 /** Warna aksen bawaan per gaya tampilan, dipakai bila admin belum memilih warna sendiri. */
-export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", appleseed: "#15131C" };
+export const THEME_ACCENT: Record<StoreTheme, string> = { marketplace: "#ee4d2d", appleseed: "#15131C", space: "#141414" };
 
 export const DEFAULT_STORE_ID = "reglow";
 
@@ -37,6 +38,10 @@ export const STORES: Record<string, StoreDef> = {
   ceritacantikku: {
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
     brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed",
+  },
+  mybeautyspace: {
+    id: "mybeautyspace", label: "mybeautyspace.id", title: "My Beauty Space", description: "Toko resmi Reglow, Amura, dan Purela: 100% original, terdaftar BPOM.",
+    brands: ["reglow", "amura", "purela"], orderPrefix: "MBS", theme: "space",
   },
 };
 

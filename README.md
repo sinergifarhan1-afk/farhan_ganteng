@@ -62,12 +62,14 @@ Satu repo dan satu database Supabase dipakai beberapa toko. Tiap deploy memilih 
 |---|---|---|---|
 | `reglow` (default) | reglowindonesia.com | Reglow | `RGI` |
 | `ceritacantikku` | bydokshin.com (ceritacantikku.com redirect ke sini) | Reglow + Amura | `CCK` |
+| `mybeautyspace` | mybeautyspace.id | Reglow + Amura + Purela | `MBS` |
 
 `SITE_URL` tiap project Vercel harus sama dengan domain utamanya (project ceritacantikku: `https://bydokshin.com`), karena dipakai untuk URL notifikasi Midtrans dan halaman terima kasih.
 
 - **Dipakai bersama:** produk, harga, voucher, berat default, moderasi komentar, kunci checkout, akun admin.
 - **Per toko:** brand yang tampil, identitas & tampilan (Pengaturan Toko di `/admin` domain itu), Meta Pixel, awalan kode order.
 - Produk punya kolom `brand` (dipilih di form produk dan saat impor Shopee). Impor file Amura hanya men-draft produk Amura.
+- Tampilan mybeautyspace.id ada di `public/store/tema-space.css` dan bagian "Tema space" di `public/store/toko.js`; foto produk tanpa latar diatur di `lib/store/cutouts.ts`.
 - Daftar Order bisa disaring per toko.
 - Simpan di admin satu domain langsung memperbarui toko itu; toko lain menyusul dalam beberapa menit (cache).
 - Sesi Live (produk yang dipin dan komentar) masih dipakai bersama.

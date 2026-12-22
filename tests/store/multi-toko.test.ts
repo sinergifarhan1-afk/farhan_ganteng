@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
@@ -10,6 +12,7 @@ import { listPixels, savePixel } from "@/lib/meta/pixels";
 import { importCatalog } from "@/lib/catalog/importer";
 import { buildCatalog } from "@/lib/catalog/builder";
 import { ensureMultiStore } from "@/lib/store/schema";
+import { CUTOUT_IDS } from "@/lib/store/cutouts";
 import { STORES, currentStore, storeById } from "@/lib/store/site";
 import { shopeeFiles } from "../catalog/fixtures";
 
@@ -136,5 +139,28 @@ test("produk di payload membawa brand-nya", async () => {
 });
 
 test("live_brands menolak brand yang tidak dikenal", async () => {
-  await expect(saveSettings(db, { live_brands: { purela: { url: "x", video: "" } } as never }, cck)).rejects.toThrow();
+  await expect(saveSettings(db, { live_brands: { tidakada: { url: "x", video: "" } } as never }, cck)).rejects.toThrow();
+});
+
+test("mybeautyspace: tiga brand, awalan order sendiri, foto tanpa latar hanya di toko ini", async () => {
+  const mbs = STORES.mybeautyspace;
+  await db.query("insert into products (id, slug, name, price, stock, status) overriding system value values (17, 'sunscreen', 'Sunscreen Reglow', 99000, 5, 'publish')");
+  await product({ name: "Sabun Amura", brand: "amura" });
+  await product({ name: "Losion Purela", brand: "purela" });
+  const m = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: mbs });
+  expect(m.products.map((p) => p.brand)).toEqual(["reglow", "amura", "purela"]);
+  expect(m.brands).toEqual([{ id: "reglow", name: "Reglow" }, { id: "amura", name: "Amura" }, { id: "purela", name: "Purela" }]);
+  expect(m.products[0]).toMatchObject({ cutout: "/store/produk/17.webp", tint: expect.stringMatching(/^#/) });
+  expect(m.products[1]).not.toHaveProperty("cutout");
+  // Toko lain tidak berubah: tanpa foto khusus dan tanpa produk Purela.
+  const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
+  expect(c.products.map((p) => p.brand)).toEqual(["reglow", "amura"]);
+  expect(c.products[0]).not.toHaveProperty("cutout");
+  expect(newOrderCode(now, () => "ABC123", mbs.orderPrefix)).toBe("MBS-261217-ABC123");
+});
+
+test("awalan order tiap toko berbeda dan setiap foto tanpa latar punya berkasnya", () => {
+  const prefixes = Object.values(STORES).map((s) => s.orderPrefix);
+  expect(new Set(prefixes).size).toBe(prefixes.length);
+  for (const id of CUTOUT_IDS) expect(existsSync(path.resolve(__dirname, `../../public/store/produk/${id}.webp`))).toBe(true);
 });
