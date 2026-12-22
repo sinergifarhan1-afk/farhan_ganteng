@@ -782,13 +782,12 @@
     return n.length >= 4 ? n : full;
   }
   function spacePic(p, cls) {
-    return p.cutout ? '<img class="' + cls + ' is-cut" loading="lazy" src="' + esc(p.cutout) + '" alt="">'
-      : '<img class="' + cls + '" loading="lazy" src="' + esc(img(p)) + '" alt="">';
+    return '<img class="' + cls + '" loading="lazy" src="' + esc(img(p)) + '" alt="">';
   }
   // Tombol keranjang berdiri di luar tautan kartu supaya bisa dipencet tanpa membuka halaman produk.
-  function spaceCard(p, opts) {
+  function spaceCard(p) {
     var price = showPrice(p, 0), strike = strikePrice(p, 0);
-    return '<div class="rgt-card sp-card' + (p.cutout ? '' : ' sp-card--photo') + (opts.tall ? ' sp-card--tall' : '') + '"><a href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '">' +
+    return '<div class="rgt-card sp-card"><a href="#/p/' + encodeURIComponent(p.slug) + '" aria-label="' + esc(p.name) + '">' +
       '<span class="sp-card-pic">' + spacePic(p, 'sp-pic') + '</span>' +
       '<span class="sp-card-name">' + esc(shortName(p)) + '</span>' +
       '<span class="sp-card-sub">' + (p.rating ? stars(p.rating) : '') + (p.sold ? (p.rating ? ' · ' : '') + shortNum(p.sold) + ' terjual' : '') + '</span>' +
@@ -822,15 +821,14 @@
     var list = ofBrand(products), best = list.slice().sort(byTerlaris);
     var out = '<div class="sp-tools"><div class="sp-tools-l"><a href="#/produk" aria-label="Cari produk">' + I.search + '</a><a href="#/scan" aria-label="Scan wajah">' + SP.scan + '</a></div>' +
       '<a class="sp-cart" href="#/keranjang">Keranjang<span class="rgt-cart-count sp-cart-n">0</span></a></div>' + spaceBrandTabs();
-    // Produk terlaris dengan foto tanpa latar tampil dulu, selang-seling brand supaya semua brand terlihat.
-    var cut = best.filter(function (p) { return p.cutout; }), top = [];
+    // Enam produk terlaris tampil dulu, selang-seling brand supaya semua brand terlihat.
+    var cut = best.slice(), top = [];
     while (cut.length && top.length < 6) {
       var last = top.length ? top[top.length - 1].brand : '';
       var next = cut.filter(function (p) { return p.brand !== last; })[0] || cut[0];
       top.push(next); cut.splice(cut.indexOf(next), 1);
     }
-    if (!top.length) top = best.slice(0, 6);
-    var col = function (odd) { return '<div>' + top.filter(function (p, i) { return i % 2 === odd; }).map(function (p, i) { return spaceCard(p, { tall: i % 2 === (odd ? 0 : 1) }); }).join('') + '</div>'; };
+    var col = function (odd) { return '<div>' + top.filter(function (p, i) { return i % 2 === odd; }).map(spaceCard).join('') + '</div>'; };
     out += '<div class="sp-stagger">' + col(0) + col(1) + '</div>';
     if ((D.vouchers || []).length) out += '<div class="rgt-hscroll rgt-vouchers">' + D.vouchers.map(function (v) { return voucherCard(v, true); }).join('') + '</div>';
     if ((D.banners || []).length) out += '<div class="rgt-glow-banner">' + bannerHtml() + '</div>';
@@ -892,8 +890,7 @@
   // Bagian atas halaman detail: judul besar, foto, dan pengatur jumlah.
   function spaceHero(p, imgs) {
     var vol = (p.name.match(/\b(\d+(?:[.,]\d+)?)\s?(ml|gr|g)\b/i) || [])[0];
-    var slides = (p.cutout ? ['<img class="is-cut" src="' + esc(p.cutout) + '" alt="' + esc(p.name) + '">'] : [])
-      .concat(imgs.map(function (src) { return '<img src="' + esc(src) + '" alt="' + esc(p.name) + '" loading="lazy">'; }));
+    var slides = imgs.map(function (src) { return '<img src="' + esc(src) + '" alt="' + esc(p.name) + '" loading="lazy">'; });
     return '<div class="sp-hero"><div class="sp-hero-title"><h2>' + esc(shortName(p)) + '</h2><p>' + esc([brandName(p.brand), vol].filter(Boolean).join(' · ')) + '</p></div>' +
       '<div class="rgt-pd-media"><div class="rgt-gallery">' + slides.join('') + '</div>' + (slides.length > 1 ? '<div class="rgt-gallery-count">1/' + slides.length + '</div>' : '') + '</div>' +
       '<div class="sp-qty" data-qtykey="d"><button type="button" data-qty="-1" aria-label="Kurangi jumlah">−</button><span aria-live="polite">' + detailState.qty + '</span>' +

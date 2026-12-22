@@ -19,7 +19,7 @@ export interface StoreDef {
   /** Awalan kode order, mis. RGI-261217-AB12CD. Harus beda per toko karena akun Midtrans sama. */
   orderPrefix: string;
   /** Gaya tampilan: "marketplace" (ala Shopee, oranye) "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam),
-   *  atau "space" (My Beauty Space: hijau mint, kartu lembut, foto produk tanpa latar, scan wajah). */
+   *  atau "space" (My Beauty Space: hijau mint, kartu lembut, scan wajah). */
   theme: StoreTheme;
 }
 

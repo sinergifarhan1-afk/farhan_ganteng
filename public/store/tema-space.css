@@ -1,6 +1,6 @@
 /*
  * Tema "space" untuk toko yang di lib/store/site.ts memakai theme: "space" (mybeautyspace.id).
- * Hijau mint: latar mint, kartu hijau lembut dengan foto produk tanpa latar, tombol hijau tua, dan halaman Scan Wajah.
+ * Hijau mint: latar mint, kartu hijau lembut dengan cover produk dari katalog, tombol hijau tua, dan halaman Scan Wajah.
  * Berdiri sendiri: mengubah file ini tidak mengubah bydokshin.com atau reglowindonesia.com.
  * Ganti warna dan font lewat variabel di blok pertama. Aturan khas tema ini ada di bagian "My Beauty Space" di bawah.
  */
@@ -388,7 +388,6 @@ html[data-theme="space"] .sp-row { display: flex; align-items: center; gap: 14px
 html[data-theme="space"] .sp-row > svg { flex: none; width: 18px; height: 18px; }
 html[data-theme="space"] .sp-row-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; border-radius: 16px; overflow: hidden; }
 html[data-theme="space"] .sp-row-pic .sp-pic { width: 100%; height: 100%; object-fit: cover; }
-html[data-theme="space"] .sp-row-pic .sp-pic.is-cut { width: 60px; height: 64px; object-fit: contain; }
 html[data-theme="space"] .sp-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 html[data-theme="space"] .sp-row-body > b { font-size: 15px; line-height: 1.25; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 html[data-theme="space"] .sp-row-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
@@ -408,7 +407,6 @@ html[data-theme="space"] .sp-hero-title p { margin: 8px 0 0; font-size: 15px; co
 html[data-theme="space"] .sp-hero .rgt-pd-media { flex: 1; min-height: 300px; margin: 12px 0 4px; border-radius: 0; background: none; box-shadow: none; display: flex; }
 html[data-theme="space"] .sp-hero .rgt-gallery { flex: 1; align-items: center; }
 html[data-theme="space"] .sp-hero .rgt-gallery img { box-sizing: border-box; width: 100%; height: min(46vh, 420px); aspect-ratio: auto; padding: 0 20px; object-fit: contain; }
-html[data-theme="space"] .sp-hero .rgt-gallery img.is-cut { filter: drop-shadow(0 22px 18px rgba(50, 80, 48, .28)); }
 html[data-theme="space"] .sp-qty { position: relative; display: flex; align-items: center; justify-content: space-between; height: 112px; }
 html[data-theme="space"] .sp-qty span { font-size: 34px; font-weight: 500; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 html[data-theme="space"] .sp-qty button { width: 66px; height: 112px; padding: 0; border: 0; color: var(--g-ink); font-size: 26px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 66 130' preserveAspectRatio='none'%3E%3Cpath d='M0 0C6 26 66 28 66 65S6 104 0 130z' fill='%23F0FAEF'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
@@ -445,7 +443,6 @@ html[data-theme="space"] .rgt-livepop:not(.rgt-livepop--yt) { width: 78px; top: 
 html[data-theme="space"] .rgt-livepop:not(.rgt-livepop--yt) .rgt-livepop-cta { padding: 4px 0; font-size: 11px; }
 html[data-theme="space"] .rgt-app .rgt-pd-special, html[data-theme="space"] .rgt-app .rgt-pd-vbar { width: calc(100% - 32px); }
 html[data-theme="space"] .rgt-pd-card .rgt-hscroll { padding: 0 0 4px; }
-html[data-theme="space"] .sp-hero .rgt-gallery img.is-cut { padding: 4px 20px 34px; }
 
 /* keranjang */
 html[data-theme="space"] .rgt-ck { background: var(--g-page); font-family: var(--g-font); }
@@ -495,13 +492,8 @@ html[data-theme="space"] .sp-stagger { display: grid; grid-template-columns: rep
 html[data-theme="space"] .sp-stagger > div { display: grid; gap: 8px; }
 html[data-theme="space"] .sp-card { position: relative; min-width: 0; height: auto; padding: 0; border: 0; border-radius: 22px; background: var(--g-card); box-shadow: none; overflow: hidden; }
 html[data-theme="space"] .sp-card > a { display: flex; flex-direction: column; min-height: 254px; padding: 12px 12px 14px; box-sizing: border-box; color: var(--g-ink); }
-html[data-theme="space"] .sp-card--tall > a { min-height: 290px; }
 html[data-theme="space"] .sp-card-pic { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 138px; margin-bottom: 10px; }
 html[data-theme="space"] .sp-pic { max-width: 100%; object-fit: contain; }
-html[data-theme="space"] .sp-card .sp-pic.is-cut { width: 80%; height: 138px; filter: drop-shadow(0 12px 9px rgba(50, 80, 48, .25)); }
-html[data-theme="space"] .sp-card--tall .sp-pic.is-cut { height: 172px; }
-html[data-theme="space"] .sp-card--photo .sp-card-pic { align-items: stretch; }
-html[data-theme="space"] .sp-card--photo .sp-pic { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 14px; }
 html[data-theme="space"] .sp-card-name { font-size: 14px; line-height: 1.3; color: #3C483B; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 html[data-theme="space"] .sp-card-sub { padding-top: 2px; font-size: 11.5px; color: #445043; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-theme="space"] .sp-card .rgt-star { color: #7A5200; }
@@ -576,7 +568,7 @@ html[data-theme="space"] .sc-item { position: relative; flex: 0 0 128px; }
 html[data-theme="space"] .sc-item a { display: flex; flex-direction: column; gap: 2px; color: var(--g-ink); }
 html[data-theme="space"] .sc-pic { display: flex; align-items: center; justify-content: center; height: 128px; margin-bottom: 14px; padding: 12px; box-sizing: border-box; border-radius: 20px; background: var(--g-soft); overflow: hidden; }
 html[data-theme="space"] .sc-pic .sp-pic { max-height: 100%; }
-html[data-theme="space"] .sc-pic .sp-pic:not(.is-cut) { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+html[data-theme="space"] .sc-pic .sp-pic { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
 html[data-theme="space"] .sc-item small { font-size: 12px; color: var(--g-muted); }
 html[data-theme="space"] .sc-item b { font-size: 13.5px; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 html[data-theme="space"] .sc-item em { font-style: normal; font-size: 14px; }
@@ -587,3 +579,9 @@ html[data-theme="space"] .sc-foot { display: flex; flex-direction: column; align
 html[data-theme="space"] .sp-scan button:focus-visible, html[data-theme="space"] .sp-card a:focus-visible, html[data-theme="space"] .sp-round:focus-visible, html[data-theme="space"] .sp-skin:focus-visible, html[data-theme="space"] .sp-tools a:focus-visible, html[data-theme="space"] .sp-pillbtn:focus-visible { outline: 2px solid var(--g-ink); outline-offset: 2px; }
 html[data-theme="space"] .rgt-app .sp-cart .sp-cart-n { display: flex !important; }
 html[data-theme="space"] .rgt-grid .sp-card > a { height: 100%; }
+html[data-theme="space"] .sp-card > a { min-height: 0; padding: 6px 6px 14px; }
+html[data-theme="space"] .sp-card-pic { flex: none; min-height: 0; }
+html[data-theme="space"] .sp-card .sp-pic { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 17px; }
+html[data-theme="space"] .sp-card-name, html[data-theme="space"] .sp-card-sub { padding-left: 6px; padding-right: 6px; }
+html[data-theme="space"] .sp-card-price { padding-left: 6px; margin-top: auto; }
+html[data-theme="space"] .sp-stagger > div:last-child { padding-top: 22px; }
