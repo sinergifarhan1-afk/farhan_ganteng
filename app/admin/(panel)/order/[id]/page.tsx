@@ -1,5 +1,5 @@
 import { adSource } from "@/lib/checkout/ad-source";
-import { adNamesForOrders } from "@/lib/checkout/ad-names";
+import { accountLabel, accountOf, adInfoForOrders } from "@/lib/checkout/ad-names";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/session";
 import Link from "next/link";
@@ -32,9 +32,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (o.service_fee) lines.push(["Biaya Layanan", o.service_fee]);
   const utm = Object.entries(o.utm ?? {});
   const ad = adSource(o.utm);
-  const names = ad ? await adNamesForOrders(conn, [o.utm]) : new Map<string, string>();
+  const info = ad ? await adInfoForOrders(conn, [o.utm]) : new Map();
+  const adAcc = accountOf(info, o.utm);
   const level = (v: string) => {
-    const n = names.get(v.trim());
+    const n = info.get(v.trim())?.name;
     return n ? <>{n}<span className="block text-xs font-normal text-zinc-400">ID {v}</span></> : <>{v}</>;
   };
 
@@ -85,6 +86,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           {ad && (
             <dl className="mb-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
               <dt className="text-zinc-500">Platform</dt><dd>{ad.platform}</dd>
+              <dt className="text-zinc-500">Akun iklan</dt><dd className="break-all font-medium">{adAcc ? <>{accountLabel(adAcc)}<span className="block text-xs font-normal text-zinc-400">ID {adAcc.id}</span></> : "-"}</dd>
               <dt className="text-zinc-500">Campaign</dt><dd className="break-all font-medium">{level(ad.campaign)}</dd>
               <dt className="text-zinc-500">Ad set</dt><dd className="break-all font-medium">{level(ad.adset)}</dd>
               <dt className="text-zinc-500">Ad</dt><dd className="break-all font-medium">{level(ad.ad)}</dd>
