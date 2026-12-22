@@ -4,6 +4,7 @@ import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { orderStats, queryOrders } from "@/lib/checkout/orders";
 import { payLabel, rupiah, wibLabel } from "@/lib/checkout/service";
+import { adSource } from "@/lib/checkout/ad-source";
 import { StatusPill } from "@/components/admin/order-actions";
 import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
 
@@ -55,14 +56,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <option value="">Semua toko</option>
             {STORE_LIST.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
-          <input name="q" defaultValue={sp.q} placeholder="Cari kode, nama, HP, resi" aria-label="Cari order" className="inp w-64" />
+          <input name="q" defaultValue={sp.q} placeholder="Cari kode, nama, HP, resi, campaign" aria-label="Cari order" className="inp w-64" />
           <button className="btn-2">Cari</button>
         </form>
       </div>
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr><th className="p-3">Order</th><th className="p-3">Toko</th><th className="p-3">Tanggal</th><th className="p-3">Pembeli</th><th className="p-3">Produk</th><th className="p-3">Total</th><th className="p-3">Bayar</th><th className="p-3">Kurir / Resi</th><th className="p-3">Kirim</th></tr>
+            <tr><th className="p-3">Order</th><th className="p-3">Toko</th><th className="p-3">Tanggal</th><th className="p-3">Pembeli</th><th className="p-3">Produk</th><th className="p-3">Total</th><th className="p-3">Bayar</th><th className="p-3">Kurir / Resi</th><th className="p-3">Kirim</th><th className="p-3">Sumber iklan</th></tr>
           </thead>
           <tbody>
             {rows.map((o) => (
@@ -76,9 +77,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td className="p-3"><StatusPill status={o.payment_status} /><div className="mt-1 text-xs text-zinc-500">{o.payment_type ? payLabel(o.payment_type) : ""}</div></td>
                 <td className="p-3">{o.courier_label}<div className="text-xs text-zinc-500">{o.resi || "-"}</div></td>
                 <td className="p-3">{o.shipping_status || "-"}</td>
+                <td className="max-w-[16rem] p-3 text-xs"><AdCell utm={o.utm} /></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={9} className="p-6 text-center text-zinc-500">Belum ada order.</td></tr>}
+            {!rows.length && <tr><td colSpan={10} className="p-6 text-center text-zinc-500">Belum ada order.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -89,6 +91,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           {page < pages && <Link className="btn-2" href={href({ page: page + 1 })}>Berikutnya →</Link>}
         </div>
       )}
+    </div>
+  );
+}
+
+function AdCell({ utm }: { utm: Record<string, string> | null }) {
+  const ad = adSource(utm);
+  if (!ad) return <span className="text-zinc-400">Organik / langsung</span>;
+  return (
+    <div className="space-y-0.5 break-all">
+      <div className="font-medium">{ad.platform}</div>
+      <div><span className="text-zinc-500">C:</span> {ad.campaign}</div>
+      <div><span className="text-zinc-500">S:</span> {ad.adset}</div>
+      <div><span className="text-zinc-500">A:</span> {ad.ad}</div>
     </div>
   );
 }

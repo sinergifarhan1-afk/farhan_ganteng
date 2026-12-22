@@ -166,7 +166,7 @@ export async function queryOrders(db: Db, q: OrderQuery): Promise<{ total: numbe
   if (q.search) {
     params.push(`%${q.search.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
     const n = params.length;
-    where.push(`(order_code ilike $${n} or customer_name ilike $${n} or customer_phone ilike $${n} or resi ilike $${n})`);
+    where.push(`(order_code ilike $${n} or customer_name ilike $${n} or customer_phone ilike $${n} or resi ilike $${n} or utm::text ilike $${n})`);
   }
   const w = where.join(" and ");
   const perPage = Math.max(1, Math.trunc(q.perPage ?? 30));

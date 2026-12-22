@@ -1,0 +1,26 @@
+import re
+from urllib.parse import unquote
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":1100,"height":900})
+    a=ctx.new_page(); errs=[]; a.on("pageerror", lambda e: errs.append(str(e)))
+    a.goto("http://localhost:3000/admin/login"); a.fill("#email","admin@example.com"); a.fill("#password","rahasia123"); a.press("#password","Enter"); a.wait_for_timeout(2500)
+    oid=a.evaluate("async () => 0")
+    a.goto("http://localhost:3000/admin/order"); a.wait_for_timeout(1200)
+    a.click("text=RGI-261218-TEST01"); a.wait_for_timeout(1500)
+    a.on("dialog", lambda d: d.accept())
+    a.click("text=Buat & kirim akses"); a.wait_for_timeout(2500)
+    href=a.get_attribute("text=Kirim lewat WhatsApp (manual)", "href")
+    pw=re.search(r"Password: (\w+)", unquote(href)).group(1); print("pw ok", len(pw), href[:40])
+    a.screenshot(path="/tmp/admacc.png")
+    m=b.new_context(viewport={"width":390,"height":844}, device_scale_factor=2).new_page(); m.on("pageerror", lambda e: errs.append(str(e)))
+    m.goto("http://localhost:3000/akun"); m.wait_for_timeout(800); m.screenshot(path="/tmp/ak1.png")
+    m.fill("#ak-phone","0812 3456 7890"); m.fill("#ak-pw","salah"); m.click("text=Masuk >> nth=-1"); m.wait_for_timeout(800)
+    print("wrong:", m.inner_text("[role=alert]"))
+    m.fill("#ak-pw", pw); m.click("button:has-text('Masuk')"); m.wait_for_timeout(2000)
+    m.screenshot(path="/tmp/ak2.png", full_page=True)
+    m.click("text=Nanti"); m.wait_for_timeout(300)
+    m.click("text=Lacak Paket"); m.wait_for_timeout(1200); m.screenshot(path="/tmp/ak3.png", full_page=True)
+    print("reorder:", m.get_attribute("text=Beli Lagi","href"), "| pay:", m.get_attribute("text=Bayar Sekarang","href"))
+    m.click("text=Dikirim >> nth=0"); m.wait_for_timeout(300); print("tab dikirim count", m.locator("article").count())
+    print(errs); b.close()

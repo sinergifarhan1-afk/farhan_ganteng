@@ -154,7 +154,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   });
 
   const utm: Record<string, string> = {};
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "ttclid", "page"]) {
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "fbclid", "ttclid", "page"]) {
     const v = oneLine(input[k], 300);
     if (v) utm[k] = v;
   }

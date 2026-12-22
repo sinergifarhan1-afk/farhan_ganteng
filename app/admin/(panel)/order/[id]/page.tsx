@@ -1,3 +1,4 @@
+import { adSource } from "@/lib/checkout/ad-source";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/session";
 import Link from "next/link";
@@ -29,6 +30,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (o.voucher_shipping) lines.push(["Voucher Ongkir", -o.voucher_shipping]);
   if (o.service_fee) lines.push(["Biaya Layanan", o.service_fee]);
   const utm = Object.entries(o.utm ?? {});
+  const ad = adSource(o.utm);
 
   return (
     <div className="max-w-5xl">
@@ -74,7 +76,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       </div>
       {utm.length > 0 && (
         <section className="card mt-4"><h2 className="mb-2 font-semibold">Sumber Traffic</h2>
-          <ul className="text-sm">{utm.map(([k, v]) => <li key={k}><code className="text-xs">{k}</code> {String(v)}</li>)}</ul></section>
+          {ad && (
+            <dl className="mb-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
+              <dt className="text-zinc-500">Platform</dt><dd>{ad.platform}</dd>
+              <dt className="text-zinc-500">Campaign</dt><dd className="break-all font-medium">{ad.campaign}</dd>
+              <dt className="text-zinc-500">Ad set</dt><dd className="break-all font-medium">{ad.adset}</dd>
+              <dt className="text-zinc-500">Ad</dt><dd className="break-all font-medium">{ad.ad}</dd>
+            </dl>
+          )}
+          <details className="text-sm"><summary className="cursor-pointer text-zinc-500">Data UTM lengkap</summary>
+            <ul className="mt-1">{utm.map(([k, v]) => <li key={k}><code className="text-xs">{k}</code> {String(v)}</li>)}</ul></details></section>
       )}
       <section className="card mt-4"><h2 className="mb-2 font-semibold">Log</h2><pre className="whitespace-pre-wrap text-xs">{o.log || "-"}</pre></section>
     </div>
