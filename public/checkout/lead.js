@@ -41,7 +41,7 @@
     var o = {};
     try {
       var q = new URLSearchParams(window.location.search);
-      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'ttclid'].forEach(function (k) {
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id', 'rg_px', 'fbclid', 'ttclid'].forEach(function (k) {
         var v = q.get(k);
         if (v) o[k] = v;
       });

@@ -32,6 +32,12 @@ describe("saveLead", () => {
     });
   });
 
+  it("menyimpan ID iklan dan rg_px supaya akun iklan sumbernya bisa ditampilkan", async () => {
+    await saveLead(db, products, form({ utm_campaign: "52600000567956", utm_term: "52600000569556", utm_content: "52600001600756", utm_id: "52600000567956", rg_px: "hkm_12" }), client);
+    const [l] = await all();
+    expect(l.utm).toMatchObject({ utm_id: "52600000567956", rg_px: "hkm_12", utm_content: "52600001600756" });
+  });
+
   it("tanpa nomor WhatsApp valid, ID salah, atau honeypot: tidak disimpan", async () => {
     expect(await saveLead(db, products, form({ phone: "0812" }), client)).toEqual({ saved: false, reason: "phone" });
     expect(await saveLead(db, products, form({ lead_id: "x" }), client)).toEqual({ saved: false, reason: "lead_id" });
