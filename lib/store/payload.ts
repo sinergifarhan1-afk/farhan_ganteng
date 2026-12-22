@@ -7,7 +7,8 @@ import { plain } from "@/lib/text";
 import { toStoreProduct } from "./product";
 import { REVIEW_ORDER, reviewOut, type ReviewRow } from "./reviews";
 import { pinnedSlug } from "@/lib/live/youtube";
-import { STORES, type StoreDef } from "./site";
+import { BRANDS, STORES, type StoreDef } from "./site";
+import { cutoutOf } from "./cutouts";
 
 export interface PayloadOptions {
   baseUrl: string;
@@ -134,6 +135,8 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
       pinned: await pinnedSlug(db),
       endpoint: `${o.baseUrl}/api/live/status`,
     },
+    // Tab brand, hanya untuk tema "space"; toko.js menampilkan brand yang punya produk.
+    ...(site.theme === "space" ? { brands: site.brands.map((id) => ({ id, name: BRANDS[id] })) } : {}),
     badge_all: badgeAll,
     home: `${o.baseUrl}/`,
     checkout_url: `${o.baseUrl}/checkout`,
@@ -160,10 +163,10 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     skin_types: config.skin_types,
     categories: [...categoryCount.values()].sort((a, b) => a.position - b.position || a.id - b.id)
       .map(({ slug, name, count, image, banner, home }) => ({ slug, name, count, image, banner, home })),
-    products: products.map((p) => toStoreProduct(
+    products: products.map((p) => ({ ...toStoreProduct(
       { ...p, variants: vBy.get(Number(p.id)) ?? [], images: iBy.get(Number(p.id)) ?? [], categories: (cBy.get(Number(p.id)) ?? []).map((c) => c.slug) },
       { badgeAll, now: o.now, mediaUrl: o.mediaUrl, baseUrl: o.baseUrl },
-    )),
+    ), ...(site.theme === "space" ? cutoutOf(p.id) : {}) })),
     now: o.now.getTime(),
   };
 }
