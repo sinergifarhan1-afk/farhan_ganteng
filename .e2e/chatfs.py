@@ -1,0 +1,16 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":390,"height":844}, device_scale_factor=2)
+    ctx.route("**/*", lambda r: r.abort() if any(h in r.request.url for h in ["facebook","tiktok","youtube","fonts.g"]) else r.continue_())
+    pg=ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("http://localhost:3000/", wait_until="networkidle")
+    slug=pg.evaluate("() => JSON.parse(document.getElementById('rgt-data').textContent).products.find(p=>p.price>0).slug")
+    pg.evaluate("s => location.hash='#/p/'+s", slug); pg.wait_for_timeout(800)
+    pg.click(".rgt-pd-barico[data-open-chat]"); pg.wait_for_timeout(500)
+    pg.screenshot(path="/tmp/cf1.png")
+    pg.fill("[data-chat-start] input[name=name]","Sari"); pg.fill("[data-chat-start] input[name=phone]","081234567890"); pg.click(".rgt-cf-startbtn"); pg.wait_for_timeout(1200)
+    pg.fill("#rgt-chat-input","Cocok untuk jenis kulit?"); pg.press("#rgt-chat-input","Enter"); pg.wait_for_timeout(1500)
+    pg.screenshot(path="/tmp/cf2.png")
+    pg.go_back(); pg.wait_for_timeout(500)
+    print("chat hidden after back:", pg.evaluate("() => document.querySelector('.rgt-chatbox').hidden"), "url", pg.url[-30:], "errors", errs)
+    b.close()

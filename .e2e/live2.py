@@ -1,0 +1,18 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); ctx=b.new_context(viewport={"width":390,"height":844})
+    ctx.route("**/*", lambda r: r.abort() if any(h in r.request.url for h in ["facebook","tiktok","youtube","fonts.g"]) else r.continue_())
+    pg=ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)) if 'supported source' not in str(e) else None)
+    pg.goto("http://localhost:3000/#/live", wait_until="load"); pg.wait_for_timeout(2500)
+    pg.evaluate("() => document.querySelector('.rgt-lbag').click()"); pg.wait_for_timeout(600)
+    t1=pg.evaluate("() => document.querySelector('[data-lfs]').textContent"); pg.wait_for_timeout(2100)
+    t2=pg.evaluate("() => document.querySelector('[data-lfs]').textContent"); print("countdown", t1, t2)
+    pg.evaluate("() => document.querySelector('.rgt-lrow-ask').click()"); pg.wait_for_timeout(600)
+    print("chat open:", pg.evaluate("() => { const c=document.querySelector('.rgt-cf, [class*=rgt-cf-]'); return c ? getComputedStyle(c).display + ' z' + getComputedStyle(c).zIndex : 'none'; }"))
+    pg.screenshot(path="/tmp/live4.png")
+    a=ctx.new_page(); a.goto("http://localhost:3000/admin/login"); a.fill("#email","admin@example.com"); a.fill("#password","rahasia123"); a.press("#password","Enter"); a.wait_for_timeout(2500)
+    a.goto("http://localhost:3000/admin/sesi-live"); a.wait_for_timeout(1500)
+    a.set_viewport_size({"width":1100,"height":900}); a.screenshot(path="/tmp/adm.png")
+    a.fill("section:has-text('Flash Sale Live') input[type=number] >> nth=0", "60000"); a.click("text=1 jam"); a.click("text=Perbarui"); a.wait_for_timeout(1500)
+    print("notice:", a.inner_text("section:has-text('Flash Sale Live')")[:300])
+    print(errs); b.close()
