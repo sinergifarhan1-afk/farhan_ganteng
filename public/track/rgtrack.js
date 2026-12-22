@@ -136,7 +136,8 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
   window.addEventListener('pagehide', flush);
 
-  /** opts: { id: event_id tetap (mis. IC-<kode order>), once: kunci agar hanya terkirim sekali per browser, noLog } */
+  /** opts: { id: event_id tetap (mis. IC-<kode order>), once: kunci agar hanya terkirim sekali per browser, noLog,
+   *  meta: daftar ID Pixel Meta tujuan (kosong = semua; mis. Purchase hanya ke Pixel akun iklan yang diklik) } */
   function track(name, params, opts) {
     params = params || {}; opts = opts || {};
     var m = MAP[name];
@@ -145,8 +146,11 @@
     var id = opts.id || (name.slice(0, 3).toUpperCase() + '-' + Date.now().toString(36) + rand(6));
     var pub = publicParams(params);
     try {
-      if (window.fbq && META.length) {
-        META.forEach(function (pid) { window.fbq(m.m === 's' ? 'trackSingle' : 'trackSingleCustom', pid, name, pub, { eventID: id }); });
+      var only = (opts.meta || []).map(String);
+      var targets = only.length ? META.filter(function (pid) { return only.indexOf(pid) !== -1; }) : META;
+      if (!targets.length) targets = META;
+      if (window.fbq && targets.length) {
+        targets.forEach(function (pid) { window.fbq(m.m === 's' ? 'trackSingle' : 'trackSingleCustom', pid, name, pub, { eventID: id }); });
       }
     } catch (e) { /* abaikan */ }
     try {

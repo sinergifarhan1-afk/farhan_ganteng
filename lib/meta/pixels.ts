@@ -16,7 +16,24 @@ const input = z.object({
   pixel_id: z.string().transform((s) => s.replace(/\D+/g, "")).pipe(z.string().min(5, "ID Pixel berupa angka").max(30)),
   token: z.string().trim().max(500).regex(/^\S*$/, "Token tidak boleh berisi spasi"),
   test_code: z.string().trim().max(40),
+  /** ID akun iklan Meta pemilik Pixel ini (boleh pakai awalan act_). Dipakai untuk Purchase per akun iklan. */
+  ad_account_id: z.string().optional().transform((s) => (s ?? "").replace(/\D+/g, "")).pipe(z.string().max(30)),
 });
+
+const ensured = new WeakSet<Db>();
+/** Kolom ad_account_id ditambahkan sendiri bila migrasinya belum dijalankan. */
+async function ensureAccountColumn(db: Db): Promise<void> {
+  if (ensured.has(db)) return;
+  await db.query("alter table meta_pixels add column if not exists ad_account_id text");
+  ensured.add(db);
+}
+
+/** Kunci Pixel → ID akun iklan (aman bila kolom belum ada). */
+export async function pixelAccounts(db: Db, site?: SiteRef): Promise<Map<string, string>> {
+  const rows = await db.query<{ key: string; acc: string | null }>(
+    "select key, to_jsonb(p)->>'ad_account_id' acc from meta_pixels p where store_id = $1", [sid(site)]);
+  return new Map(rows.filter((r) => r.acc).map((r) => [r.key, String(r.acc)]));
+}
 
 export async function listPixels(db: Db, site?: SiteRef): Promise<Pixel[]> {
   return db.query<Pixel>("select key, pixel_id, token, test_code from meta_pixels where store_id = $1 order by created_at, key", [sid(site)]);
@@ -29,7 +46,8 @@ export async function publicPixels(db: Db, site?: SiteRef): Promise<{ key: strin
 
 /** Untuk admin: token hanya 4 karakter terakhir. */
 export async function pixelsForAdmin(db: Db, site?: SiteRef) {
-  return (await listPixels(db, site)).map((p) => ({ key: p.key, pixel_id: p.pixel_id, test_code: p.test_code, token_hint: p.token ? p.token.slice(-4) : "" }));
+  const acc = await pixelAccounts(db, site).catch(() => new Map<string, string>());
+  return (await listPixels(db, site)).map((p) => ({ key: p.key, pixel_id: p.pixel_id, test_code: p.test_code, token_hint: p.token ? p.token.slice(-4) : "", ad_account_id: acc.get(p.key) ?? "" }));
 }
 
 /**
@@ -40,11 +58,12 @@ export async function savePixel(db: Db, raw: z.input<typeof input>, site?: SiteR
   const p = input.parse(raw);
   const [other] = await db.query<{ store_id: string }>("select store_id from meta_pixels where key = $1 and store_id <> $2", [p.key, sid(site)]);
   if (other) throw new Error(`Kunci Pixel "${p.key}" sudah dipakai toko lain. Pakai kunci lain.`);
+  await ensureAccountColumn(db);
   await db.query(
-    `insert into meta_pixels (key, pixel_id, token, test_code, store_id) values ($1, $2, $3, $4, $5)
-     on conflict (key) do update set pixel_id = excluded.pixel_id, test_code = excluded.test_code,
+    `insert into meta_pixels (key, pixel_id, token, test_code, store_id, ad_account_id) values ($1, $2, $3, $4, $5, nullif($6, ''))
+     on conflict (key) do update set pixel_id = excluded.pixel_id, test_code = excluded.test_code, ad_account_id = excluded.ad_account_id,
        token = case when excluded.token = '' then meta_pixels.token else excluded.token end`,
-    [p.key, p.pixel_id, p.token, p.test_code, sid(site)],
+    [p.key, p.pixel_id, p.token, p.test_code, sid(site), p.ad_account_id],
   );
 }
 

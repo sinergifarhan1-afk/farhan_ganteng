@@ -16,7 +16,7 @@ const phoneE164 = (p: string) => {
   return d.startsWith("0") ? "62" + d.slice(1) : d;
 };
 
-interface Tracking { pixels?: string[]; fbp?: string; fbc?: string; ip?: string; ua?: string; url?: string }
+interface Tracking { pixels?: string[]; purchase_pixels?: string[]; fbp?: string; fbc?: string; ip?: string; ua?: string; url?: string }
 
 export function buildEvent(event: MetaEvent, order: OrderRow, o: { now: Date; siteUrl: string }) {
   const t = (order.tracking ?? {}) as Tracking;
@@ -62,7 +62,9 @@ export interface CapiDeps { db: Db; fetch?: typeof fetch; now: () => Date; siteU
 
 /** Kirim event ke Pixel yang tercatat di order (kosong = semua). Tidak pernah melempar error; hasil dicatat di log. */
 export async function sendEvent(d: CapiDeps, event: MetaEvent, order: OrderRow): Promise<void> {
-  const wanted = ((order.tracking ?? {}) as Tracking).pixels ?? [];
+  const t = (order.tracking ?? {}) as Tracking;
+  // Purchase: hanya Pixel akun iklan yang diklik terakhir, bila dikenali (lib/meta/purchase-target.ts).
+  const wanted = event === "Purchase" && t.purchase_pixels?.length ? t.purchase_pixels : (t.pixels ?? []);
   const targets = d.pixels.filter((p) => p.token && (!wanted.length || wanted.includes(p.key)));
   if (!targets.length) return;
   const data = JSON.stringify([buildEvent(event, order, { now: d.now(), siteUrl: d.siteUrl })]);

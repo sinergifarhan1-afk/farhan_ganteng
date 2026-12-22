@@ -279,7 +279,7 @@
     // Pelacak toko (rgtrack.js): semua Pixel Meta + TikTok + log perilaku, sekali per pesanan di browser ini.
     if (window.RG_TRACK && window.rgt) {
       data._order = o.order_code;
-      try { window.rgt('track', 'Purchase', data, { id: 'PUR-' + o.order_code, once: 'PUR-' + o.order_code }); } catch (e) {}
+      try { window.rgt('track', 'Purchase', data, { id: 'PUR-' + o.order_code, once: 'PUR-' + o.order_code, meta: (o.pixels || []).map(String) }); } catch (e) {}
       return;
     }
     try {

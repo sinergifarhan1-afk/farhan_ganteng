@@ -103,11 +103,13 @@
     });
   })();
 
-  function metaTrack(event, data, eventID) {
+  function metaTrack(event, data, eventID, only) {
     try {
       if (!window.fbq) return;
       var opt = eventID ? { eventID: eventID } : undefined;
-      if (PIXELS.length) PIXELS.forEach(function (id) { window.fbq('trackSingle', id, event, data, opt); });
+      var list = only && only.length ? PIXELS.filter(function (id) { return only.indexOf(id) !== -1; }) : PIXELS;
+      if (!list.length) list = PIXELS;
+      if (list.length) list.forEach(function (id) { window.fbq('trackSingle', id, event, data, opt); });
       else window.fbq('track', event, data, opt);
     } catch (e) {}
   }
@@ -146,8 +148,10 @@
   }
   function trackPurchase(order) {
     var d = eventData(order);
-    if (RGT) return rgt('Purchase', withOrder(d, order), { id: 'PUR-' + order.order_code, once: 'PUR-' + order.order_code });
-    metaTrack('Purchase', d, 'PUR-' + order.order_code);
+    // Pixel akun iklan yang diklik terakhir (dari server); kosong = semua Pixel.
+    var only = (order.pixels || []).map(String);
+    if (RGT) return rgt('Purchase', withOrder(d, order), { id: 'PUR-' + order.order_code, once: 'PUR-' + order.order_code, meta: only });
+    metaTrack('Purchase', d, 'PUR-' + order.order_code, only);
     ttTrack('CompletePayment', { value: d.value, currency: 'IDR' });
   }
   function initiate() {}
@@ -863,7 +867,7 @@
   function utmParams() {
     var out = { page: location.href.split('#')[0].slice(0, 300) };
     var q = new URLSearchParams(location.search);
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'ttclid'].forEach(function (k) {
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id', 'rg_px', 'fbclid', 'ttclid'].forEach(function (k) {
       if (q.get(k)) out[k] = q.get(k);
     });
     return out;
