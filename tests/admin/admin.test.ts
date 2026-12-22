@@ -65,6 +65,13 @@ test("pengaturan: voucher khusus kode tersimpan", async () => {
   expect(await getSetting(db, "vouchers")).toEqual([{ code: "VIP", type: "nominal", value: 20000, min: 150000, max: 0, label: "", until: null, secret: true }]);
 });
 
+test("kategori: banner dan tampil di beranda tersimpan", async () => {
+  const id = await saveCategory(db, { name: "KGS", slug: "kgs", position: 1, image: null, banner: "categories/kgs.png", home: true });
+  expect(await db.query("select banner, home from categories where id = $1", [id])).toEqual([{ banner: "categories/kgs.png", home: true }]);
+  await saveCategory(db, { id, name: "KGS", slug: "kgs", position: 1, image: null, banner: null, home: false });
+  expect(await db.query("select banner, home from categories where id = $1", [id])).toEqual([{ banner: null, home: false }]);
+});
+
 test("pengaturan: kunci tak dikenal ditolak", async () => {
   await expect(saveSettings(db, { yt_api_key: "rahasia" } as never)).rejects.toThrow();
 });

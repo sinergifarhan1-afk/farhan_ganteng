@@ -580,6 +580,17 @@
     }).join('') + '</div>';
   }
 
+  // Kategori pilihan di beranda: banner kategori lalu etalase produknya menyamping (seperti toko Mall).
+  function catShelves() {
+    var cats = (D.categories || []).filter(function (c) { return c.home && c.count > 0; });
+    return cats.map(function (c) {
+      var href = '#/kategori/' + encodeURIComponent(c.slug);
+      var list = products.filter(function (p) { return p.categories.indexOf(c.slug) !== -1; }).sort(byTerlaris).slice(0, 10);
+      var banner = c.banner ? '<a class="rgt-cat-banner" href="' + href + '" aria-label="' + esc(c.name) + '"><img src="' + esc(c.banner) + '" alt="' + esc(c.name) + '" loading="lazy"></a>' : '';
+      return banner + section(esc(c.name), href, hscroll(list), 'rgt-cat-shelf' + (banner ? ' rgt-cat-shelf--banner' : ''));
+    }).join('');
+  }
+
   function viewToko() {
     if (GLOW) return viewTokoGlow();
     var out = '';
@@ -595,7 +606,9 @@
     if (flash.length) {
       out += section('<span class="rgt-flash-title">' + I.bolt + 'FLASH SALE</span>' + timerHtml(flash[0].flash_end), '', hscroll(flash, false, true), 'rgt-flash');
     }
-    if ((D.categories || []).length) out += section('Kategori', '#/kategori', catTiles());
+    var shelves = catShelves();
+    if (shelves) out += shelves;
+    else if ((D.categories || []).length) out += section('Kategori', '#/kategori', catTiles());
     if (routines.length) out += section('Rutinitas Reglow', '#/rutinitas', '<div class="rgt-hscroll rgt-routine-row">' + routines.map(routineCard).join('') + '</div>');
     var fav = products.filter(function (p) { return p.favorite; });
     if (fav.length) out += section('Produk Favorit', '', hscroll(fav), 'rgt-fav');
