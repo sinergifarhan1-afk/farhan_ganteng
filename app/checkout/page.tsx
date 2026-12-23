@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { sessionCustomer } from "@/lib/customer/account";
+import { COOKIE } from "@/lib/customer/http";
+import { pointBalance } from "@/lib/customer/points";
 import Script from "next/script";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -21,8 +25,9 @@ const site = currentStore();
 export const metadata: Metadata = { title: `Checkout | ${site.title}`, robots: { index: false, follow: false } };
 
 /** Data checkout (harga, voucher, metode bayar) dibaca saat request. */
-async function Checkout() {
+async function Checkout({ params }: { params: Promise<{ tukar?: string }> }) {
   await connection();
+  const tukar = (await params).tukar === "1";
   const conn = db();
   const now = new Date();
   const secrets = await loadCheckoutSecrets(conn);
@@ -33,6 +38,14 @@ async function Checkout() {
   const pixels = await safePublicPixels(conn, site);
   const tiktok = (await safeTiktokPixels(conn, site)).map((p) => p.pixel_code);
   const cfg = checkoutConfig({ settings, secrets, products, store, now, pixels });
+  // ?tukar=1 dari menu Tukar Poin di /akun: harga produk dibayar poin akun yang masuk.
+  const redeem = tukar && settings.points_since
+    ? await (async () => {
+      const c = await sessionCustomer(conn, (await cookies()).get(COOKIE)?.value).catch(() => null);
+      return { loggedIn: !!c, balance: c ? await pointBalance(conn, site.id, c.phone) : 0 };
+    })()
+    : null;
+  if (redeem) Object.assign(cfg, { redeem });
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCS_CONFIG=${safeJson(cfg)};` }} />
@@ -44,12 +57,12 @@ async function Checkout() {
   );
 }
 
-export default function CheckoutPage() {
+export default function CheckoutPage({ searchParams }: { searchParams: Promise<{ tukar?: string }> }) {
   return (
     <>
       <link rel="stylesheet" href="/checkout/rgcs.css" precedence="default" />
       <Suspense fallback={<div className="rgcs"><div className="rgcs-main"><div className="rgcs-card">Memuat checkout…</div></div></div>}>
-        <Checkout />
+        <Checkout params={searchParams} />
       </Suspense>
     </>
   );

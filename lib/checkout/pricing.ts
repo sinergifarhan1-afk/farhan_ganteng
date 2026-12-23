@@ -118,6 +118,8 @@ export interface PricingInput {
   feePercent: number;
   /** Biaya lainnya (Rp), sama untuk semua order (COD & transfer). */
   otherFee?: number;
+  /** Poin yang dipakai menukar produk (1 poin = Rp1), maks sisa harga produk setelah voucher. */
+  pointsUsed?: number;
   /** Voucher khusus kode yang dimasukkan pembeli (ditambahkan ke voucher otomatis). */
   code?: ProductVoucher | null;
 }
@@ -133,7 +135,8 @@ export function pricing(i: PricingInput) {
   const vProd = vAuto + vCode;
   const sv = i.isCod ? i.ship.cod : i.ship.online;
   const vShip = i.useShip && i.subtotal >= sv.min ? Math.min(i.shipping, sv.value) : 0;
-  const fee = i.isCod ? serviceFee(i.feePercent, i.subtotal - vProd, i.shipping - vShip) : 0;
+  const points = Math.min(Math.max(0, Math.round(Number(i.pointsUsed) || 0)), i.subtotal - vProd);
+  const fee = i.isCod ? serviceFee(i.feePercent, i.subtotal - vProd - points, i.shipping - vShip) : 0;
   const other = Math.max(0, Math.round(Number(i.otherFee) || 0));
   return {
     voucher_product: vProd,
@@ -142,7 +145,8 @@ export function pricing(i: PricingInput) {
     voucher_shipping: vShip,
     service_fee: fee,
     other_fee: other,
-    total: i.subtotal - vProd + i.shipping - vShip + fee + other,
+    points_used: points,
+    total: i.subtotal - vProd - points + i.shipping - vShip + fee + other,
   };
 }
 

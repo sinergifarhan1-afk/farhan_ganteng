@@ -251,6 +251,7 @@
         (o.voucher_shipping ? row('Voucher Ongkir', '-' + rupiah(o.voucher_shipping), 'rgct-minus') : '') +
         (o.service_fee ? row('Biaya Layanan', rupiah(o.service_fee)) : '') +
         (o.other_fee ? row('Biaya Lainnya', rupiah(o.other_fee)) : '') +
+        (o.points_used ? row('Tukar Poin', '-' + rupiah(o.points_used)) : '') +
         row('Total Pembayaran', rupiah(o.total), 'rgcs-row-total') +
       '</div>' +
 

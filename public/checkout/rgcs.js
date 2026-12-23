@@ -358,10 +358,13 @@
     var vShip = state.rateKey && state.useShip && sub >= shipMin ? Math.min(ship, (isCod() ? V.shipCod : V.shipOnline) || 0) : 0;
     // Kode voucher ditambahkan ke voucher otomatis (sama dengan server).
     var vCode = state.code ? Math.min(tierAmount(state.code, sub), sub - vProd) : 0;
-    var fee = state.rateKey && isCod() ? serviceFee(sub - vProd - vCode, ship - vShip) : 0;
+    // Tukar poin (dari /akun → Tukar Poin): harga produk dibayar poin, tanpa voucher. Sama dengan server.
+    var points = 0;
+    if (CFG.redeem) { vProd = 0; vCode = 0; vShip = 0; points = sub; }
+    var fee = state.rateKey && isCod() ? serviceFee(sub - vProd - vCode - points, ship - vShip) : 0;
     // Biaya lainnya: nominal tetap untuk semua order (COD & transfer), sama dengan server.
     var other = Math.max(0, Math.round(parseFloat(CFG.otherFee) || 0));
-    return { sub: sub, ship: ship, vProd: vProd, vCode: vCode, vShip: vShip, fee: fee, other: other, total: sub - vProd - vCode + ship - vShip + fee + other };
+    return { sub: sub, ship: ship, vProd: vProd, vCode: vCode, vShip: vShip, fee: fee, other: other, points: points, total: sub - vProd - vCode - points + ship - vShip + fee + other };
   }
   function itemCount() {
     return cartItems().reduce(function (n, i) { return n + i.qty; }, 0);
@@ -863,6 +866,7 @@
     $('[data-rgcs-shipping]').textContent = state.rateKey ? rupiah(ship) : '-';
     $('[data-rgcs-feerow]').hidden = !(isCod() && parseFloat(CFG.feePercent) > 0);
     $('[data-rgcs-fee]').textContent = state.rateKey ? rupiah(fee) : '-';
+    renderRedeem(P);
     var otherRow = $('[data-rgcs-otherrow]');
     if (otherRow) { otherRow.hidden = !(P.other > 0); $('[data-rgcs-other]').textContent = rupiah(P.other); }
     $('[data-rgcs-vprodrow]').hidden = P.vProd <= 0;
@@ -969,11 +973,34 @@
     root.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // Kotak info tukar poin + sembunyikan voucher (voucher tidak berlaku saat tukar poin).
+  function renderRedeem(P) {
+    var R = CFG.redeem, box = $('[data-rgcs-redeem]');
+    if (!R || !box) return;
+    ['[data-rgcs-vouchercard]', '[data-rgcs-upsell]', '[data-rgcs-vtoko]'].forEach(function (sel) { var el = $(sel); if (el) el.hidden = true; });
+    var row = $('[data-rgcs-pointsrow]');
+    if (row) { row.hidden = !(P.points > 0); $('[data-rgcs-points]').textContent = '-' + rupiah(P.points); }
+    var need = P.sub, has = R.balance || 0, fmt = function (n) { return Math.round(n).toLocaleString('id-ID'); };
+    box.hidden = false;
+    box.innerHTML = !R.loggedIn
+      ? '<b>Tukar Poin</b><p>Masuk ke akunmu dulu untuk menukar poin. <a href="/akun">Masuk</a></p>'
+      : '<b>Tukar Poin</b><p>Harga produk dibayar <b>' + fmt(need) + ' poin</b> (saldo ' + fmt(has) + ' poin). Ongkir dan biaya tetap dibayar' +
+        (has < need ? '.</p><p class="rgcs-redeem-err">Poinmu belum cukup. Kurangi jumlah produk atau pilih produk lain.</p>' : '.</p>');
+  }
+  function redeemBlocked() {
+    var R = CFG.redeem;
+    if (!R) return '';
+    if (!R.loggedIn) return 'Masuk ke akunmu dulu untuk menukar poin.';
+    if ((R.balance || 0) < pricing().sub) return 'Poinmu belum cukup untuk pesanan ini.';
+    return '';
+  }
+
   function submit() {
     if (state.busy) return;
     initiate();
     showMessage('');
     if (!cartItems().length) return showMessage('Pilih minimal 1 produk.');
+    if (redeemBlocked()) return showMessage(redeemBlocked());
     if (!state.addrSaved || addressError()) return openSheet('addr');
     if (!state.rateKey) {
       if (state.rates.length) return openSheet('ship');
@@ -1022,6 +1049,7 @@
       fbc: fbc(),
       ttp: cookie('_ttp'),
       ttclid: cookie('rg_ttclid'),
+      redeem_points: !!CFG.redeem,
       payment_method: state.pay
     }, utmParams());
 

@@ -14,17 +14,23 @@ const ship = { cod: { value: 10000, min: 0 }, online: { value: 20000, min: 0 } }
 describe("pricing (sama dengan RGC_Settings::pricing)", () => {
   it("COD: voucher terbaik, voucher ongkir COD, biaya layanan setelah voucher", () => {
     expect(pricing({ subtotal: 200000, shipping: 15000, isCod: true, useProd: true, useShip: true, vouchers: tiers, ship, feePercent: 4 }))
-      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 10000, service_fee: 7200, other_fee: 0, total: 187200 });
+      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 10000, service_fee: 7200, other_fee: 0, points_used: 0, total: 187200 });
   });
   it("online: voucher ongkir maks sebesar ongkir, tanpa biaya layanan", () => {
     expect(pricing({ subtotal: 200000, shipping: 15000, isCod: false, useProd: true, useShip: true, vouchers: tiers, ship, feePercent: 4 }))
-      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 15000, service_fee: 0, other_fee: 0, total: 175000 });
+      .toEqual({ voucher_product: 25000, voucher_code: "DISKON25", code_discount: 0, voucher_shipping: 15000, service_fee: 0, other_fee: 0, points_used: 0, total: 175000 });
   });
   it("biaya lainnya: nominal tetap untuk COD dan transfer, di luar dasar biaya layanan", () => {
     const base = { subtotal: 200000, shipping: 15000, useProd: true, useShip: true, vouchers: tiers, ship, feePercent: 4, otherFee: 4000 };
     expect(pricing({ ...base, isCod: true })).toMatchObject({ service_fee: 7200, other_fee: 4000, total: 191200 });
     expect(pricing({ ...base, isCod: false })).toMatchObject({ service_fee: 0, other_fee: 4000, total: 179000 });
     expect(pricing({ ...base, isCod: false, otherFee: -5 })).toMatchObject({ other_fee: 0, total: 175000 });
+  });
+  it("tukar poin: harga produk dibayar poin, ongkir & biaya tetap dibayar, biaya layanan COD dari ongkir saja", () => {
+    const base = { subtotal: 74000, shipping: 15000, useProd: false, useShip: false, vouchers: tiers, ship, feePercent: 4, otherFee: 4000, pointsUsed: 74000 };
+    expect(pricing({ ...base, isCod: false })).toMatchObject({ points_used: 74000, service_fee: 0, total: 19000 });
+    expect(pricing({ ...base, isCod: true })).toMatchObject({ points_used: 74000, service_fee: 600, total: 19600 });
+    expect(pricing({ ...base, isCod: false, pointsUsed: 999999 })).toMatchObject({ points_used: 74000 });
   });
   it("voucher dilepas pembeli = 0", () => {
     const r = pricing({ subtotal: 200000, shipping: 15000, isCod: false, useProd: false, useShip: false, vouchers: tiers, ship, feePercent: 4 });

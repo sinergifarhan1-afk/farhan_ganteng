@@ -330,3 +330,9 @@ body.rgcs-lock { overflow: hidden; }
 .rgcs-shipopt:not(.is-sel) .rgcs-shipopt-eta { color: #222; }
 .rgcs-shipopt-cost { display: inline-flex; align-items: center; gap: 2px; }
 .rgcs-shipopt.is-sel .rgcs-shipopt-cost .rgcs-vico { color: var(--rgcs-ship-line); }
+
+/* Tukar poin (checkout dari /akun → Tukar Poin) */
+.rgcs-redeem { padding: 12px 14px; border-left: 3px solid #ee4d2d; }
+.rgcs-redeem p { margin: 4px 0 0; font-size: 13px; color: #555; }
+.rgcs-redeem a { color: #ee4d2d; }
+.rgcs-redeem .rgcs-redeem-err { color: #c62a0f; }

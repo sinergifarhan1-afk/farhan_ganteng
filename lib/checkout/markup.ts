@@ -12,6 +12,7 @@ export const CHECKOUT_HTML = `
   </div>
 
   <div class="rgcs-main" data-rgcs-main>
+    <div class="rgcs-card rgcs-redeem" data-rgcs-redeem hidden></div>
     <button type="button" class="rgcs-card rgcs-addr" data-rgcs-open="addr">
       <span class="rgcs-pin">${PIN}</span>
       <span class="rgcs-addr-body" data-rgcs-addr>
@@ -74,6 +75,7 @@ export const CHECKOUT_HTML = `
       <div class="rgcs-row"><span>Subtotal Pesanan</span><span data-rgcs-subtotal>Rp0</span></div>
       <div class="rgcs-row"><span>Subtotal Pengiriman</span><span data-rgcs-shipping>-</span></div>
       <div class="rgcs-row" data-rgcs-feerow hidden><span>Biaya Layanan</span><span data-rgcs-fee>Rp0</span></div>
+      <div class="rgcs-row" data-rgcs-pointsrow hidden><span>Tukar Poin</span><span class="rgcs-accent" data-rgcs-points>-Rp0</span></div>
       <div class="rgcs-row" data-rgcs-otherrow hidden><span>Biaya Lainnya</span><span data-rgcs-other>Rp0</span></div>
       <div class="rgcs-row" data-rgcs-saverow hidden><span>Diskon Produk</span><span class="rgcs-accent" data-rgcs-save>-Rp0</span></div>
       <div class="rgcs-row" data-rgcs-vshiprow hidden><span>Total Diskon Pengiriman</span><span class="rgcs-accent" data-rgcs-vship>-Rp0</span></div>
