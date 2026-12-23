@@ -22,6 +22,11 @@ describe("snapBody", () => {
     expect(b.callbacks.finish).toBe("https://reglowindonesia.com/terima-kasih?order=RGI-261216-AAAAAA");
     expect(b.expiry).toEqual({ unit: "minute", duration: 1440 });
   });
+  it("biaya lainnya ikut sebagai item agar jumlah tetap sama dengan gross_amount", () => {
+    const b = snapBody({ ...order, other_fee: 4000, total: 186200 } as OrderRow, { expiryMinutes: 1440, enabledPayments: "", onlyPayment: "", finishUrl: "" });
+    expect(b.item_details.at(-1)).toEqual({ id: "BIAYA-LAINNYA", price: 4000, quantity: 1, name: "Biaya Lainnya" });
+    expect(b.item_details.reduce((n, i) => n + i.price * i.quantity, 0)).toBe(186200);
+  });
   it("metode pilihan pembeli mengunci Snap, kedaluwarsa min 15", () => {
     const b = snapBody(order, { expiryMinutes: 5, enabledPayments: "gopay, bca_va", onlyPayment: "gopay", finishUrl: "" });
     expect(b.enabled_payments).toEqual(["gopay"]);

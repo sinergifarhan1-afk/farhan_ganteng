@@ -121,6 +121,7 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
             <p className="text-sm sm:col-span-2">Mode Midtrans: <strong>{production ? "Production" : "Sandbox"}</strong> <span className="text-zinc-500">(diatur di Vercel: MIDTRANS_PRODUCTION)</span></p>
             {chk("cod_enabled", "Aktifkan COD (bayar di tempat)")}
             {txt("service_fee_percent", "Biaya layanan COD (%)", { type: "number", hint: "Hanya untuk COD, dari (produk + ongkir) setelah voucher, dibulatkan ke atas." })}
+            {txt("other_fee", "Biaya lainnya (Rp)", { type: "number", hint: "Nominal tetap untuk semua order, COD maupun transfer. Tampil sebagai \"Biaya Lainnya\" di rincian pembayaran. 0 = tidak ada." })}
             <MidtransChannels initial={active} />
             {txt("midtrans_enabled_payments", "Batasi metode yang ditampilkan (opsional)", { hint: "Kosong = semua metode yang aktif di Midtrans. Isi untuk menyembunyikan sebagian, mis. other_qris,gopay,bca_va" })}
             {txt("midtrans_expiry_minutes", "Batas waktu bayar (menit)", { type: "number" })}

@@ -116,13 +116,15 @@ export interface PricingInput {
   vouchers: ProductVoucher[];
   ship: ShipVouchers;
   feePercent: number;
+  /** Biaya lainnya (Rp), sama untuk semua order (COD & transfer). */
+  otherFee?: number;
   /** Voucher khusus kode yang dimasukkan pembeli (ditambahkan ke voucher otomatis). */
   code?: ProductVoucher | null;
 }
 
 /**
  * Total akhir. Voucher produk terbaik (maks subtotal), voucher ongkir COD/online (maks ongkir),
- * biaya layanan HANYA untuk COD dari (produk + ongkir) SETELAH voucher.
+ * biaya layanan HANYA untuk COD dari (produk + ongkir) SETELAH voucher, biaya lainnya untuk semua order.
  */
 export function pricing(i: PricingInput) {
   const [vAuto, code] = i.useProd ? bestProductVoucher(i.vouchers, i.subtotal) : [0, ""];
@@ -132,13 +134,15 @@ export function pricing(i: PricingInput) {
   const sv = i.isCod ? i.ship.cod : i.ship.online;
   const vShip = i.useShip && i.subtotal >= sv.min ? Math.min(i.shipping, sv.value) : 0;
   const fee = i.isCod ? serviceFee(i.feePercent, i.subtotal - vProd, i.shipping - vShip) : 0;
+  const other = Math.max(0, Math.round(Number(i.otherFee) || 0));
   return {
     voucher_product: vProd,
     voucher_code: code,
     code_discount: vCode,
     voucher_shipping: vShip,
     service_fee: fee,
-    total: i.subtotal - vProd + i.shipping - vShip + fee,
+    other_fee: other,
+    total: i.subtotal - vProd + i.shipping - vShip + fee + other,
   };
 }
 

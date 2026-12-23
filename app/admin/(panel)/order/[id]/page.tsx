@@ -30,6 +30,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (o.voucher_product) lines.push(["Voucher Produk", -o.voucher_product]);
   if (o.voucher_shipping) lines.push(["Voucher Ongkir", -o.voucher_shipping]);
   if (o.service_fee) lines.push(["Biaya Layanan", o.service_fee]);
+  if (o.other_fee) lines.push(["Biaya Lainnya", o.other_fee]);
   const utm = Object.entries(o.utm ?? {});
   const ad = adSource(o.utm);
   const info = ad ? await adInfoForOrders(conn, [o.utm]) : new Map();

@@ -158,7 +158,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   const price = pricing({
     subtotal, shipping: rate.cost, isCod,
     useProd: keepVoucher(input.use_voucher_product), useShip: keepVoucher(input.use_voucher_shipping),
-    vouchers: productVouchers(d.store, now), ship: shipVouchers(d.store, now), feePercent: d.settings.service_fee_percent,
+    vouchers: productVouchers(d.store, now), ship: shipVouchers(d.store, now), feePercent: d.settings.service_fee_percent, otherFee: d.settings.other_fee,
     code: code?.ok ? code.voucher : null,
   });
 
@@ -200,7 +200,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       const created = await createOrder(t, {
       order_code: newOrderCode(now, undefined, (d.site ?? STORES.reglow).orderPrefix), store_id: (d.site ?? STORES.reglow).id, customer_name: name, customer_phone: phone, customer_email: email,
       address, district_code: district, district_label: label, note, items, subtotal,
-      shipping_cost: rate.cost, service_fee: price.service_fee, voucher_product: price.voucher_product,
+      shipping_cost: rate.cost, service_fee: price.service_fee, other_fee: price.other_fee, voucher_product: price.voucher_product,
       voucher_shipping: price.voucher_shipping, total: price.total, courier: rate.courier,
       courier_service: rate.service_name !== "" ? rate.service_name : rate.service,
       courier_label: `${rate.courier_name} ${rate.service_name}`.toUpperCase(),
@@ -412,6 +412,7 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
     voucher_product: order.voucher_product,
     voucher_shipping: order.voucher_shipping,
     service_fee: order.service_fee,
+    other_fee: Number(order.other_fee ?? 0),
     total: order.total,
     pixels: orderPixelIds(d, order),
   });
