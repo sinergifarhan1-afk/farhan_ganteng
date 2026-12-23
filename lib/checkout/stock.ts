@@ -1,3 +1,4 @@
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 import { addLog, setPaymentStatusUnlessPaid } from "./orders";
 
@@ -23,12 +24,12 @@ async function target(db: Db, checkoutId: string): Promise<{ t: "p" | "v"; id: n
   const shp = /^shp-(.+)$/.exec(checkoutId);
   if (shp) {
     const [v] = await db.query<{ id: number; stock: number | null; product_id: number }>(
-      "select id, stock, product_id from product_variants where shopee_variation_id = $1 limit 1", [shp[1]],
+      "select v.id, v.stock, v.product_id from product_variants v join products p on p.id = v.product_id where v.shopee_variation_id = $1 and p.store_id = $2 limit 1", [shp[1], currentStore().id],
     );
     if (!v) return null;
     return v.stock === null ? { t: "p", id: Number(v.product_id) } : { t: "v", id: Number(v.id) };
   }
-  const [p] = await db.query<{ id: number }>("select id from products where lower(rgc_id) = lower($1) order by id limit 1", [checkoutId]);
+  const [p] = await db.query<{ id: number }>("select id from products where lower(rgc_id) = lower($1) and store_id = $2 order by id limit 1", [checkoutId, currentStore().id]);
   return p ? { t: "p", id: Number(p.id) } : null;
 }
 

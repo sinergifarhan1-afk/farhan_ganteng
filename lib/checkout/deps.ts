@@ -23,7 +23,7 @@ export async function checkoutDeps(): Promise<CheckoutDeps> {
   const now = new Date();
   const site = currentStore();
   const store = await getSettings(conn, site);
-  const products = await checkoutProducts(conn, now, mediaUrl, site.brands);
+  const products = await checkoutProducts(conn, now, mediaUrl, site.brands, site.id);
   const secrets = await loadCheckoutSecrets(conn);
   // Metode yang tidak aktif di akun Midtrans ditolak saat order (sama dengan yang tampil di checkout).
   const settings = await withActiveChannels(conn, await getCheckoutSettings(conn), secrets.midtrans);

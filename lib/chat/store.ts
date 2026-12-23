@@ -40,7 +40,8 @@ export interface ChatMessage {
 interface MsgRow { id: number | string; sender: "customer" | "admin"; text: string; created_at: Date | string; product_slug: string | null; p_name: string | null; p_price: number | null }
 
 const MSG_SELECT = `select m.id, m.sender, m.text, m.created_at, m.product_slug, p.name p_name, p.price p_price
-  from chat_messages m left join products p on p.slug = m.product_slug`;
+  from chat_messages m join chat_threads th on th.id = m.thread_id
+  left join products p on p.slug = m.product_slug and p.store_id = th.site`;
 
 function out(r: MsgRow): ChatMessage {
   return {
@@ -89,7 +90,7 @@ export async function customerSend(db: Db, token: unknown, input: { text: unknow
   const t = await threadOf(db, token);
   const text = checkText(input.text);
   const slug = clean(input.product, 255);
-  const [p] = slug ? await db.query<{ slug: string }>("select slug from products where slug = $1 and status = 'publish'", [slug]) : [];
+  const [p] = slug ? await db.query<{ slug: string }>("select p.slug from products p join chat_threads th on th.id = $2 and th.site = p.store_id where p.slug = $1 and p.status = 'publish'", [slug, t.id]) : [];
   const [m] = await db.query<{ id: number }>(
     "insert into chat_messages (thread_id, sender, text, product_slug) values ($1, 'customer', $2, $3) returning id",
     [t.id, text, p?.slug ?? null],

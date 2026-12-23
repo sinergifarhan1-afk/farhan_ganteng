@@ -2,6 +2,7 @@
  * Panel kanan halaman Admin → Order: omzet (transfer vs COD), status order, ringkasan, dan produk terlaris
  * untuk bulan ini / 7 hari / 30 hari terakhir. Order "closing" = lunas + COD. Tanggal menurut WIB (UTC+7).
  */
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 
 const WIB = 7 * 3600_000;
@@ -92,12 +93,13 @@ export async function itemImages(db: Db, ids: string[], mediaUrl: (p: string) =>
   if (!uniq.length) return out;
   const rows = await db.query<{ item: string; path: string | null }>(
     `with m as (
-       select p.rgc_id item, p.id product_id from products p where p.rgc_id = any($1::text[])
+       select p.rgc_id item, p.id product_id from products p where p.rgc_id = any($1::text[]) and p.store_id = $2
        union
-       select 'shp-' || v.shopee_variation_id, v.product_id from product_variants v where 'shp-' || v.shopee_variation_id = any($1::text[])
+       select 'shp-' || v.shopee_variation_id, v.product_id from product_variants v join products p on p.id = v.product_id
+        where 'shp-' || v.shopee_variation_id = any($1::text[]) and p.store_id = $2
      )
      select m.item, (select path from product_images i where i.product_id = m.product_id and path is not null order by position, id limit 1) path from m`,
-    [uniq]).catch(() => []);
+    [uniq, currentStore().id]).catch(() => []);
   for (const r of rows) if (r.path && !out.has(r.item)) out.set(r.item, mediaUrl(r.path));
   return out;
 }

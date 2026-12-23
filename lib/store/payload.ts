@@ -37,8 +37,8 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
   };
 
   const products = await db.query<ProductRow>(
-    "select * from products where status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id",
-    [site.brands],
+    "select * from products where store_id = $2 and status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id",
+    [site.brands, site.id],
   );
   const ids = products.map((p) => p.id);
   // Berurutan (bukan Promise.all): koneksi pooler dan PGlite lokal tidak suka query paralel di satu koneksi.
@@ -89,31 +89,32 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     : pv ? { code: pv.code, label: pv.label, type: pv.type, value: pv.value, min: pv.min, max: pv.max, until: pv.until } : null;
 
   const routines = await db.query<{ id: number; slug: string; name: string; desc: string | null; image: string | null; concerns: string[]; types: string[] }>(
-    "select * from routines order by position, id",
+    "select * from routines where store_id = $1 order by position, id",
+    [site.id],
   );
   const steps = await db.query<{ routine_id: number; time: string; step: string; core: boolean; slug: string }>(
     // Langkah dengan produk brand lain (tidak dijual di toko ini) dilewati.
-    "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id where p.brand = any($1::text[]) order by s.position, s.id",
-    [site.brands],
+    "select s.routine_id, s.time, s.step, s.core, p.slug from routine_steps s join products p on p.id = s.product_id where p.store_id = $2 and p.brand = any($1::text[]) order by s.position, s.id",
+    [site.brands, site.id],
   );
   // Rutinitas yang punya langkah (dari brand mana pun); rutinitas tanpa langkah tetap tampil seperti sebelumnya.
-  const allSteps = new Set((await db.query<{ routine_id: number }>("select distinct routine_id from routine_steps")).map((r) => Number(r.routine_id)));
+  const allSteps = new Set((await db.query<{ routine_id: number }>("select distinct s.routine_id from routine_steps s join routines r on r.id = s.routine_id where r.store_id = $1", [site.id])).map((r) => Number(r.routine_id)));
   const reviews = await db.query<ReviewRow>(
     // Per produk maks 10 (urutan sama dengan API ulasan); sisanya dimuat lewat /api/store/reviews saat diminta.
     `select * from (
        select r.*, p.slug, row_number() over (partition by r.product_id order by ${REVIEW_ORDER}) rn
-       from reviews r join products p on p.id = r.product_id where p.brand = any($1::text[])) x
+       from reviews r join products p on p.id = r.product_id where p.store_id = $2 and p.brand = any($1::text[])) x
      where rn <= 10 order by coalesce(reviewed_at, created_at) desc`,
-    [site.brands],
+    [site.brands, site.id],
   );
   // Jumlah ulasan asli per produk (semua & berfoto) dan rata-rata bintang, untuk ringkasan dan tombol "Lihat semua ulasan".
   // Ditambah hitungan per bintang (s1..s5) dan per kata kunci (k_<key>) untuk halaman Penilaian & Ulasan.
   const counts = await db.query<Record<string, unknown> & { slug: string; all: number; photo: number; avg: string }>(
     `select p.slug, count(*)::int "all", count(*) filter (where cardinality(r.photos) > 0)::int photo, round(avg(r.rating), 1) avg,
        ${[1, 2, 3, 4, 5].map((n) => `count(*) filter (where r.rating = ${n})::int s${n}`).join(", ")},
-       ${REVIEW_KEYWORDS.map((k, i) => `count(*) filter (where coalesce(r.text, '') ~* $${i + 2})::int k_${k.key}`).join(", ")}
-       from reviews r join products p on p.id = r.product_id where p.status = 'publish' and p.brand = any($1::text[]) group by p.slug`,
-    [site.brands, ...REVIEW_KEYWORDS.map((k) => k.re)],
+       ${REVIEW_KEYWORDS.map((k, i) => `count(*) filter (where coalesce(r.text, '') ~* $${i + 3})::int k_${k.key}`).join(", ")}
+       from reviews r join products p on p.id = r.product_id where p.store_id = $2 and p.status = 'publish' and p.brand = any($1::text[]) group by p.slug`,
+    [site.brands, site.id, ...REVIEW_KEYWORDS.map((k) => k.re)],
   );
 
   return {
@@ -166,7 +167,7 @@ export async function buildStorePayload(db: Db, o: PayloadOptions) {
     products: products.map((p) => ({ ...toStoreProduct(
       { ...p, variants: vBy.get(Number(p.id)) ?? [], images: iBy.get(Number(p.id)) ?? [], categories: (cBy.get(Number(p.id)) ?? []).map((c) => c.slug) },
       { badgeAll, now: o.now, mediaUrl: o.mediaUrl, baseUrl: o.baseUrl },
-    ), ...(site.theme === "space" ? scanInfoOf(p.id) : {}) })),
+    ), ...(site.theme === "space" ? scanInfoOf(p.shopee_id) : {}) })),
     now: o.now.getTime(),
   };
 }

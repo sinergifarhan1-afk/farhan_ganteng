@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 
 /** "1,2RB" => 1200, "10RB+" => 10000, "1,5JT" => 1500000. */
@@ -31,8 +32,8 @@ export async function importStats(db: Db, csv: string): Promise<{ matched: numbe
     const rating = ratingRaw === "" ? null : Math.min(5, Math.max(0, Number(ratingRaw.replace(",", ".")) || 0));
     const sold = "terjual" in row ? parseCount(String(row.terjual ?? "")) : null;
     const res = await db.query(
-      "update products set rating = coalesce($2, rating), sold = coalesce($3, sold), updated_at = now() where shopee_id = $1 returning id",
-      [sid, rating, sold],
+      "update products set rating = coalesce($2, rating), sold = coalesce($3, sold), updated_at = now() where shopee_id = $1 and store_id = $4 returning id",
+      [sid, rating, sold, currentStore().id],
     );
     res.length ? matched++ : missing.push(sid);
   }

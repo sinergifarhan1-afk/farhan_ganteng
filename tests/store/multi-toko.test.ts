@@ -41,6 +41,8 @@ test("STORE_ID memilih toko; kosong atau tidak dikenal = reglowindonesia.com", (
 test("toko hanya menampilkan brand yang dijualnya", async () => {
   await product({ name: "Serum Reglow" });
   await product({ name: "Sabun Amura", brand: "amura" });
+  await product({ name: "Serum Reglow", store_id: "ceritacantikku" });
+  await product({ name: "Sabun Amura", brand: "amura", store_id: "ceritacantikku" });
   const opts = { baseUrl: "", mediaUrl: media, now };
   expect((await buildStorePayload(db, opts)).products.map((p) => p.name)).toEqual(["Serum Reglow"]);
   expect((await buildStorePayload(db, { ...opts, site: cck })).products.map((p) => p.name)).toEqual(["Serum Reglow", "Sabun Amura"]);
@@ -53,6 +55,12 @@ test("ulasan dan rutinitas brand lain tidak tampil", async () => {
   const [ra] = await db.query<{ id: number }>("insert into routines (slug, name) values ('amura', 'Rutin Amura') returning id");
   const [rr] = await db.query<{ id: number }>("insert into routines (slug, name) values ('reglow', 'Rutin Reglow') returning id");
   await db.query("insert into routine_steps (routine_id, product_id, step) values ($1, $2, 'Cuci muka'), ($3, $4, 'Serum')", [ra.id, a, rr.id, r]);
+  // Katalog bydokshin: salinan sendiri.
+  const cr = await product({ name: "Serum Reglow", store_id: "ceritacantikku" });
+  const ca = await product({ name: "Sabun Amura", brand: "amura", store_id: "ceritacantikku" });
+  const [cra] = await db.query<{ id: number }>("insert into routines (slug, name, store_id) values ('amura', 'Rutin Amura', 'ceritacantikku') returning id");
+  const [crr] = await db.query<{ id: number }>("insert into routines (slug, name, store_id) values ('reglow', 'Rutin Reglow', 'ceritacantikku') returning id");
+  await db.query("insert into routine_steps (routine_id, product_id, step) values ($1, $2, 'Cuci muka'), ($3, $4, 'Serum')", [cra.id, ca, crr.id, cr]);
   const p = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now });
   expect(p.reviews.map((x) => x.name)).toEqual(["Rina"]);
   expect(p.routines.map((x) => x.slug)).toEqual(["reglow"]);
@@ -138,8 +146,8 @@ test("live per brand: hanya brand toko ini yang punya link, video lewat media", 
 });
 
 test("produk di payload membawa brand-nya", async () => {
-  await product({ name: "Serum Reglow" });
-  await product({ name: "Sabun Amura", brand: "amura" });
+  await product({ name: "Serum Reglow", store_id: "ceritacantikku" });
+  await product({ name: "Sabun Amura", brand: "amura", store_id: "ceritacantikku" });
   const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
   expect(c.products.map((p) => p.brand)).toEqual(["reglow", "amura"]);
 });
@@ -150,21 +158,46 @@ test("live_brands menolak brand yang tidak dikenal", async () => {
 
 test("mybeautyspace: tiga brand, awalan order sendiri, data scan wajah hanya di toko ini", async () => {
   const mbs = STORES.mybeautyspace;
-  await db.query("insert into products (id, slug, name, price, stock, status) overriding system value values (17, 'sunscreen', 'Sunscreen Reglow', 99000, 5, 'publish')");
-  await product({ name: "Sabun Amura", brand: "amura" });
-  await product({ name: "Losion Purela", brand: "purela" });
+  for (const store of ["mybeautyspace", "ceritacantikku"]) {
+    await product({ name: "Sunscreen Reglow", shopee_id: "27253773838", store_id: store });
+    await product({ name: "Sabun Amura", brand: "amura", store_id: store });
+    await product({ name: "Losion Purela", brand: "purela", store_id: store });
+  }
   const m = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: mbs });
-  expect(m.products.map((p) => p.brand)).toEqual(["amura", "purela", "reglow"]); // urut ID
+  expect(m.products.map((p) => p.brand)).toEqual(["reglow", "amura", "purela"]); // urut ID
   expect(m.brands).toEqual([{ id: "reglow", name: "Reglow" }, { id: "amura", name: "Amura" }, { id: "purela", name: "Purela" }]);
-  expect(m.products[2]).toMatchObject({ scan: { step: "sunscreen" } });
+  expect(m.products[0]).toMatchObject({ scan: { step: "sunscreen" } });
   // Toko lain tidak berubah: tanpa data scan dan tanpa produk Purela.
   const c = await buildStorePayload(db, { baseUrl: "", mediaUrl: media, now, site: cck });
-  expect(c.products.map((p) => p.brand)).toEqual(["amura", "reglow"]);
-  expect(c.products[1]).not.toHaveProperty("scan");
+  expect(c.products.map((p) => p.brand)).toEqual(["reglow", "amura"]);
+  expect(c.products[0]).not.toHaveProperty("scan");
   expect(newOrderCode(now, () => "ABC123", mbs.orderPrefix)).toBe("MBS-261217-ABC123");
 });
 
 test("awalan order tiap toko berbeda", () => {
   const prefixes = Object.values(STORES).map((s) => s.orderPrefix);
   expect(new Set(prefixes).size).toBe(prefixes.length);
+});
+
+test("katalog per toko: checkout, admin, dan impor Shopee tidak saling menyentuh", async () => {
+  const { listProducts, saveProduct, getProductForEdit, deleteProducts } = await import("@/lib/admin/products");
+  // Produk yang sama (rgc_id, slug, shopee_id sama) boleh ada di dua toko.
+  const rg = await product({ name: "Serum", slug: "serum", rgc_id: "serum", shopee_id: "777" });
+  const cc = await product({ name: "Serum", slug: "serum", rgc_id: "serum", shopee_id: "777", store_id: "ceritacantikku" });
+  await saveProduct(db, { id: cc, name: "Serum Murah", slug: "serum", status: "publish", price: 40000, rgc_id: "serum" }, "ceritacantikku");
+  expect((await checkoutProducts(db, now, media))["serum"].price).toBe(50000);
+  expect((await checkoutProducts(db, now, media, cck.brands, cck.id))["serum"].price).toBe(40000);
+  expect((await listProducts(db)).map((p) => p.id)).toEqual([rg]);
+  expect((await listProducts(db, { store: "ceritacantikku" })).map((p) => p.id)).toEqual([cc]);
+  expect(await getProductForEdit(db, cc)).toBeNull(); // dari toko reglow
+  await expect(saveProduct(db, { id: cc, name: "x", slug: "x", status: "publish", price: 1 })).rejects.toThrow(/toko ini/);
+  await deleteProducts(db, [cc]);
+  expect((await listProducts(db, { store: "ceritacantikku" })).length).toBe(1);
+
+  // Impor Shopee ke bydokshin tidak men-draft atau mengubah produk reglowindonesia.com.
+  await importCatalog(db, buildCatalog(shopeeFiles()), "reglow", "ceritacantikku");
+  const [r] = await db.query<{ status: string; name: string }>("select status, name from products where id = $1", [rg]);
+  expect(r).toEqual({ status: "publish", name: "Serum" });
+  const [{ n }] = await db.query<{ n: number }>("select count(*)::int n from products where store_id = 'ceritacantikku' and status = 'publish'");
+  expect(n).toBeGreaterThan(0);
 });
