@@ -1,3 +1,4 @@
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 import { getSetting } from "@/lib/settings";
 import { plain } from "@/lib/text";
@@ -26,13 +27,13 @@ function itemsInSku(sku: string | null | undefined): number {
  * `brands`: brand yang dijual toko ini (lib/store/site.ts).
  */
 export async function checkoutProducts(
-  db: Db, now: Date, mediaUrl: (path: string) => string, brands: readonly string[] = ["reglow"],
+  db: Db, now: Date, mediaUrl: (path: string) => string, brands: readonly string[] = ["reglow"], store: string = currentStore().id,
 ): Promise<Record<string, CheckoutProduct>> {
   // Hanya brand yang dijual toko ini: produk brand lain ditolak di checkout karena tidak ada di daftar.
   const products = await db.query<ProductRow>(
     `select id, name, price, price_original, flash_price, flash_end, rgc_id, weight, sku, stock from products
-      where status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id`,
-    [brands],
+      where store_id = $2 and status = 'publish' and (stock is null or stock <> 0) and brand = any($1::text[]) order by sort_order, id`,
+    [brands, store],
   );
   if (!products.length) return {};
   const ids = products.map((p) => p.id);

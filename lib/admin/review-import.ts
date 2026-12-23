@@ -1,3 +1,4 @@
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 
 /** Satu baris ekspor ulasan TikTok Shop (kolom: rating, review_text, review_date, order_id, product_id, sku_id). */
@@ -18,10 +19,10 @@ const SOURCE = "TikTok Shop";
  * Ulasan dikenali dari order_id + sku_id, jadi impor ulang tidak menggandakan.
  * review_date dari ekspor TikTok dianggap jam WIB.
  */
-export async function importTiktokReviews(db: Db, rows: TiktokReviewRow[]): Promise<ReviewImportResult> {
+export async function importTiktokReviews(db: Db, rows: TiktokReviewRow[], store: string = currentStore().id): Promise<ReviewImportResult> {
   const map = new Map(
     (await db.query<{ sku_id: string; product_id: number; variant: string | null }>(
-      "select sku_id, product_id, variant from review_sku_map where channel = 'tiktok'",
+      "select sku_id, product_id, variant from review_sku_map where channel = 'tiktok' and store_id = $1", [store],
     )).map((m) => [m.sku_id, m]),
   );
   const res: ReviewImportResult = { added: 0, duplicate: 0, unmapped: {}, invalid: 0 };
@@ -53,11 +54,11 @@ export async function importTiktokReviews(db: Db, rows: TiktokReviewRow[]): Prom
   for (let i = 0; i < batch.length; i += 500) {
     const part = batch.slice(i, i + 500);
     const added = await db.query<{ id: number }>(
-      `insert into reviews (product_id, name, rating, text, variant, source, ext_id, reviewed_at)
-       select t.pid, $1, t.rating, t.text, t.variant, $2, t.ext, t.at
+      `insert into reviews (product_id, name, rating, text, variant, source, ext_id, reviewed_at, store_id)
+       select t.pid, $1, t.rating, t.text, t.variant, $2, t.ext, t.at, $9
          from unnest($3::bigint[], $4::smallint[], $5::text[], $6::text[], $7::text[], $8::timestamptz[]) as t(pid, rating, text, variant, ext, at)
-       on conflict (ext_id) do nothing returning id`,
-      [NAME, SOURCE, part.map((b) => b.pid), part.map((b) => b.rating), part.map((b) => b.text), part.map((b) => b.variant), part.map((b) => b.ext), part.map((b) => b.at)],
+       on conflict (store_id, ext_id) do nothing returning id`,
+      [NAME, SOURCE, part.map((b) => b.pid), part.map((b) => b.rating), part.map((b) => b.text), part.map((b) => b.variant), part.map((b) => b.ext), part.map((b) => b.at), store],
     );
     res.added += added.length;
     res.duplicate += part.length - added.length;

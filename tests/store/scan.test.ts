@@ -75,6 +75,6 @@ test("retinol dan eksfoliasi hanya muncul bila tidak hamil dan tidak sensitif", 
 test("rekomendasi: empat langkah, produk habis dilewati, kulit kering dapat pembersih lembut", () => {
   expect(recommend(products, rough).map((x) => x.step)).toEqual(["pembersih", "perawatan", "pelembap", "sunscreen"]);
   const dry = recommend(products, { kilap: 10, merah: 10, noda: 10, tekstur: 10 }, { kulit: "kering" });
-  expect(dry[0].p.id).toBe(159);
-  expect(recommend(products.map((p) => p.id === 159 ? { ...p, stock: 0 } : p), rough, { kulit: "kering" })[0].p.id).toBe(10);
+  expect(dry[0].p.id).toBe(24063224309); // Amura Gentle Cleanser (ID Shopee)
+  expect(recommend(products.map((p) => p.id === 24063224309 ? { ...p, stock: 0 } : p), rough, { kulit: "kering" })[0].p.id).toBe(22711607802);
 });

@@ -42,7 +42,7 @@ export async function behaviorReport(db: Db, site: string, days: number) {
        count(distinct visitor_id) filter (where event = 'ProductInterest') as interest,
        count(distinct visitor_id) filter (where event = 'AddToCart') as cart,
        count(distinct visitor_id) filter (where event = 'ViewReviews') as reviews
-     from visitor_events e left join products p on p.slug = e.product_slug
+     from visitor_events e left join products p on p.slug = e.product_slug and p.store_id = e.store_id
      where e.${w.replace("created_at", "e.created_at")} and e.product_slug is not null
      group by 1, 2 order by views desc, cart desc, interest desc limit 30`, [site],
   )).map((r) => ({ slug: String(r.slug), name: String(r.name), views: n(r.views), interest: n(r.interest), cart: n(r.cart), reviews: n(r.reviews) }));
@@ -91,7 +91,7 @@ export async function visitorList(db: Db, site: string, days: number, stage?: St
        from visitor_events where store_id = $1 and created_at >= ${since(days)}
        group by visitor_id
      )
-     select v.*, coalesce(p.name, v.last_slug, '') as last_product from v left join products p on p.slug = v.last_slug
+     select v.*, coalesce(p.name, v.last_slug, '') as last_product from v left join products p on p.slug = v.last_slug and p.store_id = $1
      ${stage ? "where v.st = $2" : ""}
      order by v.last_at desc limit 200`,
     stage ? [site, STAGES.findIndex((s) => s.key === stage)] : [site],
@@ -113,7 +113,7 @@ export async function visitorJourney(db: Db, site: string, vid: string): Promise
   await ensureTrackTables(db);
   const rows = await db.query<Record<string, unknown>>(
     `select e.created_at, e.event, e.category, e.search, e.value, e.url, e.props, coalesce(p.name, e.product_slug, '') as product
-     from visitor_events e left join products p on p.slug = e.product_slug
+     from visitor_events e left join products p on p.slug = e.product_slug and p.store_id = e.store_id
      where e.store_id = $1 and e.visitor_id = $2 order by e.created_at, e.id limit 500`,
     [site, vid.slice(0, 64)],
   );

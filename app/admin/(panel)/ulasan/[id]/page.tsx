@@ -1,3 +1,4 @@
+import { currentStore } from "@/lib/store/site";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
@@ -8,7 +9,7 @@ import { toJakartaInput } from "@/lib/time";
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
   await connection(); // data admin selalu dibaca saat request
   const { id } = await params;
-  const products = (await db().query<{ id: number; name: string }>("select id, name from products order by name")).map((p) => ({ id: Number(p.id), name: p.name }));
+  const products = (await db().query<{ id: number; name: string }>("select id, name from products where store_id = $1 order by name", [currentStore().id])).map((p) => ({ id: Number(p.id), name: p.name }));
   let initial = { product_id: products[0]?.id ?? 0, name: "", rating: 5, text: "", photos: [] as string[], skin: "", variant: "", source: "", reviewed_at: null as string | null } as Record<string, unknown>;
   if (id !== "baru") {
     const r = await getReview(db(), Number(id));

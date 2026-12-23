@@ -1,3 +1,4 @@
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 import { plain } from "@/lib/text";
 import { keywordByKey } from "./review-keywords";
@@ -65,8 +66,8 @@ export interface ReviewPage {
 /** Ulasan satu produk (atau seluruh toko) per halaman, dengan filter Shopee: foto, bintang, kata kunci, cari. */
 export async function listProductReviews(db: Db, slug: string, page: ReviewPage, mediaUrl: (path: string) => string) {
   // Hanya produk brand toko ini (mis. reglowindonesia.com tidak menampilkan ulasan brand lain).
-  const params: unknown[] = [page.brands ?? null];
-  const cond = ["p.status = 'publish'", "($1::text[] is null or p.brand = any($1::text[]))"];
+  const params: unknown[] = [page.brands ?? null, currentStore().id];
+  const cond = ["p.status = 'publish'", "($1::text[] is null or p.brand = any($1::text[]))", "p.store_id = $2"];
   if (!page.store) { params.push(slug); cond.push(`p.slug = $${params.length}`); }
   if (page.photo) cond.push("cardinality(r.photos) > 0");
   if (page.rating && page.rating >= 1 && page.rating <= 5) { params.push(Math.trunc(page.rating)); cond.push(`r.rating = $${params.length}`); }
@@ -89,6 +90,6 @@ export async function listProductReviews(db: Db, slug: string, page: ReviewPage,
 
 /** Tambah satu "Membantu". null = ulasan tidak ada. */
 export async function markHelpful(db: Db, id: number): Promise<number | null> {
-  const [r] = await db.query<{ helpful: number }>("update reviews set helpful = coalesce(helpful, 0) + 1 where id = $1 returning helpful", [id]);
+  const [r] = await db.query<{ helpful: number }>("update reviews set helpful = coalesce(helpful, 0) + 1 where id = $1 and store_id = $2 returning helpful", [id, currentStore().id]);
   return r ? Number(r.helpful) : null;
 }
