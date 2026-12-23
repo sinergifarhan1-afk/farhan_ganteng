@@ -54,7 +54,8 @@ async function Akun() {
   }
   return (
     <AkunView storeName={storeName} cs={cs} name={c.name} phone={localPhone(c.phone)} mustChange={c.must_change} orders={orders}
-      points={since ? { balance: points, history, rewards, since: settings.points_since } : null} />
+      points={since ? { balance: points, history, rewards, since: settings.points_since } : null}
+      social={{ instagram: settings.instagram_url || "", tiktok: settings.tiktok_url || "" }} />
   );
 }
 

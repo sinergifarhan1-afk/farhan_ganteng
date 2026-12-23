@@ -95,7 +95,28 @@ function Menu({ k, title, hint, open, onToggle, children }: { k: MenuKey; title:
   );
 }
 
-export function AkunView({ storeName, cs, name, phone, mustChange, orders, points }: { storeName: string; cs: string; name: string; phone: string; mustChange: boolean; orders: OrderCard[]; points: PointsData | null }) {
+/** Ikon kontak sederhana (bukan logo resmi), warna khas tiap kanal + label teks. */
+const CONTACT = {
+  wa: { label: "WhatsApp", sub: "Chat CS, balasan paling cepat", color: "#25d366", d: "M4 20l1.3-4A8 8 0 1 1 8 18.7z M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z" },
+  ig: { label: "Instagram", sub: "Info produk, promo, dan tips", color: "#e1306c", d: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M17.5 6.5h.01" },
+  tt: { label: "TikTok", sub: "Video tutorial dan live", color: "#111111", d: "M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5 M14 3c.5 2.5 2.3 4.2 5 4.5" },
+} as const;
+
+function ContactLink({ kind, href, handle }: { kind: keyof typeof CONTACT; href: string; handle?: string }) {
+  const c = CONTACT[kind];
+  return (
+    <a className={s.contact} href={href} target="_blank" rel="noopener noreferrer">
+      <span className={s.contactIco} style={{ background: c.color }} aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={c.d} /></svg>
+      </span>
+      <span className={s.contactText}><b>{c.label}</b><small>{handle || c.sub}</small></span>
+      <span className={s.chev} aria-hidden="true">›</span>
+    </a>
+  );
+}
+const handleOf = (url: string) => { const m = /\/(@?[\w.]+)\/?$/.exec(url); return m ? (m[1].startsWith("@") ? m[1] : "@" + m[1]) : ""; };
+
+export function AkunView({ storeName, cs, name, phone, mustChange, orders, points, social }: { storeName: string; cs: string; name: string; phone: string; mustChange: boolean; orders: OrderCard[]; points: PointsData | null; social: { instagram: string; tiktok: string } }) {
   const [tab, setTab] = useState("semua");
   const [pwOpen, setPwOpen] = useState(mustChange);
   const [open, setOpen] = useState<Set<MenuKey>>(() => new Set(mustChange ? ["profil"] : ["pesanan"]));
@@ -173,9 +194,12 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
       )}
 
       <Menu k="kontak" title="Hubungi Kami" open={open.has("kontak")} onToggle={() => toggle("kontak")}>
-        <div className={s.pad}>
-          <p className={s.muted}>Ada pertanyaan soal pesanan, produk, atau poin? Tim CS kami siap membantu lewat WhatsApp.</p>
-          {help ? <a className={s.primary} href={help} target="_blank" rel="noopener">Chat CS di WhatsApp</a> : <p className={s.muted}>Nomor CS belum diatur.</p>}
+        <p className={`${s.muted} ${s.pad}`}>Ada pertanyaan soal pesanan, produk, atau poin? Hubungi kami di sini.</p>
+        <div className={s.contacts}>
+          {help && <ContactLink kind="wa" href={help} />}
+          {social.instagram && <ContactLink kind="ig" href={social.instagram} handle={handleOf(social.instagram)} />}
+          {social.tiktok && <ContactLink kind="tt" href={social.tiktok} handle={handleOf(social.tiktok)} />}
+          {!help && !social.instagram && !social.tiktok && <p className={`${s.muted} ${s.pad}`}>Kontak belum diatur.</p>}
         </div>
       </Menu>
 
