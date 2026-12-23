@@ -11,6 +11,7 @@ export const productSchema = z.object({
   slug: z.string().trim().min(1).max(255).regex(/^[a-z0-9-]+$/, "Slug hanya huruf kecil, angka, dan tanda -"),
   status: z.enum(["publish", "draft"]),
   brand: z.enum(BRAND_IDS as [Brand, ...Brand[]]).default("reglow"),
+  title: z.string().trim().max(60).nullish(),
   excerpt: z.string().nullish(),
   description: z.string().nullish(),
   price: int(),
@@ -69,7 +70,7 @@ export async function saveProduct(db: Db, input: ProductInput): Promise<number> 
           where v.shopee_variation_id = any($1::text[]) and v.product_id <> coalesce($2, -1) limit 1`, [shopeeIds, p.id ?? null]);
       if (other) throw new Error(`ID variasi Shopee "${other.sid}" sudah dipakai produk "${other.name}".`);
     }
-    const cols = ["name", "slug", "status", "brand", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
+    const cols = ["name", "title", "slug", "status", "brand", "excerpt", "description", "price", "price_original", "stock", "weight", "flash_price", "flash_end", "bpom", "sku", "rgc_id", "rating", "sold", "badges", "favorite", "live", "live_order", "sort_order"] as const;
     const vals = cols.map((c) => (p as Record<string, unknown>)[c] ?? null);
     let id: number;
     if (p.id) {

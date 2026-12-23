@@ -3,6 +3,8 @@ export interface ProductRow {
   shopee_id: string | null;
   slug: string;
   name: string;
+  /** Judul singkat untuk toko (kosong = pakai name). Tidak ditimpa impor Shopee. */
+  title?: string | null;
   excerpt: string | null;
   description: string | null;
   price: number;
