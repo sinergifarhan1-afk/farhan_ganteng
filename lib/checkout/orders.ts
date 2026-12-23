@@ -19,6 +19,8 @@ export interface NewOrder {
   subtotal: number;
   shipping_cost: number;
   service_fee: number;
+  /** Biaya lainnya (Rp). Kolom bisa belum ada di server lama: undefined. */
+  other_fee?: number;
   voucher_product: number;
   voucher_shipping: number;
   total: number;
@@ -60,6 +62,7 @@ function row(r: Record<string, unknown> | undefined): OrderRow | null {
   if (!r) return null;
   const o = { ...r } as Record<string, unknown>;
   for (const k of NUM) o[k] = Number(o[k]);
+  if (o.other_fee !== undefined && o.other_fee !== null) o.other_fee = Number(o.other_fee);
   return o as unknown as OrderRow;
 }
 
@@ -101,9 +104,11 @@ const val = (k: string, v: unknown) =>
   JSONB.has(k) ? JSON.stringify(v ?? (k === "items" ? [] : {})) : k === "store_id" ? (v || "reglow") : v;
 
 export async function createOrder(db: Db, o: NewOrder): Promise<OrderRow> {
+  // Kolom other_fee hanya disebut bila ada biaya lainnya: database yang belum dimigrasi tetap bisa menerima order.
+  const cols: (keyof NewOrder)[] = Number(o.other_fee) > 0 ? [...COLS, "other_fee"] : [...COLS];
   const [r] = await db.query(
-    `insert into orders (${COLS.join(", ")}) values (${COLS.map((k, i) => ph(k, i + 1)).join(", ")}) returning *`,
-    COLS.map((k) => val(k, o[k])),
+    `insert into orders (${cols.join(", ")}) values (${cols.map((k, i) => ph(k, i + 1)).join(", ")}) returning *`,
+    cols.map((k) => val(k, o[k])),
   );
   return row(r)!;
 }

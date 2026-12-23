@@ -250,6 +250,7 @@
         (o.voucher_product ? row('Voucher Diskon', '-' + rupiah(o.voucher_product), 'rgct-minus') : '') +
         (o.voucher_shipping ? row('Voucher Ongkir', '-' + rupiah(o.voucher_shipping), 'rgct-minus') : '') +
         (o.service_fee ? row('Biaya Layanan', rupiah(o.service_fee)) : '') +
+        (o.other_fee ? row('Biaya Lainnya', rupiah(o.other_fee)) : '') +
         row('Total Pembayaran', rupiah(o.total), 'rgcs-row-total') +
       '</div>' +
 

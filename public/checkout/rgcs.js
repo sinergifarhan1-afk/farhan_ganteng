@@ -328,7 +328,9 @@
     // Kode voucher ditambahkan ke voucher otomatis (sama dengan server).
     var vCode = state.code ? Math.min(tierAmount(state.code, sub), sub - vProd) : 0;
     var fee = state.rateKey && isCod() ? serviceFee(sub - vProd - vCode, ship - vShip) : 0;
-    return { sub: sub, ship: ship, vProd: vProd, vCode: vCode, vShip: vShip, fee: fee, total: sub - vProd - vCode + ship - vShip + fee };
+    // Biaya lainnya: nominal tetap untuk semua order (COD & transfer), sama dengan server.
+    var other = Math.max(0, Math.round(parseFloat(CFG.otherFee) || 0));
+    return { sub: sub, ship: ship, vProd: vProd, vCode: vCode, vShip: vShip, fee: fee, other: other, total: sub - vProd - vCode + ship - vShip + fee + other };
   }
   function itemCount() {
     return cartItems().reduce(function (n, i) { return n + i.qty; }, 0);
@@ -829,6 +831,8 @@
     $('[data-rgcs-shipping]').textContent = state.rateKey ? rupiah(ship) : '-';
     $('[data-rgcs-feerow]').hidden = !(isCod() && parseFloat(CFG.feePercent) > 0);
     $('[data-rgcs-fee]').textContent = state.rateKey ? rupiah(fee) : '-';
+    var otherRow = $('[data-rgcs-otherrow]');
+    if (otherRow) { otherRow.hidden = !(P.other > 0); $('[data-rgcs-other]').textContent = rupiah(P.other); }
     $('[data-rgcs-vprodrow]').hidden = P.vProd <= 0;
     $('[data-rgcs-vprod]').textContent = '-' + rupiah(P.vProd);
     $('[data-rgcs-vcoderow]').hidden = P.vCode <= 0;

@@ -41,6 +41,7 @@ export function checkoutConfig({ settings, secrets, products, store, now, pixels
     payMethods,
     pixels,
     feePercent: Math.max(0, Number(settings.service_fee_percent) || 0),
+    otherFee: Math.max(0, Math.round(Number(settings.other_fee) || 0)),
     vouchers: {
       tiers: productVouchers(store, now),
       shipCod: ship.cod.value,

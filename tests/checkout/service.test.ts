@@ -55,6 +55,16 @@ describe("placeOrder", () => {
     expect(o.log).toContain("Order COD dibuat. Total ditagih saat paket diterima: Rp187.200.");
   });
 
+  it("biaya lainnya ditambahkan ke total COD dan transfer, tersimpan di order", async () => {
+    const d = deps({ settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah", other_fee: 4000 } });
+    const cod = await placeOrder(d, body());
+    expect(cod.body).toMatchObject({ success: true, total: 191200 });
+    expect(await getOrderByCode(db, String(cod.body.order_code))).toMatchObject({ other_fee: 4000, service_fee: 7200, total: 191200 });
+    const tf = await placeOrder(d, body({ payment_method: "gopay" }));
+    expect(tf.body).toMatchObject({ success: true, total: 179000 });
+    expect(await getOrderByCode(db, String(tf.body.order_code))).toMatchObject({ other_fee: 4000, total: 179000 });
+  });
+
   it("SKU produk tersimpan di item order", async () => {
     const d = deps();
     d.products = { "shp-1": { ...products["shp-1"], sku: "RG-PG-20" } };
