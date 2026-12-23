@@ -2,6 +2,7 @@
  * Status YouTube Live untuk pop-up LIVE (port RGT_Live). Dicek di server lewat YouTube Data API v3,
  * hasil di-cache 60 detik agar kuota aman (sekitar 2 unit per menit). Kunci API tidak pernah ke browser.
  */
+import { settingKey } from "@/lib/settings";
 import type { Db } from "@/lib/db/sql";
 import { cacheClaim, cacheGet, cacheSet } from "@/lib/checkout/orders";
 
@@ -100,7 +101,8 @@ export async function liveStatus(d: YoutubeDeps): Promise<LiveStatus> {
 export async function pinnedSlug(db: Db): Promise<string> {
   const [r] = await db.query<{ slug: string }>(
     `select p.slug from settings s join products p on p.id = (case when jsonb_typeof(s.value) = 'number' then (s.value #>> '{}')::bigint end)
-      where s.key = 'live_pinned' and p.status = 'publish' and p.live`,
+      where s.key = $1 and p.status = 'publish' and p.live`,
+    [settingKey("live_pinned")],
   );
   return r?.slug ?? "";
 }
@@ -109,8 +111,8 @@ export async function pinnedSlug(db: Db): Promise<string> {
 export async function pinnedFlash(db: Db, now: Date = new Date()): Promise<{ slug: string; price: number; end: number } | null> {
   const [r] = await db.query<{ slug: string; flash_price: number; flash_end: Date | string }>(
     `select p.slug, p.flash_price, p.flash_end from settings s join products p on p.id = (case when jsonb_typeof(s.value) = 'number' then (s.value #>> '{}')::bigint end)
-      where s.key = 'live_pinned' and p.status = 'publish' and p.live and p.flash_price > 0 and p.flash_end > $1`,
-    [now.toISOString()],
+      where s.key = $2 and p.status = 'publish' and p.live and p.flash_price > 0 and p.flash_end > $1`,
+    [now.toISOString(), settingKey("live_pinned")],
   );
   return r ? { slug: r.slug, price: Number(r.flash_price), end: new Date(r.flash_end).getTime() } : null;
 }

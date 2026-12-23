@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
-import { putSetting } from "@/lib/settings";
+import { putSetting, settingKey } from "@/lib/settings";
 
 export interface LiveProduct { id: number; name: string; price: number; stock: number | null; live: boolean; live_order: number; image: string | null }
 
@@ -44,7 +44,8 @@ export async function liveFlashInfo(db: Db, now: Date = new Date()): Promise<Liv
   const [r] = await db.query<{ id: number; name: string; price: number; flash_price: number; flash_end: Date | string | null }>(
     `select p.id, p.name, p.price, p.flash_price, p.flash_end from settings s
        join products p on p.id = (case when jsonb_typeof(s.value) = 'number' then (s.value #>> '{}')::bigint end)
-      where s.key = 'live_pinned'`,
+      where s.key = $1`,
+    [settingKey("live_pinned")],
   );
   if (!r) return null;
   const end = r.flash_end ? new Date(r.flash_end) : null;
