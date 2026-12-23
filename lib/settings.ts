@@ -1,14 +1,14 @@
 import { config } from "@/lib/config";
 import type { Db } from "@/lib/db/sql";
-import { DEFAULT_STORE_ID, type StoreDef } from "@/lib/store/site";
+import { currentStore, DEFAULT_STORE_ID, type StoreDef } from "@/lib/store/site";
 
 type Defaults = typeof config.defaults;
 
 /**
- * Pengaturan yang berbeda per toko (identitas, tampilan, live). Untuk toko selain reglowindonesia.com
- * disimpan dengan kunci "<kunci>@<id toko>"; kalau belum diisi, pakai default plugin (bukan nilai milik
- * reglowindonesia.com, supaya logo/banner Reglow tidak ikut tampil). Kunci lain (voucher, berat, moderasi
- * komentar) dipakai bersama semua toko.
+ * Semua pengaturan disimpan per toko. reglowindonesia.com memakai kunci polos ("vouchers"); toko lain
+ * memakai "<kunci>@<id toko>". Kunci identitas (STORE_KEYS) yang belum diisi memakai default plugin
+ * (bukan nilai Reglow), supaya logo/banner Reglow tidak ikut tampil. Kunci lain disalin dari
+ * reglowindonesia.com sekali saat pemisahan (migrasi 20261223000007), lalu berdiri sendiri.
  */
 export const STORE_KEYS = new Set<string>([
   "store_name", "store_logo", "store_cover", "store_rating", "store_followers", "store_videos", "store_stats",
@@ -17,12 +17,13 @@ export const STORE_KEYS = new Set<string>([
 ]);
 
 type SiteRef = Pick<StoreDef, "id"> | null | undefined;
-const storeId = (site: SiteRef) => site?.id ?? DEFAULT_STORE_ID;
+/** Tanpa toko = toko milik deploy ini. */
+const storeId = (site: SiteRef) => site?.id ?? currentStore().id;
 
 /** Kunci baris di tabel settings untuk toko tertentu. */
 export function settingKey(key: string, site?: SiteRef): string {
   const id = storeId(site);
-  return id !== DEFAULT_STORE_ID && STORE_KEYS.has(key) ? `${key}@${id}` : key;
+  return id !== DEFAULT_STORE_ID ? `${key}@${id}` : key;
 }
 
 /** Nilai pengaturan; kalau belum pernah disimpan, pakai default plugin. */
@@ -31,15 +32,9 @@ export async function getSettings(db: Db, site?: SiteRef): Promise<Record<string
   const rows = await db.query<{ key: string; value: unknown }>("select key, value from settings");
   const out: Record<string, unknown> = { ...config.defaults };
   for (const r of rows) {
-    if (r.key.includes("@")) continue;
-    if (id !== DEFAULT_STORE_ID && STORE_KEYS.has(r.key)) continue;
-    out[r.key] = r.value;
-  }
-  if (id !== DEFAULT_STORE_ID) {
-    for (const r of rows) {
-      const at = r.key.lastIndexOf("@");
-      if (at > 0 && r.key.slice(at + 1) === id && STORE_KEYS.has(r.key.slice(0, at))) out[r.key.slice(0, at)] = r.value;
-    }
+    const at = r.key.lastIndexOf("@");
+    if (id === DEFAULT_STORE_ID) { if (at < 0) out[r.key] = r.value; }
+    else if (at > 0 && r.key.slice(at + 1) === id) out[r.key.slice(0, at)] = r.value;
   }
   return out as Record<string, unknown> & Defaults;
 }

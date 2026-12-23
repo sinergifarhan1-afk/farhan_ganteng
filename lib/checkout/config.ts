@@ -1,7 +1,8 @@
 import { PROVINCES } from "./region";
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
-import { putSetting } from "@/lib/settings";
+import { putSetting, settingKey } from "@/lib/settings";
+import type { StoreDef } from "@/lib/store/site";
 
 /** Pengaturan checkout non-rahasia. Default sama dengan plugin Reglow Checkout 1.14.0, kecuali ongkir default RajaOngkir. */
 export const CHECKOUT_DEFAULTS = {
@@ -89,17 +90,19 @@ export type CheckoutSettingsInput = z.input<typeof checkoutSettingsSchema>;
 
 const KEYS = Object.keys(CHECKOUT_DEFAULTS);
 
-export async function getCheckoutSettings(db: Db): Promise<CheckoutSettings> {
-  const rows = await db.query<{ key: string; value: unknown }>("select key, value from settings where key = any($1)", [KEYS]);
+/** Pengaturan checkout milik satu toko (default: toko deploy ini). */
+export async function getCheckoutSettings(db: Db, site?: Pick<StoreDef, "id">): Promise<CheckoutSettings> {
+  const keys = KEYS.map((k) => settingKey(k, site));
+  const rows = await db.query<{ key: string; value: unknown }>("select key, value from settings where key = any($1)", [keys]);
   const out: Record<string, unknown> = { ...CHECKOUT_DEFAULTS };
-  for (const r of rows) out[r.key] = r.value;
+  for (const r of rows) out[r.key.split("@")[0]] = r.value;
   return out as CheckoutSettings;
 }
 
-export async function saveCheckoutSettings(db: Db, input: CheckoutSettingsInput): Promise<void> {
+export async function saveCheckoutSettings(db: Db, input: CheckoutSettingsInput, site?: Pick<StoreDef, "id">): Promise<void> {
   const s = checkoutSettingsSchema.parse(input);
   await db.tx(async (t) => {
-    for (const [k, v] of Object.entries(s)) await putSetting(t, k, v);
+    for (const [k, v] of Object.entries(s)) await putSetting(t, k, v, site);
   });
 }
 

@@ -1,3 +1,4 @@
+import { CHECKOUT_DEFAULTS, getCheckoutSettings, saveCheckoutSettings } from "@/lib/checkout/config";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
@@ -71,12 +72,14 @@ test("kode order memakai awalan toko", () => {
   expect(newOrderCode(now, () => "ABC123", cck.orderPrefix)).toBe("CCK-261217-ABC123");
 });
 
-test("pengaturan identitas per toko; voucher dipakai bersama", async () => {
+test("semua pengaturan per toko, termasuk voucher dan checkout", async () => {
   await putSetting(db, "store_name", "Reglow Indonesia");
   await putSetting(db, "store_logo", "logo-reglow.png");
+  await putSetting(db, "vouchers", [{ code: "REGLOW", type: "nominal", value: 1000, min: 0, max: 0, label: "", until: null }]);
   await saveSettings(db, { store_name: "Cerita Cantikku", vouchers: [{ code: "HEMAT", type: "nominal", value: 5000, min: 0, max: 0, label: "", until: null }] }, cck);
   expect(settingKey("store_name", cck)).toBe("store_name@ceritacantikku");
-  expect(settingKey("vouchers", cck)).toBe("vouchers");
+  expect(settingKey("vouchers", cck)).toBe("vouchers@ceritacantikku");
+  expect(settingKey("vouchers")).toBe("vouchers");
 
   const r = await getSettings(db);
   const c = await getSettings(db, cck);
@@ -84,9 +87,15 @@ test("pengaturan identitas per toko; voucher dipakai bersama", async () => {
   expect(c.store_name).toBe("Cerita Cantikku");
   expect(c.store_logo).toBe(""); // belum diisi: default, bukan logo Reglow
   expect((c.vouchers as unknown as { code: string }[]).map((v) => v.code)).toEqual(["HEMAT"]);
-  expect((r.vouchers as unknown as { code: string }[]).map((v) => v.code)).toEqual(["HEMAT"]);
+  expect((r.vouchers as unknown as { code: string }[]).map((v) => v.code)).toEqual(["REGLOW"]);
   expect(await getSetting(db, "store_name", cck)).toBe("Cerita Cantikku");
   expect(Object.keys(r).some((k) => k.includes("@"))).toBe(false);
+
+  await saveCheckoutSettings(db, { other_fee: 4000 });
+  await saveCheckoutSettings(db, { other_fee: 2500 }, cck);
+  expect((await getCheckoutSettings(db)).other_fee).toBe(4000);
+  expect((await getCheckoutSettings(db, cck)).other_fee).toBe(2500);
+  expect((await getCheckoutSettings(db, { id: "mybeautyspace" })).other_fee).toBe(CHECKOUT_DEFAULTS.other_fee);
 });
 
 test("Pixel per toko; kunci tidak boleh dipakai dua toko", async () => {
