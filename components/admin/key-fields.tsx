@@ -18,6 +18,7 @@ const LABEL: Record<SecretKey, string> = {
   YOUTUBE_API_KEY: "YouTube Data API Key",
   WA_ACCESS_WEBHOOK_URL: "URL webhook WhatsApp otomatis (n8n)",
   WA_ACCESS_WEBHOOK_SECRET: "Rahasia webhook WhatsApp (n8n)",
+  WA_REMINDER_WEBHOOK_URL: "URL webhook pengingat bayar transfer (n8n)",
 };
 
 /** Isian kunci API: hanya bisa ditulis; yang tersimpan tampil 4 karakter terakhirnya saja. */
