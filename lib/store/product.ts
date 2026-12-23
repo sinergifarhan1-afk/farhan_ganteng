@@ -28,7 +28,7 @@ export function toStoreProduct(p: ProductWithRelations, o: StoreProductOptions) 
   return {
     id: p.id,
     slug: p.slug,
-    name: plain(p.name),
+    name: plain(p.title?.trim() || p.name),
     excerpt: plain(String(p.excerpt ?? "").replace(/<[^>]*>/g, "")),
     description: p.description ?? "",
     price: Number(p.price),

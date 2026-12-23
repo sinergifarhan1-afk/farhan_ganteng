@@ -8,7 +8,7 @@ import { BRANDS, BRAND_IDS, type Brand } from "@/lib/store/site";
 
 type Variant = { id?: number; name: string; price: number | null; stock: number | null; weight?: number | null; sku?: string | null; shopee_variation_id?: string | null };
 export type ProductFormValue = {
-  id?: number; name: string; slug: string; status: "publish" | "draft"; brand?: Brand; excerpt?: string | null; description?: string | null;
+  id?: number; name: string; slug: string; status: "publish" | "draft"; brand?: Brand; title?: string | null; excerpt?: string | null; description?: string | null;
   price: number; price_original: number; stock: number | null; weight: number | null; flash_price: number; flash_end: string | null;
   bpom?: string | null; sku?: string | null; rgc_id?: string | null; rating: number; sold: number; badges: string[]; favorite: boolean; live: boolean;
   live_order: number; sort_order: number; categories: number[]; variants: Variant[]; images: string[];
@@ -55,6 +55,11 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
               </select>
               <p className="hint">Menentukan toko yang menampilkan produk ini.</p>
             </div>
+          </div>
+          <div>
+            <label className="lbl" htmlFor="title">Judul singkat di toko</label>
+            <input id="title" className="inp" maxLength={60} value={v.title ?? ""} onChange={(e) => set("title", e.target.value)} placeholder="Contoh: Serum Bikin Flek Pudar dalam 14 Hari" />
+            <p className="hint">Tampil di kartu &amp; halaman produk. Maksimal ±40 huruf agar tidak terpotong. Kosong = pakai nama lengkap. Impor Shopee tidak menimpa judul ini.</p>
           </div>
           <div>
             <label className="lbl" htmlFor="excerpt">Ringkasan</label>

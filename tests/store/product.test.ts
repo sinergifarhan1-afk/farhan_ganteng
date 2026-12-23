@@ -70,3 +70,9 @@ test("stok varian ikut ke toko bila diatur (0 = habis)", () => {
   }));
   expect(s.variants.map((v) => (v as { stock?: number }).stock)).toEqual([0, 4, undefined]);
 });
+
+test("judul singkat dipakai di toko bila diisi, selain itu nama lengkap", () => {
+  expect(store(product({ name: "Reglow Serum Panjang - Membantu ...", title: "Serum Flek Pudar 14 Hari" })).name).toBe("Serum Flek Pudar 14 Hari");
+  expect(store(product({ name: "Produk A", title: "  " })).name).toBe("Produk A");
+  expect(store(product({ name: "Produk A" })).name).toBe("Produk A");
+});
