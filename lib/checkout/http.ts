@@ -1,4 +1,6 @@
 /** Handler HTTP /api/checkout/* yang bisa dites tanpa Next (deps disuntik). Bentuk JSON sama dengan REST plugin. */
+import { sessionCustomer } from "@/lib/customer/account";
+import { readCookie } from "@/lib/customer/http";
 import type { Db } from "@/lib/db/sql";
 import { saveLead } from "./leads";
 import { throttle } from "./orders";
@@ -70,7 +72,9 @@ export async function order(req: Request, ctx: HttpCtx): Promise<Response> {
   if (/^08\d{7,12}$/.test(phone) && !(await throttle(ctx.db, "order-wa", phone, 8, 600))) {
     return fail("Terlalu banyak pesanan dari nomor WhatsApp ini. Coba lagi 10 menit lagi.", 429);
   }
-  return json(await placeOrder(await ctx.deps(), b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "" }));
+  // Tukar poin memakai akun pelanggan yang sedang masuk (cookie sesi /akun), bukan nomor yang diketik di form.
+  const who = b.redeem_points ? await sessionCustomer(ctx.db, readCookie(req)).catch(() => null) : null;
+  return json(await placeOrder(await ctx.deps(), b, { ip: clientIp(req), ua: req.headers.get("user-agent") ?? "", customerPhone: who?.phone }));
 }
 
 /** Simpan otomatis formulir checkout (calon pembeli). Selalu 200 kecuali batas/permintaan rusak: pembeli tidak melihat hasilnya. */

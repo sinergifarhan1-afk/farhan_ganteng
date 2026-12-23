@@ -4,7 +4,8 @@ import type { Db } from "@/lib/db/sql";
 import { saveTiktokPixel } from "@/lib/track/tiktok-pixels";
 import { createTestDb } from "../db/harness";
 import { CHECKOUT_DEFAULTS, type CheckoutSecrets } from "@/lib/checkout/config";
-import { getOrder, getOrderByCode } from "@/lib/checkout/orders";
+import { getOrder, getOrderByCode, setPaymentStatusUnlessPaid } from "@/lib/checkout/orders";
+import { ensurePointsTable, pointBalance } from "@/lib/customer/points";
 import type { CheckoutProduct, Rate } from "@/lib/checkout/pricing";
 import { rememberDistricts } from "@/lib/checkout/shipping";
 import { handleLincahWebhook, handleMidtransNotify, orderStatus, placeOrder, type CheckoutDeps } from "@/lib/checkout/service";
@@ -74,6 +75,24 @@ describe("placeOrder", () => {
     expect(String(cod.body.message)).toContain("Papua");
     expect((await placeOrder(d, body({ district_code: "999", payment_method: "gopay" }))).body).toMatchObject({ success: true });
     expect((await placeOrder(d, body())).body).toMatchObject({ success: true, cod: true }); // Jakarta tetap COD
+  });
+
+  it("tukar poin: harga produk dibayar poin dari akun yang masuk; saldo kurang/tidak masuk ditolak; gagal = poin kembali", async () => {
+    const d = deps({ settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah", points_since: "2026-12-01" } });
+    await ensurePointsTable(db);
+    await db.query("insert into customer_points (store_id, phone, delta, reason) values ('reglow', '6281234567890', 250000, 'earn')");
+    const who = { ip: "", ua: "", customerPhone: "081234567890" };
+    expect((await placeOrder(d, body({ redeem_points: true }))).status).toBe(401);
+    const r = await placeOrder(d, body({ redeem_points: true, payment_method: "gopay" }), who);
+    expect(r.body).toMatchObject({ success: true, total: 15000 }); // 200.000 produk dibayar poin, ongkir 15.000 tanpa voucher
+    const o = (await getOrderByCode(db, String(r.body.order_code)))!;
+    expect(o).toMatchObject({ points_used: 200000, voucher_product: 0, voucher_shipping: 0, total: 15000 });
+    expect(await pointBalance(db, "reglow", "081234567890")).toBe(50000);
+    const poor = await placeOrder(d, body({ redeem_points: true }), who);
+    expect(poor.status).toBe(409);
+    expect(poor.body).toMatchObject({ code: "points_insufficient" });
+    await setPaymentStatusUnlessPaid(db, o.id, "failed");
+    expect(await pointBalance(db, "reglow", "081234567890")).toBe(250000);
   });
 
   it("SKU produk tersimpan di item order", async () => {

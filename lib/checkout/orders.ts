@@ -1,3 +1,4 @@
+import { refundPoints } from "@/lib/customer/points";
 import { randomInt } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
 import { releaseStock } from "./stock";
@@ -21,6 +22,8 @@ export interface NewOrder {
   service_fee: number;
   /** Biaya lainnya (Rp). Kolom bisa belum ada di server lama: undefined. */
   other_fee?: number;
+  /** Poin yang dipakai menukar produk. Kolom bisa belum ada: undefined. */
+  points_used?: number;
   voucher_product: number;
   voucher_shipping: number;
   total: number;
@@ -62,7 +65,7 @@ function row(r: Record<string, unknown> | undefined): OrderRow | null {
   if (!r) return null;
   const o = { ...r } as Record<string, unknown>;
   for (const k of NUM) o[k] = Number(o[k]);
-  if (o.other_fee !== undefined && o.other_fee !== null) o.other_fee = Number(o.other_fee);
+  for (const k of ["other_fee", "points_used"]) if (o[k] !== undefined && o[k] !== null) o[k] = Number(o[k]);
   return o as unknown as OrderRow;
 }
 
@@ -105,7 +108,9 @@ const val = (k: string, v: unknown) =>
 
 export async function createOrder(db: Db, o: NewOrder): Promise<OrderRow> {
   // Kolom other_fee hanya disebut bila ada biaya lainnya: database yang belum dimigrasi tetap bisa menerima order.
-  const cols: (keyof NewOrder)[] = Number(o.other_fee) > 0 ? [...COLS, "other_fee"] : [...COLS];
+  const cols: (keyof NewOrder)[] = [...COLS];
+  if (Number(o.other_fee) > 0) cols.push("other_fee");
+  if (Number(o.points_used) > 0) cols.push("points_used");
   const [r] = await db.query(
     `insert into orders (${cols.join(", ")}) values (${cols.map((k, i) => ph(k, i + 1)).join(", ")}) returning *`,
     cols.map((k) => val(k, o[k])),
@@ -233,7 +238,10 @@ export async function setPaymentStatusUnlessPaid(db: Db, id: number, status: Exc
     ? await db.query("update orders set payment_status = $2, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status])
     : await db.query("update orders set payment_status = $2, payment_type = $3, updated_at = now() where id = $1 and payment_status not in ('paid', $2) returning id", [id, status, paymentType]);
   // Pesanan gagal/kedaluwarsa: stok yang ditahan saat pesanan dibuat dikembalikan (sekali saja).
-  if (rows.length && status === "failed") await releaseStock(db, id, now);
+  if (rows.length && status === "failed") {
+    await releaseStock(db, id, now);
+    await refundPoints(db, id); // pesanan tukar poin batal: poin kembali (sekali)
+  }
   return rows.length > 0;
 }
 

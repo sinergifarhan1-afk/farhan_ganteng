@@ -27,6 +27,11 @@ describe("snapBody", () => {
     expect(b.item_details.at(-1)).toEqual({ id: "BIAYA-LAINNYA", price: 4000, quantity: 1, name: "Biaya Lainnya" });
     expect(b.item_details.reduce((n, i) => n + i.price * i.quantity, 0)).toBe(186200);
   });
+  it("tukar poin jadi item negatif; jumlah tetap sama dengan gross_amount", () => {
+    const b = snapBody({ ...order, voucher_product: 0, voucher_shipping: 0, service_fee: 0, points_used: 200000, total: 15000 } as OrderRow, { expiryMinutes: 1440, enabledPayments: "", onlyPayment: "", finishUrl: "" });
+    expect(b.item_details.at(-1)).toEqual({ id: "TUKAR-POIN", price: -200000, quantity: 1, name: "Tukar Poin" });
+    expect(b.item_details.reduce((n, i) => n + i.price * i.quantity, 0)).toBe(15000);
+  });
   it("metode pilihan pembeli mengunci Snap, kedaluwarsa min 15", () => {
     const b = snapBody(order, { expiryMinutes: 5, enabledPayments: "gopay, bca_va", onlyPayment: "gopay", finishUrl: "" });
     expect(b.enabled_payments).toEqual(["gopay"]);

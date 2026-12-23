@@ -9,7 +9,10 @@ import { customerOrders, localPhone, sessionCustomer } from "@/lib/customer/acco
 import { COOKIE } from "@/lib/customer/http";
 import { orderSteps, reorderUrl } from "@/lib/customer/view";
 import { currentStore } from "@/lib/store/site";
-import { AkunLogin, AkunView, type OrderCard } from "./akun-client";
+import { pointBalance, pointHistory, syncEarnedPoints } from "@/lib/customer/points";
+import { checkoutProducts } from "@/lib/checkout/catalog";
+import { mediaUrl } from "@/lib/store/media";
+import { AkunLogin, AkunView, type OrderCard, type PointRow, type Reward } from "./akun-client";
 
 export const metadata: Metadata = { title: `Pesanan Saya | ${currentStore().title}`, robots: { index: false, follow: false } };
 
@@ -33,7 +36,26 @@ async function Akun() {
       reorder: reorderUrl(items.map((i) => ({ id: String(i.id), qty: Number(i.qty) }))),
     };
   });
-  return <AkunView storeName={storeName} cs={cs} name={c.name} phone={localPhone(c.phone)} mustChange={c.must_change} orders={orders} />;
+  // Poin: masuk otomatis untuk pesanan yang sudah diterima (sejak tanggal fitur aktif, WIB).
+  const settings = await getCheckoutSettings(conn);
+  const since = settings.points_since ? new Date(`${settings.points_since}T00:00:00+07:00`) : null;
+  let points = 0;
+  let history: PointRow[] = [];
+  let rewards: Reward[] = [];
+  if (since) {
+    await syncEarnedPoints(conn, site.id, c.phone, since).catch(() => 0);
+    points = await pointBalance(conn, site.id, c.phone).catch(() => 0);
+    history = (await pointHistory(conn, site.id, c.phone, 30).catch(() => [])).map((h) => ({ reason: h.reason, delta: h.delta, code: h.order_code, at: new Date(h.created_at).toISOString() }));
+    const products = await checkoutProducts(conn, new Date(), mediaUrl, site.brands).catch(() => ({}));
+    rewards = Object.values(products)
+      .filter((p) => p.catalog && p.price > 0 && (p.stock === undefined || p.stock === null || p.stock > 0))
+      .sort((a, b) => a.price - b.price)
+      .map((p) => ({ id: p.id, name: p.name, image: p.image, points: p.price }));
+  }
+  return (
+    <AkunView storeName={storeName} cs={cs} name={c.name} phone={localPhone(c.phone)} mustChange={c.must_change} orders={orders}
+      points={since ? { balance: points, history, rewards, since: settings.points_since } : null} />
+  );
 }
 
 export default function Page() {

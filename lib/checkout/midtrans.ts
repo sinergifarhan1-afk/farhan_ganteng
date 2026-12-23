@@ -46,6 +46,7 @@ export function snapBody(order: OrderRow, o: SnapOptions) {
   if (Number(order.voucher_shipping) > 0) items.push({ id: "VOUCHER-SHIPPING", price: -Number(order.voucher_shipping), quantity: 1, name: "Voucher Ongkir" });
   if (Number(order.service_fee) > 0) items.push({ id: "BIAYA-LAYANAN", price: Number(order.service_fee), quantity: 1, name: "Biaya Layanan" });
   if (Number(order.other_fee) > 0) items.push({ id: "BIAYA-LAINNYA", price: Number(order.other_fee), quantity: 1, name: "Biaya Lainnya" });
+  if (Number(order.points_used) > 0) items.push({ id: "TUKAR-POIN", price: -Number(order.points_used), quantity: 1, name: "Tukar Poin" });
 
   const name = cut(order.customer_name, 50);
   const customer: Record<string, unknown> = {

@@ -60,28 +60,131 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
 
 const TABS = [["semua", "Semua"], ["wait", "Belum Bayar"], ["Dikemas", "Dikemas"], ["Dikirim", "Dikirim"], ["done", "Selesai"]] as const;
 
-export function AkunView({ storeName, cs, name, phone, mustChange, orders }: { storeName: string; cs: string; name: string; phone: string; mustChange: boolean; orders: OrderCard[] }) {
+export interface PointRow { reason: "earn" | "redeem" | "refund"; delta: number; code: string; at: string }
+export interface Reward { id: string; name: string; image: string; points: number }
+interface PointsData { balance: number; history: PointRow[]; rewards: Reward[]; since: string }
+
+const pts = (n: number) => Math.round(n).toLocaleString("id-ID");
+const REASON: Record<PointRow["reason"], string> = { earn: "Poin dari pesanan", redeem: "Tukar poin", refund: "Poin dikembalikan" };
+
+type MenuKey = "profil" | "pesanan" | "poin" | "tukar" | "kontak" | "toko";
+const ICON: Record<MenuKey, string> = {
+  profil: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0",
+  pesanan: "M5 4h14v16H5z M9 9h6 M9 13h6 M9 17h4",
+  poin: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M9 9.5h4.5a1.75 1.75 0 0 1 0 3.5H10.5a1.75 1.75 0 0 0 0 3.5H15 M12 7.5v1.5 M12 16.5V18",
+  tukar: "M4 8h13l-3-3 M20 16H7l3 3",
+  kontak: "M4 20l1.3-4A8 8 0 1 1 8 18.7z",
+  toko: "M3 9l1.5-5h15L21 9 M4 9v11h16V9 M3 9h18 M9 20v-6h6v6",
+};
+
+/** Satu menu: klik judul untuk membuka/menutup isinya (dropdown). */
+function Menu({ k, title, hint, open, onToggle, children }: { k: MenuKey; title: string; hint?: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const id = `akun-${k}`;
+  return (
+    <section className={s.menu}>
+      <button type="button" className={s.menuHead} aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[k]} /></svg>
+        <span className={s.menuTitle}>{title}</span>
+        {hint && <span className={s.menuHint}>{hint}</span>}
+        <span className={s.chev} aria-hidden="true">›</span>
+      </button>
+      <div id={id} className={s.menuBody} data-open={open ? "" : undefined} role="region" aria-label={title}>
+        <div inert={!open}>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+export function AkunView({ storeName, cs, name, phone, mustChange, orders, points }: { storeName: string; cs: string; name: string; phone: string; mustChange: boolean; orders: OrderCard[]; points: PointsData | null }) {
   const [tab, setTab] = useState("semua");
   const [pwOpen, setPwOpen] = useState(mustChange);
+  const [open, setOpen] = useState<Set<MenuKey>>(() => new Set(mustChange ? ["profil"] : ["pesanan"]));
+  const toggle = (k: MenuKey) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const shown = useMemo(() => orders.filter((o) => tab === "semua" || o.tone === tab || o.status === tab), [orders, tab]);
   const out = async () => { await call("/api/akun/logout", {}).catch(() => null); location.reload(); };
+  const unpaid = orders.filter((o) => o.pending).length;
+  const help = wa(cs, `Halo admin ${storeName}, saya mau bertanya. Nomor WhatsApp saya: ${phone}`);
   return (
     <div className={s.page}>
-      <Head title="Pesanan Saya" right={<button type="button" className={s.headBtn} onClick={out}>Keluar</button>} />
+      <Head title="Akun Saya" right={<button type="button" className={s.headBtn} onClick={out}>Keluar</button>} />
       <section className={s.me}>
         <span className={s.avatar} aria-hidden="true">{(name || "P").charAt(0).toUpperCase()}</span>
         <div><b>{name || "Pelanggan"}</b><small>{phone} · {storeName}</small></div>
-        <button type="button" className={s.ghost} onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>Ganti password</button>
+        {points && <button type="button" className={s.pointChip} onClick={() => setOpen((o) => new Set(o).add("poin"))}>{pts(points.balance)} poin</button>}
       </section>
-      {pwOpen && <PasswordForm first={mustChange} onDone={() => setPwOpen(false)} />}
-      <nav className={s.tabs} aria-label="Filter pesanan">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? s.tabOn : ""} onClick={() => setTab(k)}>{label}</button>
-        ))}
-      </nav>
-      {shown.length ? shown.map((o) => <Order key={o.code} o={o} cs={cs} />) : (
-        <p className={s.empty}>{orders.length ? "Tidak ada pesanan di bagian ini." : "Belum ada pesanan dengan nomor ini."} <Link href="/">Belanja sekarang</Link></p>
+
+      <Menu k="profil" title="Profil" open={open.has("profil")} onToggle={() => toggle("profil")}>
+        <dl className={s.profile}>
+          <div><dt>Nama</dt><dd>{name || "-"}</dd></div>
+          <div><dt>Nomor WhatsApp</dt><dd>{phone}</dd></div>
+          <div><dt>Toko</dt><dd>{storeName}</dd></div>
+        </dl>
+        <div className={s.pad}><button type="button" className={s.ghost} onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>Ganti password</button></div>
+        {pwOpen && <PasswordForm first={mustChange} onDone={() => setPwOpen(false)} />}
+      </Menu>
+
+      <Menu k="pesanan" title="Pesanan Saya" hint={unpaid ? `${unpaid} belum bayar` : orders.length ? `${orders.length} pesanan` : undefined} open={open.has("pesanan")} onToggle={() => toggle("pesanan")}>
+        <nav className={s.tabs} aria-label="Filter pesanan">
+          {TABS.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? s.tabOn : ""} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </nav>
+        {shown.length ? shown.map((o) => <Order key={o.code} o={o} cs={cs} />) : (
+          <p className={s.empty}>{orders.length ? "Tidak ada pesanan di bagian ini." : "Belum ada pesanan dengan nomor ini."} <Link href="/">Belanja sekarang</Link></p>
+        )}
+      </Menu>
+
+      {points && (
+        <Menu k="poin" title="Poin Saya" hint={`${pts(points.balance)} poin`} open={open.has("poin")} onToggle={() => toggle("poin")}>
+          <div className={s.balance}><small>Saldo poin</small><b>{pts(points.balance)}</b><span>Setara Rp{pts(points.balance)} untuk tukar produk</span></div>
+          <p className={`${s.muted} ${s.pad}`}>Tiap Rp1.000 harga produk (setelah diskon) dapat 50 poin. Poin masuk saat pesanan sudah diterima.</p>
+          {points.history.length ? (
+            <ul className={s.ledger}>
+              {points.history.map((h, i) => (
+                <li key={i}><span><b>{REASON[h.reason]}</b><small>{h.code ? `${h.code} · ` : ""}{date(h.at)}</small></span>
+                  <b className={h.delta >= 0 ? s.plus : s.minus}>{h.delta >= 0 ? "+" : ""}{pts(h.delta)}</b></li>
+              ))}
+            </ul>
+          ) : <p className={s.empty}>Belum ada riwayat poin. Poin pertama masuk saat pesananmu diterima.</p>}
+        </Menu>
       )}
+
+      {points && (
+        <Menu k="tukar" title="Tukar Poin" hint="1 poin = Rp1" open={open.has("tukar")} onToggle={() => toggle("tukar")}>
+          <p className={`${s.muted} ${s.pad}`}>Harga produk dibayar dengan poin. Ongkir dan biaya tetap dibayar saat checkout (COD atau transfer).</p>
+          {points.rewards.length ? (
+            <ul className={s.rewards}>
+              {points.rewards.map((r) => {
+                const short = r.points - points.balance;
+                return (
+                  <li key={r.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {r.image ? <img src={r.image} alt="" width={56} height={56} loading="lazy" /> : <span className={s.thumb} aria-hidden="true">{r.name.charAt(0)}</span>}
+                    <span className={s.iname}>{r.name}<small className={s.rewardPts}>{pts(r.points)} poin</small></span>
+                    {short > 0
+                      ? <span className={s.short}>Kurang {pts(short)}</span>
+                      : <a className={s.primary} href={`/checkout?tukar=1&rg_items=${encodeURIComponent(r.id)}:1`}>Tukar</a>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className={s.empty}>Belum ada produk yang bisa ditukar.</p>}
+        </Menu>
+      )}
+
+      <Menu k="kontak" title="Hubungi Kami" open={open.has("kontak")} onToggle={() => toggle("kontak")}>
+        <div className={s.pad}>
+          <p className={s.muted}>Ada pertanyaan soal pesanan, produk, atau poin? Tim CS kami siap membantu lewat WhatsApp.</p>
+          {help ? <a className={s.primary} href={help} target="_blank" rel="noopener">Chat CS di WhatsApp</a> : <p className={s.muted}>Nomor CS belum diatur.</p>}
+        </div>
+      </Menu>
+
+      <Menu k="toko" title="Kunjungi Toko" open={open.has("toko")} onToggle={() => toggle("toko")}>
+        <div className={s.pad}>
+          <p className={s.muted}>Lihat produk terbaru, promo, dan ulasan pembeli di {storeName}.</p>
+          <Link className={s.primary} href="/">Buka toko</Link>
+        </div>
+      </Menu>
     </div>
   );
 }

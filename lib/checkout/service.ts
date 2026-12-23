@@ -2,6 +2,7 @@
  * Alur order checkout: buat order, status untuk halaman terima kasih, tandai lunas, kirim ke Lincah,
  * dan webhook. Port dari RGC_Rest + RGC_Orders (plugin Reglow Checkout 1.14.0).
  */
+import { ensurePointsTable, pointBalance, redeemPointsIn } from "@/lib/customer/points";
 import { codBlocked, provinceOf } from "./region";
 import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
@@ -89,7 +90,10 @@ const keepVoucher = (v: unknown) => !(v === false || v === 0 || v === "0" || v =
 
 const midtransReady = (s: CheckoutSecrets) => !!s.midtrans.serverKey && !!s.midtrans.clientKey;
 
-export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>, client: { ip: string; ua: string } = { ip: "", ua: "" }): Promise<Reply> {
+/** Saldo poin berubah di antara pengecekan dan pembuatan order (mis. dua tab): batalkan transaksi. */
+class PointsShort extends Error {}
+
+export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>, client: { ip: string; ua: string; customerPhone?: string } = { ip: "", ua: "" }): Promise<Reply> {
   if (str(input.website) !== "") return fail("Permintaan ditolak.");
 
   const name = oneLine(input.name, 100);
@@ -162,11 +166,21 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   const codeRaw = oneLine(input.voucher_code, 40);
   const code = codeRaw ? codeVoucher(d.store, now, codeRaw) : null;
   if (code && !code.ok) return { status: 409, body: { success: false, code: "voucher_invalid", message: code.message } };
+  // Tukar poin: seluruh harga produk dibayar poin akun yang sedang masuk; voucher tidak dipakai; ongkir & biaya tetap dibayar.
+  const redeem = input.redeem_points === true || input.redeem_points === "1" || input.redeem_points === 1;
+  if (redeem) {
+    if (!d.settings.points_since) return fail("Penukaran poin belum dibuka.", 409);
+    if (!client.customerPhone) return fail("Masuk ke akunmu dulu untuk menukar poin.", 401);
+    await ensurePointsTable(d.db);
+    const balance = await pointBalance(d.db, (d.site ?? STORES.reglow).id, client.customerPhone);
+    if (balance < subtotal) return { status: 409, body: { success: false, code: "points_insufficient", message: `Poinmu ${balance.toLocaleString("id-ID")}, butuh ${subtotal.toLocaleString("id-ID")} poin.` } };
+  }
   const price = pricing({
     subtotal, shipping: rate.cost, isCod,
-    useProd: keepVoucher(input.use_voucher_product), useShip: keepVoucher(input.use_voucher_shipping),
+    useProd: !redeem && keepVoucher(input.use_voucher_product), useShip: !redeem && keepVoucher(input.use_voucher_shipping),
     vouchers: productVouchers(d.store, now), ship: shipVouchers(d.store, now), feePercent: d.settings.service_fee_percent, otherFee: d.settings.other_fee,
-    code: code?.ok ? code.voucher : null,
+    code: !redeem && code?.ok ? code.voucher : null,
+    pointsUsed: redeem ? subtotal : 0,
   });
 
   const utm: Record<string, string> = {};
@@ -207,13 +221,16 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       const created = await createOrder(t, {
       order_code: newOrderCode(now, undefined, (d.site ?? STORES.reglow).orderPrefix), store_id: (d.site ?? STORES.reglow).id, customer_name: name, customer_phone: phone, customer_email: email,
       address, district_code: district, district_label: label, note, items, subtotal,
-      shipping_cost: rate.cost, service_fee: price.service_fee, other_fee: price.other_fee, voucher_product: price.voucher_product,
+      shipping_cost: rate.cost, service_fee: price.service_fee, other_fee: price.other_fee, points_used: price.points_used, voucher_product: price.voucher_product,
       voucher_shipping: price.voucher_shipping, total: price.total, courier: rate.courier,
       courier_service: rate.service_name !== "" ? rate.service_name : rate.service,
       courier_label: `${rate.courier_name} ${rate.service_name}`.toUpperCase(),
       payment_status: "pending", utm, tracking,
       });
       await saveHold(t, created.id, held.hold, now);
+      if (price.points_used > 0 && !(await redeemPointsIn(t, created.store_id || "reglow", client.customerPhone ?? "", created.id, price.points_used))) {
+        throw new PointsShort();
+      }
       return created;
     });
     if ("ok" in placed) {
@@ -227,7 +244,8 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
       };
     }
     order = placed;
-  } catch {
+  } catch (e) {
+    if (e instanceof PointsShort) return { status: 409, body: { success: false, code: "points_insufficient", message: "Poinmu tidak cukup untuk menukar pesanan ini." } };
     return fail("Gagal menyimpan order. Coba lagi.", 500);
   }
   d.onStockChange?.();
@@ -420,6 +438,7 @@ export async function orderStatus(d: CheckoutDeps, code: string): Promise<Reply>
     voucher_shipping: order.voucher_shipping,
     service_fee: order.service_fee,
     other_fee: Number(order.other_fee ?? 0),
+    points_used: Number(order.points_used ?? 0),
     total: order.total,
     pixels: orderPixelIds(d, order),
   });
