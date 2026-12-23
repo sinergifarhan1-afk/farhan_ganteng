@@ -306,6 +306,37 @@
   }
   var V = CFG.vouchers || {};
   function isCod() { return state.pay === 'cod'; }
+  // COD per provinsi: sama dengan provinceKey()/codBlocked() di lib/checkout/region.ts (server tetap memeriksa).
+  function provKey(s) {
+    return String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/^\s*provinsi\s+/, '')
+      .replace(/daerah\s+istimewa/g, 'di').replace(/daerah\s+khusus\s+ibukota/g, 'dki')
+      .replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function codBlockedHere() {
+    var blocked = CFG.codBlocked || [];
+    if (!blocked.length || !state.district || !state.district.label) return false;
+    var parts = state.district.label.split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(-3);
+    return parts.some(function (x) { return blocked.indexOf(provKey(x)) >= 0; });
+  }
+  function payMethods() {
+    return codBlockedHere() ? METHODS.filter(function (m) { return m.key !== 'cod'; }) : METHODS;
+  }
+  // Sembunyikan COD untuk alamat di provinsi transfer-saja; pindahkan pilihan ke metode lain bila perlu.
+  var codWasBlocked = null;
+  function applyCodRule() {
+    var blocked = codBlockedHere();
+    var changed = blocked !== codWasBlocked;
+    codWasBlocked = blocked;
+    var opt = $('[data-rgcs-paylist] input[value="cod"]');
+    if (opt) opt.closest('label').hidden = blocked;
+    var note = $('[data-rgcs-codnote]');
+    if (note) note.hidden = !(blocked && METHODS.some(function (m) { return m.key === 'cod'; }));
+    if (blocked && state.pay === 'cod') {
+      var alt = payMethods()[0];
+      if (alt) return selectPay(alt.key);
+    }
+    if (changed && $('[data-rgcs-payinline]')) renderPayInline();
+  }
   function tierAmount(v, sub) {
     if (sub <= 0 || sub < v.min) return 0;
     var d = v.type === 'persen' ? sub * v.value / 100 : v.value;
@@ -607,7 +638,7 @@
   function renderPayInline() {
     var cur = METHODS.filter(function (x) { return x.key === state.pay; })[0];
     var items = [], vaShown = false;
-    METHODS.forEach(function (m) {
+    payMethods().forEach(function (m) {
       if (m.group === VA_GROUP) {
         if (vaShown) return;
         vaShown = true;
@@ -626,7 +657,7 @@
   }
 
   function selectPay(key) {
-    var m = METHODS.filter(function (x) { return x.key === key; })[0];
+    var m = payMethods().filter(function (x) { return x.key === key; })[0];
     if (!m) return;
     if (state.pay !== key) {
       state.pending = null;
@@ -819,6 +850,7 @@
   }
 
   function updateSummary() {
+    applyCodRule();
     var P = pricing();
     renderProductPrices(P);
     var sub = P.sub, ship = P.ship, fee = P.fee;
@@ -1021,6 +1053,7 @@
     setBusy(false);
     if (e2.data && e2.data.code === 'cart_changed') return applyCartChanges(e2.data);
     if (e2.data && e2.data.code === 'voucher_invalid') { state.code = null; updateSummary(); }
+    if (e2.data && e2.data.code === 'cod_unavailable') applyCodRule();
     if (e2.status === 409) loadRates();
     showMessage(e2.message);
   }

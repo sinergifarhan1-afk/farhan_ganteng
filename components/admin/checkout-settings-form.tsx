@@ -1,4 +1,5 @@
 "use client";
+import { PROVINCES } from "@/lib/checkout/region";
 import { useState } from "react";
 import { refreshMidtransChannelsAction, saveCheckoutSettingsAction } from "@/app/admin/actions";
 import type { ActiveInfo } from "@/lib/checkout/active-methods";
@@ -120,6 +121,22 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
             <KeyFields keys={keys} names={["MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY"]} />
             <p className="text-sm sm:col-span-2">Mode Midtrans: <strong>{production ? "Production" : "Sandbox"}</strong> <span className="text-zinc-500">(diatur di Vercel: MIDTRANS_PRODUCTION)</span></p>
             {chk("cod_enabled", "Aktifkan COD (bayar di tempat)")}
+            <fieldset className="sm:col-span-2">
+              <legend className="lbl">COD tidak tersedia di provinsi (transfer saja)</legend>
+              <p className="hint mb-2">Pembeli dari provinsi yang dicentang hanya bisa bayar transfer. Pilihan COD disembunyikan di checkout dan ditolak di server.</p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+                {PROVINCES.map((p) => {
+                  const on = (s.cod_blocked_provinces ?? []).includes(p);
+                  return (
+                    <label key={p} className="flex items-center gap-2">
+                      <input type="checkbox" checked={on}
+                        onChange={() => set("cod_blocked_provinces", (on ? (s.cod_blocked_provinces ?? []).filter((x) => x !== p) : [...(s.cod_blocked_provinces ?? []), p]) as never)} />
+                      {p}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             {txt("service_fee_percent", "Biaya layanan COD (%)", { type: "number", hint: "Hanya untuk COD, dari (produk + ongkir) setelah voucher, dibulatkan ke atas." })}
             {txt("other_fee", "Biaya lainnya (Rp)", { type: "number", hint: "Nominal tetap untuk semua order, COD maupun transfer. Tampil sebagai \"Biaya Lainnya\" di rincian pembayaran. 0 = tidak ada." })}
             <MidtransChannels initial={active} />

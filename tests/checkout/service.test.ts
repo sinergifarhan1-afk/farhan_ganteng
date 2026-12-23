@@ -65,6 +65,17 @@ describe("placeOrder", () => {
     expect(await getOrderByCode(db, String(tf.body.order_code))).toMatchObject({ other_fee: 4000, total: 179000 });
   });
 
+  it("COD ditolak untuk provinsi yang diatur transfer saja; transfer tetap bisa", async () => {
+    await rememberDistricts(db, "lincah", [{ code: "999", label: "Abepura, Jayapura, Papua, 99351" }]);
+    const d = deps({ settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah", cod_blocked_provinces: ["Papua"] } });
+    const cod = await placeOrder(d, body({ district_code: "999" }));
+    expect(cod.status).toBe(409);
+    expect(cod.body).toMatchObject({ success: false, code: "cod_unavailable" });
+    expect(String(cod.body.message)).toContain("Papua");
+    expect((await placeOrder(d, body({ district_code: "999", payment_method: "gopay" }))).body).toMatchObject({ success: true });
+    expect((await placeOrder(d, body())).body).toMatchObject({ success: true, cod: true }); // Jakarta tetap COD
+  });
+
   it("SKU produk tersimpan di item order", async () => {
     const d = deps();
     d.products = { "shp-1": { ...products["shp-1"], sku: "RG-PG-20" } };

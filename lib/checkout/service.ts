@@ -2,6 +2,7 @@
  * Alur order checkout: buat order, status untuk halaman terima kasih, tandai lunas, kirim ke Lincah,
  * dan webhook. Port dari RGC_Rest + RGC_Orders (plugin Reglow Checkout 1.14.0).
  */
+import { codBlocked, provinceOf } from "./region";
 import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@/lib/db/sql";
 import type { CheckoutSecrets, CheckoutSettings } from "./config";
@@ -136,6 +137,12 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
   // Kode kecamatan harus pernah muncul di hasil pencarian server; labelnya diambil dari sana.
   const label = await districtLabel(d.db, d.settings.shipping_provider, district);
   if (label === null) return fail("Kecamatan tidak dikenal. Pilih ulang kecamatan dari daftar.");
+  if (isCod && codBlocked(label, d.settings.cod_blocked_provinces ?? [])) {
+    return {
+      status: 409,
+      body: { success: false, code: "cod_unavailable", message: `COD belum tersedia untuk wilayah ${provinceOf(label)}. Silakan pilih pembayaran transfer.` },
+    };
+  }
 
   // Ongkir dihitung ulang di server lalu dicocokkan dengan pilihan pembeli.
   const pkg = packageFromLines(lines, d.settings.lincah_dimension_unit);
