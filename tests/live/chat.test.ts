@@ -95,3 +95,18 @@ describe("penonton", () => {
     expect((await feed(deps())).v).toBe(1);
   });
 });
+
+describe("live per toko", () => {
+  it("komentar, penonton, dan sesi tiap toko tidak saling menghapus", async () => {
+    const a = deps({ store: "reglow" });
+    const b = deps({ store: "mybeautyspace", session: async () => "vid-mbs" });
+    await postComment(a, { name: "Sari", text: "Halo reglow" }, "w1");
+    await postComment(b, { name: "Rina", text: "Halo mbs" }, "w2");
+    expect((await feed(a)).m.map((m) => m.x)).toEqual(["Halo reglow"]);
+    expect((await feed(b)).m.map((m) => m.x)).toEqual(["Halo mbs"]);
+    await beat(a, "viewer0001");
+    expect((await feed(b)).v).toBe(0);
+    await clearChat(b);
+    expect((await feed(a)).m).toHaveLength(1);
+  });
+});
