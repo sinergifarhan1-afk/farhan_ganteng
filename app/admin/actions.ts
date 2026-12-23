@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { db } from "@/lib/db/server";
 import { requireAdmin } from "@/lib/admin/session";
 import { can, ROLE_LABEL, type Perm, type Role } from "@/lib/admin/roles";
-import { removeAccount, saveAccount } from "@/lib/admin/accounts";
+import { listAccounts, removeAccount, saveAccount } from "@/lib/admin/accounts";
 import { createLoginUser } from "@/lib/admin/login-user";
 import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/products";
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
@@ -211,8 +211,12 @@ export async function importTiktokReviewsAction(rows: TiktokReviewRow[]): Promis
 }
 
 /** Tambah/ubah akun staf (khusus superadmin). Password diisi = buat akun login Supabase sekalian. */
-export async function saveAccountAction(input: { email: string; role: Role; password?: string }): Promise<Result<string>> {
+export async function saveAccountAction(input: { email: string; role: Role; stores?: string[] | null; password?: string }): Promise<Result<string>> {
   return run("accounts", async () => {
+    // Admin yang dibatasi ke toko tertentu hanya boleh memberi akses ke toko yang ia pegang.
+    const { email: me } = await requireAdmin("accounts");
+    const mine = (await listAccounts(db(), process.env.ADMIN_EMAILS)).find((a) => a.email === me.toLowerCase())?.stores;
+    if (mine?.length && (!input.stores?.length || input.stores.some((s) => !mine.includes(s)))) throw new Error("Anda hanya bisa memberi akses ke toko yang Anda pegang.");
     const email = await saveAccount(db(), input, process.env.ADMIN_EMAILS);
     if (!input.password) return `Role ${ROLE_LABEL[input.role]} disimpan untuk ${email}. Pastikan akun loginnya sudah ada di Supabase.`;
     const r = await createLoginUser(email, input.password, {
