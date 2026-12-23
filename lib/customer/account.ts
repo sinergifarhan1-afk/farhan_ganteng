@@ -12,7 +12,7 @@ import { ensureCustomerTables } from "./schema";
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 const SESSION_DAYS = 30;
 
-export interface Customer { id: number; store_id: string; phone: string; name: string; must_change: boolean; last_login_at: Date | null }
+export interface Customer { id: number; store_id: string; phone: string; name: string; email: string; must_change: boolean; last_login_at: Date | null }
 
 /** Nomor WhatsApp dalam format 62xxxxxxxxxx ('' bila tidak valid). */
 export function normalizePhone(raw: unknown): string {
@@ -43,7 +43,7 @@ export async function customerByPhone(db: Db, store: string, phone: string): Pro
   await ensureCustomerTables(db);
   const p = normalizePhone(phone);
   if (!p) return null;
-  const [r] = await db.query<Customer>("select id, store_id, phone, name, must_change, last_login_at from customers where store_id = $1 and phone = $2", [store, p]);
+  const [r] = await db.query<Customer>("select id, store_id, phone, name, email, must_change, last_login_at from customers where store_id = $1 and phone = $2", [store, p]);
   return r ? row(r) : null;
 }
 
@@ -83,7 +83,7 @@ export async function setupLinkCustomer(db: Db, token: string | undefined, now: 
   if (!token || token.length > 100) return null;
   await ensureCustomerTables(db);
   const [r] = await db.query<Customer>(
-    `select c.id, c.store_id, c.phone, c.name, c.must_change, c.last_login_at from customer_links l join customers c on c.id = l.customer_id
+    `select c.id, c.store_id, c.phone, c.name, c.email, c.must_change, c.last_login_at from customer_links l join customers c on c.id = l.customer_id
       where l.token_hash = $1 and l.expires_at > $2`, [tokenHash(token), now.toISOString()]);
   return r ? row(r) : null;
 }
@@ -114,7 +114,7 @@ export async function login(db: Db, store: string, phone: string, password: stri
   const p = normalizePhone(phone);
   if (!p || !password) return null;
   const [r] = await db.query<Customer & { password_hash: string }>(
-    "select id, store_id, phone, name, must_change, last_login_at, password_hash from customers where store_id = $1 and phone = $2", [store, p]);
+    "select id, store_id, phone, name, email, must_change, last_login_at, password_hash from customers where store_id = $1 and phone = $2", [store, p]);
   if (!r || !(await checkPassword(String(password).slice(0, 200), r.password_hash))) return null;
   const token = await startSession(db, Number(r.id), now);
   const { password_hash: _h, ...c } = r; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -125,7 +125,7 @@ export async function sessionCustomer(db: Db, token: string | undefined, now: Da
   if (!token || token.length > 100) return null;
   await ensureCustomerTables(db);
   const [r] = await db.query<Customer>(
-    `select c.id, c.store_id, c.phone, c.name, c.must_change, c.last_login_at from customer_sessions s join customers c on c.id = s.customer_id
+    `select c.id, c.store_id, c.phone, c.name, c.email, c.must_change, c.last_login_at from customer_sessions s join customers c on c.id = s.customer_id
       where s.token_hash = $1 and s.expires_at > $2`, [tokenHash(token), now.toISOString()]);
   return r ? row(r) : null;
 }
@@ -166,4 +166,15 @@ export async function customerOrders(db: Db, store: string, phone: string, limit
   );
   return rows.map((o) => ({ ...o, id: Number(o.id), total: Number(o.total), subtotal: Number(o.subtotal), shipping_cost: Number(o.shipping_cost),
     voucher_product: Number(o.voucher_product), voucher_shipping: Number(o.voucher_shipping), service_fee: Number(o.service_fee) }));
+}
+
+/** Edit profil pelanggan: nama (2–60 huruf) dan email opsional. Nomor WhatsApp tidak bisa diubah (dipakai untuk masuk). */
+export async function updateProfile(db: Db, id: number, input: { name?: unknown; email?: unknown }): Promise<{ name: string; email: string }> {
+  await ensureCustomerTables(db);
+  const name = String(input.name ?? "").replace(/\s+/g, " ").trim();
+  const email = String(input.email ?? "").trim().toLowerCase();
+  if (Array.from(name).length < 2 || Array.from(name).length > 60) throw new Error("Nama 2–60 karakter.");
+  if (email && (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Error("Format email tidak valid.");
+  await db.query("update customers set name = $2, email = $3 where id = $1", [id, name, email]);
+  return { name, email };
 }

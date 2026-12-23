@@ -22,7 +22,25 @@ async function call(url: string, body?: unknown) {
 }
 
 function Head({ title, right }: { title: string; right?: React.ReactNode }) {
-  return <header className={s.head}><Link href="/" className={s.back} aria-label="Kembali ke toko">‹</Link><h1>{title}</h1>{right}</header>;
+  return (
+    <header className={s.head}>
+      <Link href="/" className={s.back} aria-label="Kembali ke toko">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5 M11 6l-6 6 6 6" /></svg>
+      </Link>
+      {title ? <h1>{title}</h1> : <span className={s.headFill} />}
+      <span className={s.headSide}>{right}</span>
+    </header>
+  );
+}
+
+function Eye({ show, onClick }: { show: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={s.eye} onClick={onClick} aria-pressed={show} aria-label={show ? "Sembunyikan password" : "Lihat password"}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{!show && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
+  );
 }
 
 export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) {
@@ -39,20 +57,26 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
   const help = wa(cs, "Halo admin, saya minta link untuk membuat password akun lacak pesanan. Nomor WhatsApp saya: " + phone);
   return (
     <div className={s.page}>
-      <Head title="Masuk" />
+      <Head title="" />
+      <div className={s.hero}>
+        <h2>Masuk ke akunmu</h2>
+        <p>Lacak pesanan, kumpulkan poin, dan tukar produk di {storeName}.</p>
+      </div>
       <form className={s.login} onSubmit={submit}>
-        <h2>Lacak pesanan di {storeName}</h2>
-        <p className={s.muted}>Masuk dengan nomor WhatsApp yang dipakai saat memesan dan password yang kamu buat lewat link di WhatsApp.</p>
         <label htmlFor="ak-phone">Nomor WhatsApp</label>
-        <input id="ak-phone" inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-        <label htmlFor="ak-pw">Password</label>
-        <div className={s.pw}>
-          <input id="ak-pw" type={show ? "text" : "password"} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
-          <button type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "Sembunyikan" : "Lihat"}</button>
+        <div className={s.field}>
+          <span className={s.prefix} aria-hidden="true">🇮🇩 +62</span>
+          <input id="ak-phone" inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
+        <label htmlFor="ak-pw">Password</label>
+        <div className={s.field}>
+          <input id="ak-pw" type={show ? "text" : "password"} autoComplete="current-password" placeholder="Masukkan password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+          <Eye show={show} onClick={() => setShow(!show)} />
+        </div>
+        {help && <a className={s.forgot} href={help} target="_blank" rel="noopener">Lupa password?</a>}
         {err && <p role="alert" className={s.err}>{err}</p>}
         <button className={s.primary} disabled={busy}>{busy ? "Memproses…" : "Masuk"}</button>
-        {help && <a className={s.link} href={help} target="_blank" rel="noopener">Belum punya password atau lupa? Minta link ke CS lewat WhatsApp</a>}
+        <p className={s.note}>Password dibuat lewat link yang dikirim ke WhatsApp setelah pesananmu diproses.{help && <> Belum dapat? <a href={help} target="_blank" rel="noopener">Minta ke CS</a></>}</p>
       </form>
     </div>
   );
@@ -81,9 +105,9 @@ const ICON: Record<MenuKey, string> = {
 function Menu({ k, title, hint, open, onToggle, children }: { k: MenuKey; title: string; hint?: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   const id = `akun-${k}`;
   return (
-    <section className={s.menu}>
+    <div className={s.menu}>
       <button type="button" className={s.menuHead} aria-expanded={open} aria-controls={id} onClick={onToggle}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[k]} /></svg>
+        <span className={s.menuIco} aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[k]} /></svg></span>
         <span className={s.menuTitle}>{title}</span>
         {hint && <span className={s.menuHint}>{hint}</span>}
         <span className={s.chev} aria-hidden="true">›</span>
@@ -91,8 +115,12 @@ function Menu({ k, title, hint, open, onToggle, children }: { k: MenuKey; title:
       <div id={id} className={s.menuBody} data-open={open ? "" : undefined} role="region" aria-label={title}>
         <div inert={!open}>{children}</div>
       </div>
-    </section>
+    </div>
   );
+}
+
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return <section className={s.group} aria-label={label}><h3 className={s.groupLabel}>{label}</h3>{children}</section>;
 }
 
 /** Ikon kontak sederhana (bukan logo resmi), warna khas tiap kanal + label teks. */
@@ -116,8 +144,11 @@ function ContactLink({ kind, href, handle }: { kind: keyof typeof CONTACT; href:
 }
 const handleOf = (url: string) => { const m = /\/(@?[\w.]+)\/?$/.exec(url); return m ? (m[1].startsWith("@") ? m[1] : "@" + m[1]) : ""; };
 
-export function AkunView({ storeName, cs, name, phone, mustChange, orders, points, social }: { storeName: string; cs: string; name: string; phone: string; mustChange: boolean; orders: OrderCard[]; points: PointsData | null; social: { instagram: string; tiktok: string } }) {
+export function AkunView({ storeName, cs, name: name0, email: email0, phone, mustChange, orders, points, social }: { storeName: string; cs: string; name: string; email: string; phone: string; mustChange: boolean; orders: OrderCard[]; points: PointsData | null; social: { instagram: string; tiktok: string } }) {
   const [tab, setTab] = useState("semua");
+  const [prof, setProf] = useState({ name: name0, email: email0 });
+  const [editOpen, setEditOpen] = useState(false);
+  const { name, email } = prof;
   const [pwOpen, setPwOpen] = useState(mustChange);
   const [open, setOpen] = useState<Set<MenuKey>>(() => new Set(mustChange ? ["profil"] : ["pesanan"]));
   const toggle = (k: MenuKey) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -127,20 +158,31 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
   const help = wa(cs, `Halo admin ${storeName}, saya mau bertanya. Nomor WhatsApp saya: ${phone}`);
   return (
     <div className={s.page}>
-      <Head title="Akun Saya" right={<button type="button" className={s.headBtn} onClick={out}>Keluar</button>} />
+      <Head title="Profil" />
       <section className={s.me}>
         <span className={s.avatar} aria-hidden="true">{(name || "P").charAt(0).toUpperCase()}</span>
-        <div><b>{name || "Pelanggan"}</b><small>{phone} · {storeName}</small></div>
+        <div><b>{name || "Pelanggan"}</b><small>{email || phone}</small></div>
         {points && <button type="button" className={s.pointChip} onClick={() => setOpen((o) => new Set(o).add("poin"))}>{pts(points.balance)} poin</button>}
       </section>
 
-      <Menu k="profil" title="Profil" open={open.has("profil")} onToggle={() => toggle("profil")}>
-        <dl className={s.profile}>
-          <div><dt>Nama</dt><dd>{name || "-"}</dd></div>
-          <div><dt>Nomor WhatsApp</dt><dd>{phone}</dd></div>
-          <div><dt>Toko</dt><dd>{storeName}</dd></div>
-        </dl>
-        <div className={s.pad}><button type="button" className={s.ghost} onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>Ganti password</button></div>
+      <Group label="Info Akun">
+      <Menu k="profil" title="Profil Saya" open={open.has("profil")} onToggle={() => toggle("profil")}>
+        {editOpen ? (
+          <ProfileForm name={name} email={email} phone={phone} onDone={(p) => { if (p) setProf(p); setEditOpen(false); }} />
+        ) : (
+          <>
+            <dl className={s.profile}>
+              <div><dt>Nama</dt><dd>{name || "-"}</dd></div>
+              <div><dt>Nomor WhatsApp</dt><dd>{phone}</dd></div>
+              <div><dt>Email</dt><dd>{email || "-"}</dd></div>
+              <div><dt>Toko</dt><dd>{storeName}</dd></div>
+            </dl>
+            <div className={`${s.pad} ${s.row}`}>
+              <button type="button" className={s.dark} onClick={() => setEditOpen(true)}>Edit profil</button>
+              <button type="button" className={s.ghost} onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>Ganti password</button>
+            </div>
+          </>
+        )}
         {pwOpen && <PasswordForm first={mustChange} onDone={() => setPwOpen(false)} />}
       </Menu>
 
@@ -155,7 +197,10 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
         )}
       </Menu>
 
+      </Group>
+
       {points && (
+      <Group label="Poin & Hadiah">
         <Menu k="poin" title="Poin Saya" hint={`${pts(points.balance)} poin`} open={open.has("poin")} onToggle={() => toggle("poin")}>
           <div className={s.balance}><small>Saldo poin</small><b>{pts(points.balance)}</b><span>Setara Rp{pts(points.balance)} untuk tukar produk</span></div>
           <p className={`${s.muted} ${s.pad}`}>Tiap Rp1.000 harga produk (setelah diskon) dapat 50 poin. Poin masuk saat pesanan sudah diterima.</p>
@@ -168,9 +213,7 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
             </ul>
           ) : <p className={s.empty}>Belum ada riwayat poin. Poin pertama masuk saat pesananmu diterima.</p>}
         </Menu>
-      )}
 
-      {points && (
         <Menu k="tukar" title="Tukar Poin" hint="1 poin = Rp1" open={open.has("tukar")} onToggle={() => toggle("tukar")}>
           <p className={`${s.muted} ${s.pad}`}>Harga produk dibayar dengan poin. Ongkir dan biaya tetap dibayar saat checkout (COD atau transfer).</p>
           {points.rewards.length ? (
@@ -191,8 +234,10 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
             </ul>
           ) : <p className={s.empty}>Belum ada produk yang bisa ditukar.</p>}
         </Menu>
+      </Group>
       )}
 
+      <Group label="Bantuan">
       <Menu k="kontak" title="Hubungi Kami" open={open.has("kontak")} onToggle={() => toggle("kontak")}>
         <p className={`${s.muted} ${s.pad}`}>Ada pertanyaan soal pesanan, produk, atau poin? Hubungi kami di sini.</p>
         <div className={s.contacts}>
@@ -209,7 +254,34 @@ export function AkunView({ storeName, cs, name, phone, mustChange, orders, point
           <Link className={s.primary} href="/">Buka toko</Link>
         </div>
       </Menu>
+      </Group>
+
+      <button type="button" className={s.logout} onClick={out}>Keluar</button>
     </div>
+  );
+}
+
+function ProfileForm({ name, email, phone, onDone }: { name: string; email: string; phone: string; onDone: (p?: { name: string; email: string }) => void }) {
+  const [n, setN] = useState(name); const [m, setM] = useState(email);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { const j = await call("/api/akun/profil", { name: n, email: m }); onDone({ name: j.name, email: j.email }); }
+    catch (x) { setErr((x as Error).message); setBusy(false); }
+  };
+  return (
+    <form className={s.card} onSubmit={submit}>
+      <h2 className={s.cardTitle}>Edit profil</h2>
+      <label htmlFor="ak-name">Nama</label>
+      <input id="ak-name" autoComplete="name" minLength={2} maxLength={60} value={n} onChange={(e) => setN(e.target.value)} required />
+      <label htmlFor="ak-email">Email (opsional)</label>
+      <input id="ak-email" type="email" inputMode="email" autoComplete="email" maxLength={100} placeholder="nama@email.com" value={m} onChange={(e) => setM(e.target.value)} />
+      <label htmlFor="ak-wa">Nomor WhatsApp</label>
+      <input id="ak-wa" value={phone} readOnly aria-describedby="ak-wa-note" />
+      <small id="ak-wa-note" className={s.hint}>Nomor dipakai untuk masuk, jadi tidak bisa diubah di sini. Hubungi CS bila perlu ganti nomor.</small>
+      {err && <p role="alert" className={s.err}>{err}</p>}
+      <div className={s.row}><button className={s.dark} disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button><button type="button" className={s.ghost} onClick={() => onDone()}>Batal</button></div>
+    </form>
   );
 }
 
@@ -232,7 +304,7 @@ function PasswordForm({ first, onDone }: { first: boolean; onDone: () => void })
       <input id="ak-new" type="password" autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
       {err && <p role="alert" className={s.err}>{err}</p>}
       {msg && <p role="status" className={s.ok}>{msg}</p>}
-      <div className={s.row}><button className={s.primary} disabled={busy}>Simpan</button><button type="button" className={s.ghost} onClick={onDone}>Nanti</button></div>
+      <div className={s.row}><button className={s.dark} disabled={busy}>Simpan</button><button type="button" className={s.ghost} onClick={onDone}>Nanti</button></div>
     </form>
   );
 }
@@ -295,10 +367,12 @@ export function AkunSetup({ token, name, phone, cs }: { token: string; name: str
   if (!token) {
     return (
       <div className={s.page}>
-        <Head title="Buat Password" />
-        <div className={s.login}>
+        <Head title="" />
+        <div className={s.hero}>
           <h2>Link sudah tidak berlaku</h2>
-          <p className={s.muted}>Link hanya bisa dipakai sekali dan berlaku 3 hari. Minta link baru ke CS, atau masuk bila sudah punya password.</p>
+          <p>Link hanya bisa dipakai sekali dan berlaku 3 hari. Minta link baru ke CS, atau masuk bila sudah punya password.</p>
+        </div>
+        <div className={s.login}>
           <Link className={s.primary} href="/akun">Masuk</Link>
           {help && <a className={s.link} href={help} target="_blank" rel="noopener">Minta link baru lewat WhatsApp</a>}
         </div>
@@ -313,18 +387,20 @@ export function AkunSetup({ token, name, phone, cs }: { token: string; name: str
   };
   return (
     <div className={s.page}>
-      <Head title="Buat Password" />
-      <form className={s.login} onSubmit={submit}>
+      <Head title="" />
+      <div className={s.hero}>
         <h2>Halo{name ? ` ${name}` : ""}, buat password akunmu</h2>
-        <p className={s.muted}>Dipakai untuk masuk dan melacak pesanan. Nomor WhatsApp kamu: <b>{phone}</b></p>
+        <p>Dipakai untuk masuk dan melacak pesanan. Nomor WhatsApp kamu: <b>{phone}</b></p>
+      </div>
+      <form className={s.login} onSubmit={submit}>
         <input type="text" name="username" autoComplete="username" value={phone} readOnly hidden />
         <label htmlFor="ak-new1">Password baru (min. 8 karakter)</label>
-        <div className={s.pw}>
+        <div className={s.field}>
           <input id="ak-new1" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={a} onChange={(e) => setA(e.target.value)} required />
-          <button type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? "Sembunyikan" : "Lihat"}</button>
+          <Eye show={show} onClick={() => setShow(!show)} />
         </div>
         <label htmlFor="ak-new2">Ulangi password</label>
-        <input id="ak-new2" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
+        <input className={s.solo} id="ak-new2" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
         {err && <p role="alert" className={s.err}>{err}</p>}
         <button className={s.primary} disabled={busy}>{busy ? "Menyimpan…" : "Simpan & Masuk"}</button>
       </form>
