@@ -16,11 +16,11 @@ export interface LeadInsights {
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
-export async function leadInsights(db: Db, now: Date, o: { range?: Range; mediaUrl?: (p: string) => string }): Promise<LeadInsights> {
+export async function leadInsights(db: Db, now: Date, o: { range?: Range; mediaUrl?: (p: string) => string; store?: string }): Promise<LeadInsights> {
   await ensureLeadsTable(db);
   const range: Range = o.range === "7d" || o.range === "30d" ? o.range : "month";
-  const p = [new Date(rangeStart(now, range)).toISOString(), new Date(now.getTime() + 1).toISOString()];
-  const W = "updated_at >= $1 and updated_at < $2";
+  const p: (string | null)[] = [new Date(rangeStart(now, range)).toISOString(), new Date(now.getTime() + 1).toISOString(), o.store || null];
+  const W = "updated_at >= $1 and updated_at < $2 and ($3::text is null or store_id = $3)";
   const [s] = await db.query<Record<string, string>>(
     `select count(*) total,
             count(*) filter (where status = 'open') open,

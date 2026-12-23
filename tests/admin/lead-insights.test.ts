@@ -42,3 +42,15 @@ describe("ringkasan calon pembeli", () => {
     expect((await leadInsights(db, NOW, { range: "30d" })).status.total).toBe(4);
   });
 });
+
+describe("leadInsights per toko", () => {
+  it("hanya menghitung calon pembeli toko yang diminta", async () => {
+    const { db } = await createTestDb();
+    await ensureLeadsTable(db);
+    for (const [i, s] of [[1, "reglow"], [2, "reglow"], [3, "ceritacantikku"]] as const)
+      await db.query(`insert into checkout_leads (lead_id, customer_name, customer_phone, address, district_label, note, items, subtotal, utm, ip, ua, status, store_id) values ($1,'X','08120000000${i}','','','','[]',10000,'{}','','','open',$2)`, [`${i}1b2c3d4-e5f6-4789-a012-3456789abcde`, s]);
+    const now = new Date();
+    expect((await leadInsights(db, now, { store: "reglow" })).status.total).toBe(2);
+    expect((await leadInsights(db, now, { store: "ceritacantikku" })).status.total).toBe(1);
+  });
+});

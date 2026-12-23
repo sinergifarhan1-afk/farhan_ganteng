@@ -12,7 +12,7 @@ import { mediaUrl } from "@/lib/store/media";
 import { AdCell } from "@/components/admin/ad-cell";
 import { OrderInsightsPanel } from "@/components/admin/order-insights-panel";
 import { Avatar, Pic, shortDate, Thumbs } from "@/components/admin/mate";
-import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
+import { currentStore } from "@/lib/store/site";
 
 const TABS: [string, string][] = [["", "Semua"], ["paid", "Lunas"], ["cod", "COD"], ["pending", "Menunggu"], ["failed", "Gagal/Expired"]];
 const PER_PAGE = 30;
@@ -60,7 +60,7 @@ function QuickView({ o, imgs, names }: { o: OrderRow; imgs: Map<string, string>;
         <div className="space-y-4 p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-medium">{o.order_code}</span><StatusBadge status={o.payment_status} />
-            <span className="text-zinc-500">{storeById(o.store_id).label} · {shortDate(o.created_at)}</span>
+            <span className="text-zinc-500">{shortDate(o.created_at)}</span>
           </div>
           <ul className="space-y-2">
             {o.items.map((it, i) => (
@@ -101,7 +101,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const status = TABS.some(([k]) => k === sp.status) ? (sp.status ?? "") : "";
   const page = Math.max(1, Number(sp.page) || 1);
-  const toko = sp.toko && STORES[sp.toko] ? sp.toko : "";
+  const toko = currentStore().id; // tiap domain hanya melihat order tokonya sendiri
   const range: Range = sp.r && sp.r in RANGES ? (sp.r as Range) : "month";
   const conn = db();
   const st = await orderStats(conn, new Date(), toko);
@@ -112,7 +112,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const params = (o: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ status, q: sp.q, toko, r: range === "month" ? undefined : range, ...o })) if (v) q.set(k, String(v));
+    for (const [k, v] of Object.entries({ status, q: sp.q, r: range === "month" ? undefined : range, ...o })) if (v) q.set(k, String(v));
     return q.toString();
   };
   const href = (o: Record<string, string | number | undefined>) => { const s = params(o); return `/admin/order${s ? `?${s}` : ""}`; };
@@ -124,7 +124,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Order</h1>
-            <p className="mt-1 text-sm text-zinc-500">{st.today} order hari ini · {total} order {status || toko || sp.q ? "sesuai filter" : "total"}</p>
+            <p className="mt-1 text-sm text-zinc-500">{st.today} order hari ini · {total} order {status || sp.q ? "sesuai filter" : "total"}</p>
           </div>
           <a href={exportHref} className="btn-2 inline-flex items-center gap-2" download>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11 M7 10l5 5 5-5 M4 20h16" /></svg>
@@ -142,10 +142,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <form className="ml-auto flex flex-wrap gap-2">
             {status && <input type="hidden" name="status" value={status} />}
             {range !== "month" && <input type="hidden" name="r" value={range} />}
-            <select name="toko" defaultValue={toko} aria-label="Toko" className="inp w-40 rounded-full">
-              <option value="">Semua toko</option>
-              {STORE_LIST.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
             <input name="q" type="search" defaultValue={sp.q} placeholder="Cari kode, nama, HP, resi" aria-label="Cari order" className="inp w-56 rounded-full" />
             <button className="btn-2 rounded-full">Cari</button>
           </form>
@@ -165,7 +161,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <tr key={o.id} className="border-t border-zinc-100 transition-colors first:border-t-0 hover:bg-zinc-50/70">
                   <td className="px-4 py-3 whitespace-nowrap">
                     <Link href={`/admin/order/${o.id}`} className="font-medium hover:text-brand">{o.order_code}</Link>
-                    <div className="text-xs text-zinc-400">{storeById(o.store_id).label}</div>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-2.5"><Avatar name={o.customer_name} />

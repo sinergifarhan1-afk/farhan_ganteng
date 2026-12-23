@@ -6,16 +6,16 @@ import { followupList } from "@/lib/customer/followup";
 import { rupiah, wibLabel } from "@/lib/checkout/service";
 import { StatusPill } from "@/components/admin/order-actions";
 import { FollowupButton, MarkFollowup } from "@/components/admin/followup";
-import { STORE_LIST, STORES, storeById } from "@/lib/store/site";
+import { currentStore } from "@/lib/store/site";
 
 export default async function FollowupPage({ searchParams }: { searchParams: Promise<{ tab?: string; toko?: string }> }) {
   await connection();
   await requireAdmin("orders");
   const sp = await searchParams;
   const sent = sp.tab === "sudah";
-  const toko = sp.toko && STORES[sp.toko] ? sp.toko : "";
+  const toko = currentStore().id;
   const rows = await followupList(db(), { sent, store: toko || undefined });
-  const href = (tab: string) => `/admin/follow-up-akun?${new URLSearchParams({ ...(tab ? { tab } : {}), ...(toko ? { toko } : {}) })}`;
+  const href = (tab: string) => `/admin/follow-up-akun?${new URLSearchParams({ ...(tab ? { tab } : {}), })}`;
   return (
     <div>
       <div className="mb-5">
@@ -29,14 +29,6 @@ export default async function FollowupPage({ searchParams }: { searchParams: Pro
               className={`rounded-md px-3 py-1.5 text-sm ${(sent ? "sudah" : "") === k ? "bg-brand/10 font-medium text-brand" : "text-zinc-600 hover:bg-zinc-100"}`}>{l}</Link>
           ))}
         </nav>
-        <form className="flex gap-2">
-          {sent && <input type="hidden" name="tab" value="sudah" />}
-          <select name="toko" defaultValue={toko} aria-label="Toko" className="inp w-48">
-            <option value="">Semua toko</option>
-            {STORE_LIST.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-          <button className="btn-2">Terapkan</button>
-        </form>
       </div>
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-sm">
@@ -46,7 +38,7 @@ export default async function FollowupPage({ searchParams }: { searchParams: Pro
           <tbody>
             {rows.map((o) => (
               <tr key={o.id} className="border-t border-zinc-100 align-top">
-                <td className="p-3 whitespace-nowrap"><Link href={`/admin/order/${o.id}`} className="font-medium hover:text-brand">{o.order_code}</Link><div className="text-xs text-zinc-500">{storeById(o.store_id).label}</div></td>
+                <td className="p-3 whitespace-nowrap"><Link href={`/admin/order/${o.id}`} className="font-medium hover:text-brand">{o.order_code}</Link></td>
                 <td className="p-3 whitespace-nowrap">{wibLabel(o.created_at)}</td>
                 <td className="p-3">{o.customer_name}<div className="text-xs text-zinc-500">{o.customer_phone}</div></td>
                 <td className="p-3 whitespace-nowrap">{rupiah(o.total)}</td>

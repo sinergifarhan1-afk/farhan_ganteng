@@ -174,13 +174,14 @@ export async function markLeadsOrdered(db: Db, phone: string, orderCode: string)
   return rows.length;
 }
 
-export interface LeadQuery { status?: string; search?: string; page?: number; perPage?: number }
+export interface LeadQuery { status?: string; search?: string; page?: number; perPage?: number; /** Hanya calon pembeli toko ini (kosong = semua). */ store?: string }
 
 export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number; rows: LeadRow[] }> {
   await ensureLeadsTable(db);
   const where: string[] = ["true"];
   const params: unknown[] = [];
   if (q.status && (LEAD_STATUSES as string[]).includes(q.status)) { params.push(q.status); where.push(`status = $${params.length}`); }
+  if (q.store) { params.push(q.store); where.push(`store_id = $${params.length}`); }
   if (q.search) {
     params.push(`%${q.search.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
     const n = params.length;
@@ -200,13 +201,14 @@ export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number;
 }
 
 /** Jumlah per status, 30 hari terakhir (untuk kartu ringkasan admin). */
-export async function leadStats(db: Db): Promise<Record<LeadStatus, number>> {
+export async function leadStats(db: Db, store?: string): Promise<Record<LeadStatus, number>> {
   await ensureLeadsTable(db);
   const [r] = await db.query<Record<LeadStatus, number>>(
     `select count(*) filter (where status = 'open')::int open,
             count(*) filter (where status = 'contacted')::int contacted,
             count(*) filter (where status = 'ordered')::int ordered
-       from checkout_leads where updated_at > now() - interval '30 days'`,
+       from checkout_leads where updated_at > now() - interval '30 days' and ($1::text is null or store_id = $1)`,
+    [store || null],
   );
   return { open: Number(r.open), contacted: Number(r.contacted), ordered: Number(r.ordered) };
 }
