@@ -11,6 +11,7 @@ import { adSource } from "@/lib/checkout/ad-source";
 import { itemImages, RANGES, type Range } from "@/lib/admin/order-insights";
 import { leadInsights } from "@/lib/admin/lead-insights";
 import { mediaUrl } from "@/lib/store/media";
+import { currentStore } from "@/lib/store/site";
 import { Avatar, Pic, shortDate, Thumbs } from "@/components/admin/mate";
 import { LeadInsightsPanel } from "@/components/admin/lead-insights-panel";
 
@@ -119,8 +120,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   let res: Awaited<ReturnType<typeof queryLeads>>;
   let insights: Awaited<ReturnType<typeof leadInsights>>;
   try {
-    res = await queryLeads(conn, { status: tab === "all" ? "" : tab, search: sp.q?.trim(), page, perPage: PER_PAGE });
-    insights = await leadInsights(conn, new Date(), { range, mediaUrl });
+    res = await queryLeads(conn, { status: tab === "all" ? "" : tab, search: sp.q?.trim(), page, perPage: PER_PAGE, store: currentStore().id });
+    insights = await leadInsights(conn, new Date(), { range, mediaUrl, store: currentStore().id });
   } catch (e) {
     // Tampilkan kode error database (tanpa detail koneksi) supaya penyebabnya bisa dilacak.
     const err = e as { code?: string; message?: string };

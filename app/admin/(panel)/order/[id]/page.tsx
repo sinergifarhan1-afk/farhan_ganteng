@@ -1,6 +1,7 @@
 import { adSource } from "@/lib/checkout/ad-source";
 import { accountLabel, accountOf, adInfoForOrders } from "@/lib/checkout/ad-names";
 import { connection } from "next/server";
+import { currentStore, DEFAULT_STORE_ID } from "@/lib/store/site";
 import { requireAdmin } from "@/lib/admin/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +20,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!Number.isInteger(id) || id <= 0) notFound();
   const conn = db();
   const o = await getOrder(conn, id);
-  if (!o) notFound();
+  if (!o || String(o.store_id || DEFAULT_STORE_ID) !== currentStore().id) notFound(); // order toko lain tidak bisa dibuka dari domain ini
   const settings = await getCheckoutSettings(conn);
   const acc = await customerByPhone(conn, String(o.store_id || "reglow"), o.customer_phone);
   const wa = o.customer_phone.replace(/^0/, "62");

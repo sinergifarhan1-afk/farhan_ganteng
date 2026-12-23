@@ -136,3 +136,14 @@ describe("tabel belum ada (server tanpa migrasi)", () => {
     expect(r.rls).toBe(true);
   });
 });
+
+describe("leads per toko", () => {
+  it("queryLeads & leadStats hanya menampilkan toko yang diminta", async () => {
+    await saveLead(db, products, form(), client);
+    await db.query("insert into checkout_leads (lead_id, customer_name, customer_phone, address, district_label, note, items, subtotal, utm, ip, ua, status, store_id) values ('b1b2c3d4-e5f6-4789-a012-3456789abcde','Rina','081200000000','','','','[]',0,'{}','','','open','mybeautyspace')");
+    expect((await queryLeads(db, { store: "reglow" })).rows.map((r) => r.customer_name)).toEqual(["Sari"]);
+    expect((await queryLeads(db, { store: "mybeautyspace" })).rows.map((r) => r.customer_name)).toEqual(["Rina"]);
+    expect((await queryLeads(db, {})).total).toBe(2);
+    expect((await leadStats(db, "mybeautyspace")).open).toBe(1);
+  });
+});
