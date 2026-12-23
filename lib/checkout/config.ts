@@ -1,3 +1,4 @@
+import { PROVINCES } from "./region";
 import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
 import { putSetting } from "@/lib/settings";
@@ -25,6 +26,8 @@ export const CHECKOUT_DEFAULTS = {
   cod_enabled: true,
   service_fee_percent: 4,
   other_fee: 0,
+  /** Provinsi tanpa COD (hanya transfer), nama seperti di lib/checkout/region.ts. */
+  cod_blocked_provinces: [] as string[],
   eta_buffer: 1,
   eta_buffer_remote: 3,
   eta_remote_areas: "Papua, Maluku, Nusa Tenggara Timur",
@@ -62,6 +65,7 @@ export const checkoutSettingsSchema = z.object({
   hide_services: text,
   cod_enabled: bool,
   service_fee_percent: z.coerce.number().min(0, "Biaya layanan tidak boleh negatif").max(50),
+  cod_blocked_provinces: z.array(z.string().max(40)).max(38).refine((a) => a.every((x) => (PROVINCES as readonly string[]).includes(x)), "Provinsi tidak dikenal"),
   other_fee: z.coerce.number().int("Biaya lainnya harus angka bulat").min(0, "Biaya lainnya tidak boleh negatif").max(100000),
   eta_buffer: int(0, 30),
   eta_buffer_remote: int(0, 30),

@@ -1,3 +1,4 @@
+import { provinceKey } from "./region";
 import type { CheckoutSecrets, CheckoutSettings } from "./config";
 import { enabledMethods, snapJsUrl } from "./midtrans";
 import { productVouchers, shipVouchers, type CheckoutProduct } from "./pricing";
@@ -42,6 +43,8 @@ export function checkoutConfig({ settings, secrets, products, store, now, pixels
     pixels,
     feePercent: Math.max(0, Number(settings.service_fee_percent) || 0),
     otherFee: Math.max(0, Math.round(Number(settings.other_fee) || 0)),
+    /** Provinsi tanpa COD (dicocokkan dengan label kecamatan di browser, server tetap memeriksa). */
+    codBlocked: (settings.cod_blocked_provinces ?? []).map(provinceKey),
     vouchers: {
       tiers: productVouchers(store, now),
       shipCod: ship.cod.value,

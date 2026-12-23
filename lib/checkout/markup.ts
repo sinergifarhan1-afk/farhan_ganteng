@@ -65,6 +65,7 @@ export const CHECKOUT_HTML = `
       <button type="button" class="rgcs-sec-head" data-rgcs-open="pay">
         <span>Metode Pembayaran</span><span class="rgcs-link">Lihat Semua ›</span>
       </button>
+      <p class="rgcs-muted" data-rgcs-codnote hidden>COD belum tersedia untuk wilayahmu. Silakan pilih pembayaran transfer.</p>
       <div class="rgcs-payinline" data-rgcs-payinline></div>
     </div>
 
