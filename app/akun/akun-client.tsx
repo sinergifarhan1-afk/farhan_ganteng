@@ -60,7 +60,7 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
       <Head title="" />
       <div className={s.hero}>
         <h2>Masuk ke akunmu</h2>
-        <p>Lacak pesanan, kumpulkan poin, dan tukar produk di {storeName}.</p>
+        <p>Sudah pernah belanja di {storeName}? Masuk untuk lacak pesanan, kumpulkan poin, dan tukar produk.</p>
       </div>
       <form className={s.login} onSubmit={submit}>
         <label htmlFor="ak-phone">Nomor WhatsApp</label>
@@ -77,6 +77,16 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
         <button className={s.primary} disabled={busy}>{busy ? "Memproses…" : "Masuk"}</button>
         <p className={s.note}>Password dibuat lewat link yang dikirim ke WhatsApp setelah pesananmu diproses.{help && <> Belum dapat? <a href={help} target="_blank" rel="noopener">Minta ke CS</a></>}</p>
       </form>
+      <section className={s.buyer} aria-labelledby="ak-buyer">
+        <b id="ak-buyer">Mau bikin profil? Mulai pesanan pertamamu dulu</b>
+        <p>Profil hanya untuk pembeli {storeName}. Begini caranya:</p>
+        <ol>
+          <li>Pesan produk di toko (COD atau transfer).</li>
+          <li>Setelah pesanan diproses, kami kirim link buat password ke WhatsApp-mu.</li>
+          <li>Masuk di sini untuk lacak pesanan, kumpulkan poin, dan tukar produk.</li>
+        </ol>
+        <Link className={s.primary} href="/">Mulai pesanan pertama</Link>
+      </section>
     </div>
   );
 }

@@ -339,6 +339,7 @@
 
   /* ---------- ikon ---------- */
   var I = {
+    profile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.7" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 20c.4-3.8 3-6 6.5-6s6.1 2.2 6.5 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     cats: '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></g></svg>',
     home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="19" cy="12" r="2.2" fill="currentColor"/></svg>',
@@ -464,6 +465,7 @@
       (opts.back ? '<button type="button" class="rgt-icon-btn" data-back aria-label="Kembali">' + I.back + '</button>' : '') +
       (opts.title ? '<div class="rgt-top-title">' + esc(opts.title) + '</div>' :
         '<form class="rgt-search" data-search>' + I.search + '<input type="search" name="q" aria-label="Cari produk di toko" placeholder="Cari di Toko" value="' + esc(opts.q || '') + '"></form>') +
+      '<a class="rgt-icon-btn" href="/akun" aria-label="Profil dan pesanan saya">' + I.profile + '</a>' +
       '<a class="rgt-icon-btn rgt-cart-btn" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a>' +
       '</div>';
   }
@@ -508,6 +510,7 @@
       '<div class="rgt-cover-shade"></div>' +
       '<div class="rgt-cover-top"><form class="rgt-search rgt-search--glass" data-search>' + I.search +
         '<input type="search" name="q" aria-label="Cari produk di toko" placeholder="Cari di Toko" value="' + esc(q || '') + '"></form>' +
+        '<a class="rgt-icon-btn" href="/akun" aria-label="Profil dan pesanan saya">' + I.profile + '</a>' +
         '<a class="rgt-icon-btn rgt-cart-btn" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a></div>' +
       '<button type="button" class="rgt-pull" data-openlive hidden>' + I.down + 'Tarik ke bawah untuk membuka Live</button>' +
       '<div class="rgt-cover-store">' +
@@ -710,6 +713,7 @@
     return '<header class="rgt-glow-head" data-cover>' +
       '<div class="rgt-glow-bar"><span class="rgt-glow-logo">' + logo + '</span>' +
         '<span class="rgt-glow-hi"><small>Hai, Cantik</small><b>' + esc(s.name) + '</b></span>' +
+        '<a class="rgt-icon-btn" href="/akun" aria-label="Profil dan pesanan saya">' + I.profile + '</a>' +
         '<a class="rgt-icon-btn rgt-cart-btn rgt-glow-cart" href="#/keranjang" aria-label="Keranjang">' + I.cart + '<span class="rgt-cart-count"></span></a>' +
         spark + '</div>' +
       '<form class="rgt-search rgt-glow-search" data-search>' + I.search +
