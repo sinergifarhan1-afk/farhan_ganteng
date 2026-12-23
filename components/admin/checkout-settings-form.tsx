@@ -138,6 +138,8 @@ export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixel
               </div>
             </fieldset>
             {txt("service_fee_percent", "Biaya layanan COD (%)", { type: "number", hint: "Hanya untuk COD, dari (produk + ongkir) setelah voucher, dibulatkan ke atas." })}
+            {txt("instagram_url", "Link Instagram (menu Hubungi Kami)", { hint: "mis. https://www.instagram.com/reglow.official. Kosong = tidak tampil." })}
+            {txt("tiktok_url", "Link TikTok (menu Hubungi Kami)", { hint: "mis. https://www.tiktok.com/@reglowindonesia.id. Kosong = tidak tampil." })}
             {txt("points_since", "Poin pelanggan berlaku sejak (YYYY-MM-DD)", { hint: "Tiap Rp1.000 harga produk = 50 poin, masuk saat pesanan diterima; 1 poin = Rp1 untuk tukar produk di /akun. Kosong = poin mati." })}
             {txt("other_fee", "Biaya lainnya (Rp)", { type: "number", hint: "Nominal tetap untuk semua order, COD maupun transfer. Tampil sebagai \"Biaya Lainnya\" di rincian pembayaran. 0 = tidak ada." })}
             <MidtransChannels initial={active} />

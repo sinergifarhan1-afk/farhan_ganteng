@@ -28,6 +28,9 @@ export const CHECKOUT_DEFAULTS = {
   other_fee: 0,
   /** Poin pelanggan berlaku untuk pesanan sejak tanggal ini (YYYY-MM-DD, WIB). Kosong = poin mati. */
   points_since: "",
+  /** Link sosial di /akun → Hubungi Kami. Kosong = tidak ditampilkan. */
+  instagram_url: "",
+  tiktok_url: "",
   /** Provinsi tanpa COD (hanya transfer), nama seperti di lib/checkout/region.ts. */
   cod_blocked_provinces: [] as string[],
   eta_buffer: 1,
@@ -68,6 +71,8 @@ export const checkoutSettingsSchema = z.object({
   cod_enabled: bool,
   service_fee_percent: z.coerce.number().min(0, "Biaya layanan tidak boleh negatif").max(50),
   cod_blocked_provinces: z.array(z.string().max(40)).max(38).refine((a) => a.every((x) => (PROVINCES as readonly string[]).includes(x)), "Provinsi tidak dikenal"),
+  instagram_url: z.string().trim().max(200).refine((v) => v === "" || /^https:\/\/(www\.)?instagram\.com\//.test(v), "Link Instagram harus diawali https://instagram.com/"),
+  tiktok_url: z.string().trim().max(200).refine((v) => v === "" || /^https:\/\/(www\.)?tiktok\.com\//.test(v), "Link TikTok harus diawali https://tiktok.com/"),
   points_since: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Tanggal poin harus YYYY-MM-DD atau kosong"),
   other_fee: z.coerce.number().int("Biaya lainnya harus angka bulat").min(0, "Biaya lainnya tidak boleh negatif").max(100000),
   eta_buffer: int(0, 30),

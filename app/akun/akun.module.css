@@ -112,3 +112,10 @@
   .menuBody { transition: grid-template-rows .25s ease; }
   .chev { transition: transform .2s ease, color .2s; }
 }
+.contacts { padding: 0 16px 8px; }
+.contact { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid #f3f3f3; color: #222; text-decoration: none; }
+.contact:focus-visible { outline: 2px solid #ee4d2d; outline-offset: 2px; }
+.contactIco { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; }
+.contactText { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.contactText b { font-weight: 500; }
+.contactText small { color: #757575; font-size: 12px; }
