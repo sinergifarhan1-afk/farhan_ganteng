@@ -92,3 +92,15 @@ describe("akses admin", () => {
     expect(can("superadmin", "chat")).toBe(true);
   });
 });
+
+describe("chat per toko", () => {
+  it("admin hanya melihat & membalas percakapan tokonya", async () => {
+    await startThread(db, { name: "Sari", phone: "081234567890" }, "reglow");
+    await startThread(db, { name: "Rina", phone: "081299999999" }, "mybeautyspace");
+    expect((await adminThreads(db, 100, "reglow")).map((t) => t.name)).toEqual(["Sari"]);
+    const [rina] = await adminThreads(db, 100, "mybeautyspace");
+    expect(rina.name).toBe("Rina");
+    await expect(adminReply(db, rina.id, "halo", "a@b.c", "reglow")).rejects.toThrow(/tidak ditemukan/);
+    expect(await adminMessages(db, rina.id, 0, "reglow")).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 /** Chat pembeli <-> admin toko. Pembeli dikenali dari token rahasia di browsernya (disimpan sebagai hash). */
 import { createHash, randomBytes } from "node:crypto";
+import { currentStore } from "@/lib/store/site";
 import type { Db } from "@/lib/db/sql";
 import { normalizePhone } from "@/lib/checkout/pricing";
 
@@ -101,25 +102,29 @@ export async function customerSend(db: Db, token: unknown, input: { text: unknow
 export interface ThreadSummary { id: number; site: string; name: string; phone: string; last_text: string; last_at: string; unread: number }
 
 /** Daftar percakapan untuk admin, terbaru di atas. */
-export async function adminThreads(db: Db, limit = 100): Promise<ThreadSummary[]> {
+const here = (site?: string) => site ?? currentStore().id;
+
+export async function adminThreads(db: Db, limit = 100, site?: string): Promise<ThreadSummary[]> {
   await ensureChatTables(db);
   const rows = await db.query<{ id: number | string; site: string; name: string; phone: string; last_text: string; last_at: Date | string; unread_admin: number }>(
-    "select id, site, name, phone, last_text, last_at, unread_admin from chat_threads order by last_at desc limit $1", [limit]);
+    "select id, site, name, phone, last_text, last_at, unread_admin from chat_threads where site = $2 order by last_at desc limit $1", [limit, here(site)]);
   return rows.map((r) => ({ id: Number(r.id), site: r.site, name: r.name, phone: r.phone, last_text: r.last_text, last_at: new Date(r.last_at).toISOString(), unread: Number(r.unread_admin) }));
 }
 
 /** Pesan satu percakapan untuk admin; menandai pesan pembeli sudah dibaca. */
-export async function adminMessages(db: Db, threadId: number, after: number): Promise<ChatMessage[]> {
+export async function adminMessages(db: Db, threadId: number, after: number, site?: string): Promise<ChatMessage[]> {
   await ensureChatTables(db);
+  const [th] = await db.query("select 1 from chat_threads where id = $1 and site = $2", [threadId, here(site)]);
+  if (!th) return [];
   const rows = await db.query<MsgRow>(`${MSG_SELECT} where m.thread_id = $1 and m.id > $2 order by m.id limit 500`, [threadId, Math.max(0, Math.trunc(after) || 0)]);
   await db.query("update chat_threads set unread_admin = 0 where id = $1 and unread_admin <> 0", [threadId]);
   return rows.map(out);
 }
 
-export async function adminReply(db: Db, threadId: number, text: unknown, adminEmail: string): Promise<ChatMessage> {
+export async function adminReply(db: Db, threadId: number, text: unknown, adminEmail: string, site?: string): Promise<ChatMessage> {
   await ensureChatTables(db);
   const t = checkText(text);
-  const [th] = await db.query<{ id: number }>("select id from chat_threads where id = $1", [threadId]);
+  const [th] = await db.query<{ id: number }>("select id from chat_threads where id = $1 and site = $2", [threadId, here(site)]);
   if (!th) throw new ChatError("Percakapan tidak ditemukan.", 404);
   const [m] = await db.query<{ id: number }>(
     "insert into chat_messages (thread_id, sender, text, admin_email) values ($1, 'admin', $2, $3) returning id", [threadId, t, adminEmail]);
@@ -129,8 +134,8 @@ export async function adminReply(db: Db, threadId: number, text: unknown, adminE
 }
 
 /** Jumlah pesan pembeli yang belum dibaca admin (untuk lencana menu). */
-export async function adminUnread(db: Db): Promise<number> {
+export async function adminUnread(db: Db, site?: string): Promise<number> {
   await ensureChatTables(db);
-  const [r] = await db.query<{ n: number }>("select coalesce(sum(unread_admin), 0)::int n from chat_threads");
+  const [r] = await db.query<{ n: number }>("select coalesce(sum(unread_admin), 0)::int n from chat_threads where site = $1", [here(site)]);
   return Number(r?.n ?? 0);
 }
