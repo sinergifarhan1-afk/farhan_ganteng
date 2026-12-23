@@ -96,6 +96,8 @@ export interface CheckoutSecrets {
   siteUrl: string;
   /** Webhook n8n untuk WhatsApp otomatis ke pembeli setelah closing (lib/customer/auto-access.ts). */
   waAccess?: { url: string; secret: string };
+  /** Webhook n8n untuk pengingat bayar order transfer (lib/checkout/pay-reminder.ts). Rahasia sama dengan waAccess. */
+  waReminderUrl?: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -112,5 +114,6 @@ export function checkoutSecrets(env: Env = process.env, stored: Record<string, s
     lincah: { token: v("LINCAH_API_TOKEN"), partnerId: v("LINCAH_PARTNER_ID"), webhookSecret: v("LINCAH_WEBHOOK_SECRET") },
     siteUrl: (v("SITE_URL") || "https://reglowindonesia.com").replace(/\/+$/, ""),
     waAccess: { url: v("WA_ACCESS_WEBHOOK_URL"), secret: v("WA_ACCESS_WEBHOOK_SECRET") },
+    waReminderUrl: v("WA_REMINDER_WEBHOOK_URL"),
   };
 }
