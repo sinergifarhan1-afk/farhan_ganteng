@@ -53,7 +53,7 @@ async function Akun() {
       .map((p) => ({ id: p.id, name: p.name, image: p.image, points: p.price }));
   }
   return (
-    <AkunView storeName={storeName} cs={cs} name={c.name} phone={localPhone(c.phone)} mustChange={c.must_change} orders={orders}
+    <AkunView storeName={storeName} cs={cs} name={c.name} email={c.email ?? ""} phone={localPhone(c.phone)} mustChange={c.must_change} orders={orders}
       points={since ? { balance: points, history, rewards, since: settings.points_since } : null}
       social={{ instagram: settings.instagram_url || "", tiktok: settings.tiktok_url || "" }} />
   );

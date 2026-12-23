@@ -1,6 +1,6 @@
 /** API halaman akun pelanggan (/api/akun/*). Sesi di cookie httpOnly rg_akun. */
 import type { Db } from "@/lib/db/sql";
-import { changePassword, customerOrders, login, logout, sessionCustomer, redeemSetupLink } from "./account";
+import { changePassword, customerOrders, login, logout, sessionCustomer, redeemSetupLink, updateProfile } from "./account";
 import { trackHistory } from "./view";
 
 export const COOKIE = "rg_akun";
@@ -65,6 +65,17 @@ export async function passwordHandler(req: Request, ctx: AkunCtx): Promise<Respo
     return json({ message: e instanceof Error ? e.message : "Gagal mengganti password." }, 400);
   }
   return json({ ok: true, message: "Password diganti." });
+}
+
+export async function profileHandler(req: Request, ctx: AkunCtx): Promise<Response> {
+  const c = await sessionCustomer(ctx.db, readCookie(req), (ctx.now ?? (() => new Date()))());
+  if (!c) return json({ message: "Sesi berakhir. Silakan masuk lagi." }, 401);
+  const b = await body(req);
+  try {
+    return json({ ok: true, message: "Profil disimpan.", ...(await updateProfile(ctx.db, c.id, { name: b.name, email: b.email })) });
+  } catch (e) {
+    return json({ message: e instanceof Error ? e.message : "Gagal menyimpan profil." }, 400);
+  }
 }
 
 /** Riwayat perjalanan paket: hanya untuk pesanan milik pelanggan yang login. */

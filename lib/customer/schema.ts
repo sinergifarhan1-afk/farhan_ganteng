@@ -17,7 +17,8 @@ create table if not exists customer_links (
   token_hash text not null unique, expires_at timestamptz not null, created_at timestamptz not null default now());
 alter table customer_links enable row level security;
 alter table customers enable row level security;
-alter table customer_sessions enable row level security;`;
+alter table customer_sessions enable row level security;
+alter table customers add column if not exists email text not null default '';`;
 
 export async function ensureCustomerTables(db: Db): Promise<void> {
   if (done) return;

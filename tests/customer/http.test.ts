@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
-import { createSetupLink, ensureCustomer, redeemSetupLink } from "@/lib/customer/account";
-import { loginHandler, logoutHandler, resetAkunMemory, setupHandler, trackHandler } from "@/lib/customer/http";
+import { createSetupLink, customerByPhone, ensureCustomer, redeemSetupLink } from "@/lib/customer/account";
+import { loginHandler, logoutHandler, profileHandler, resetAkunMemory, setupHandler, trackHandler } from "@/lib/customer/http";
 
 let db: Db, pw: string;
 const NOW = new Date("2026-12-18T05:00:00Z");
@@ -49,5 +49,18 @@ describe("API akun", () => {
     expect((await get("RGI-B")).status).toBe(404);
     await logoutHandler(post("/api/akun/logout", {}, cookie), ctx());
     expect((await get("RGI-A")).status).toBe(401);
+  });
+
+  it("edit profil: nama & email tersimpan; validasi; tanpa sesi 401", async () => {
+    const lr = await loginHandler(post("/api/akun/login", { phone: "081234567890", password: pw }), ctx());
+    const cookie = String(lr.headers.get("set-cookie")).split(";")[0];
+    expect((await profileHandler(post("/api/akun/profil", { name: "Rina Ayu" }), ctx())).status).toBe(401);
+    expect((await profileHandler(post("/api/akun/profil", { name: "R" }, cookie), ctx())).status).toBe(400);
+    expect((await profileHandler(post("/api/akun/profil", { name: "Rina Ayu", email: "bukan-email" }, cookie), ctx())).status).toBe(400);
+    const ok = await profileHandler(post("/api/akun/profil", { name: "  Rina   Ayu  ", email: "Rina@Mail.com" }, cookie), ctx());
+    expect(ok.status).toBe(200);
+    expect(await customerByPhone(db, "reglow", "081234567890")).toMatchObject({ name: "Rina Ayu", email: "rina@mail.com" });
+    await profileHandler(post("/api/akun/profil", { name: "Rina Ayu", email: "" }, cookie), ctx());
+    expect(await customerByPhone(db, "reglow", "081234567890")).toMatchObject({ email: "" });
   });
 });
