@@ -15,7 +15,6 @@
 .field { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-height: 52px; padding: 0 6px 0 16px; border: 1px solid #e3e6ec; border-radius: 999px; background: #fff; }
 .field:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(20,22,26,.08); }
 .login .field input { flex: 1; min-width: 0; margin: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
-.prefix { flex: none; padding-right: 8px; border-right: 1px solid #e3e6ec; color: #444; font-size: 14px; }
 .eye { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #8a909c; cursor: pointer; }
 .forgot { align-self: flex-end; margin-top: 10px; color: #2563eb; font-size: 13px; font-weight: 500; text-decoration: none; }
 .note { margin: 14px 0 0; color: var(--sub); font-size: 13px; text-align: center; }

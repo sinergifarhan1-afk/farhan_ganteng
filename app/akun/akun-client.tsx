@@ -65,7 +65,6 @@ export function AkunLogin({ storeName, cs }: { storeName: string; cs: string }) 
       <form className={s.login} onSubmit={submit}>
         <label htmlFor="ak-phone">Nomor WhatsApp</label>
         <div className={s.field}>
-          <span className={s.prefix} aria-hidden="true">🇮🇩 +62</span>
           <input id="ak-phone" inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
         <label htmlFor="ak-pw">Password</label>
