@@ -19,9 +19,9 @@ test("email di ADMIN_EMAILS selalu superadmin; lainnya dari tabel; tak terdaftar
 test("daftar akun memuat akun env (tidak bisa diubah) dan akun tabel", async () => {
   await saveAccount(db, { email: "cs@x.id", role: "cs" }, ENV);
   expect(await listAccounts(db, ENV)).toEqual([
-    { email: "rene@x.id", role: "superadmin", fixed: true },
-    { email: "boss2@x.id", role: "superadmin", fixed: true },
-    { email: "cs@x.id", role: "cs", fixed: false },
+    { email: "rene@x.id", role: "superadmin", fixed: true, stores: null },
+    { email: "boss2@x.id", role: "superadmin", fixed: true, stores: null },
+    { email: "cs@x.id", role: "cs", fixed: false, stores: null },
   ]);
 });
 
@@ -41,4 +41,16 @@ test("tabel dibuat otomatis bila belum ada (server tanpa migrasi)", async () => 
   expect(await roleOf(db, "cs@x.id", ENV)).toBeNull();
   await saveAccount(db, { email: "cs@x.id", role: "cs" }, ENV);
   expect(await roleOf(db, "cs@x.id", ENV)).toBe("cs");
+});
+
+test("akun per toko: hanya bisa masuk ke toko yang diizinkan; ADMIN_EMAILS & akun tanpa batas ke semua", async () => {
+  await saveAccount(db, { email: "cs@x.id", role: "cs", stores: ["mybeautyspace"] }, ENV);
+  await saveAccount(db, { email: "spv@x.id", role: "supervisor" }, ENV);
+  expect(await roleOf(db, "cs@x.id", ENV, "mybeautyspace")).toBe("cs");
+  expect(await roleOf(db, "cs@x.id", ENV, "reglow")).toBeNull();
+  expect(await roleOf(db, "spv@x.id", ENV, "ceritacantikku")).toBe("supervisor");
+  expect(await roleOf(db, "rene@x.id", ENV, "ceritacantikku")).toBe("superadmin");
+  await expect(saveAccount(db, { email: "x@x.id", role: "cs", stores: ["tokopalsu"] }, ENV)).rejects.toThrow(/Toko/);
+  const cs = (await listAccounts(db, ENV)).find((a) => a.email === "cs@x.id");
+  expect(cs?.stores).toEqual(["mybeautyspace"]);
 });
