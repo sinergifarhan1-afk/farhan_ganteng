@@ -11,11 +11,15 @@ import { currentStore, storeAccent } from "./site";
 
 export const STORE_TAG = "store";
 
-/** Payload toko (di-cache; admin memanggil revalidateTag(STORE_TAG) setelah menyimpan). */
+/**
+ * Payload toko (di-cache; admin memanggil updateTag(STORE_TAG) setelah menyimpan).
+ * "use cache: remote": cache dibagi semua instance server di Vercel, jadi katalog tidak dibaca ulang
+ * dari database oleh tiap instance baru. Ini penyumbang terbesar kuota Egress Supabase.
+ */
 export async function cachedStore() {
-  "use cache";
+  "use cache: remote";
   cacheTag(STORE_TAG);
-  cacheLife("minutes");
+  cacheLife({ stale: 300, revalidate: 600, expire: 86400 });
   const d = db();
   const site = currentStore();
   const payload = await buildStorePayload(d, { baseUrl: "", mediaUrl, now: new Date(), youtubeKey: !!(await youtubeKey(d)), site });
