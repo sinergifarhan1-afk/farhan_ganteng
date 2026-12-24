@@ -6,11 +6,13 @@ import { requireAdmin } from "@/lib/admin/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
-import { getCheckoutSettings } from "@/lib/checkout/config";
+import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
 import { getOrder } from "@/lib/checkout/orders";
 import { payLabel, rupiah, SHIP_LOCK, wibLabel } from "@/lib/checkout/service";
 import { OrderActions, StatusPill } from "@/components/admin/order-actions";
 import { FollowupButton } from "@/components/admin/followup";
+import { ScsCard } from "@/components/admin/scs-card";
+import { scsRow } from "@/lib/scs/push";
 import { customerByPhone } from "@/lib/customer/account";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +25,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!o || String(o.store_id || DEFAULT_STORE_ID) !== currentStore().id) notFound(); // order toko lain tidak bisa dibuka dari domain ini
   const settings = await getCheckoutSettings(conn);
   const acc = await customerByPhone(conn, String(o.store_id || "reglow"), o.customer_phone);
+  const scs = await scsRow(conn, o.id);
+  const scsKey = !!checkoutSecrets().scsKey;
   const wa = o.customer_phone.replace(/^0/, "62");
   const lines: [string, number][] = [
     ...o.items.map((it) => [`${it.sku ? `[${it.sku}] ` : ""}${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),
@@ -82,6 +86,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           )}
           <OrderActions id={o.id} resi={o.resi} shippingStatus={o.shipping_status} paid={o.payment_status === "paid"}
             lincah={settings.shipping_provider === "lincah"} shipped={!!o.lincah_order_id && o.lincah_order_id !== SHIP_LOCK} online={!!o.snap_token} />
+          {(scsKey || scs) && (
+            <ScsCard id={o.id} state={scs?.state ?? null} canSend={scsKey && (o.payment_status === "cod" || o.payment_status === "paid")}
+              info={scs ? (scs.state === "sent" ? [scs.sent_at ? wibLabel(scs.sent_at) : "", scs.scs_status ? `status awal: ${scs.scs_status}` : ""].filter(Boolean).join(" · ") : scs.error) : ""} />
+          )}
         </section>
       </div>
       {utm.length > 0 && (

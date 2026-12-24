@@ -103,6 +103,23 @@ describe("placeOrder", () => {
     expect(o.items).toEqual([{ id: "shp-1", name: "Serum", price: 100000, qty: 2, weight: 200, sku: "RG-PG-20" }]);
   });
 
+  it("SCS: COD dikirim setelah respons; gangguan SCS tidak menggagalkan checkout; mati secara default", async () => {
+    await rememberDistricts(db, "lincah", [{ code: "77", label: "Sukamaju, Cilodong, Depok, Jawa Barat, 16415" }]);
+    const jobs: (() => Promise<void>)[] = [];
+    const calls: string[] = [];
+    const capiFetch = (async (u: string) => { calls.push(String(u)); throw new Error("down"); }) as unknown as typeof fetch;
+    const off = { defer: (f: () => Promise<void>) => { jobs.push(f); }, capiFetch };
+    await placeOrder(deps(off), body({ district_code: "77" }));
+    for (const j of jobs.splice(0)) await j();
+    expect(calls.filter((u) => u.includes("website-orders"))).toHaveLength(0);
+    const on = deps({ ...off, secrets: { ...secrets, scsKey: "K" }, settings: { ...CHECKOUT_DEFAULTS, shipping_provider: "lincah", scs_since: "2026-12-16" }, now: () => new Date() });
+    const r = await placeOrder(on, body({ district_code: "77", phone: "081299998888" }));
+    expect(r.body).toMatchObject({ success: true, cod: true });
+    expect(calls.filter((u) => u.includes("website-orders"))).toHaveLength(0); // belum: menunggu respons selesai
+    for (const j of jobs.splice(0)) await j();
+    expect(calls.filter((u) => u.includes("website-orders"))).toHaveLength(1);
+  });
+
   it("online: snap token disimpan dan dikembalikan", async () => {
     const d = deps();
     const r = await placeOrder(d, body({ payment_method: "gopay" }));

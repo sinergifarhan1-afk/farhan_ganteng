@@ -13,7 +13,8 @@ import { listAccounts, removeAccount, saveAccount } from "@/lib/admin/accounts";
 import { createLoginUser } from "@/lib/admin/login-user";
 import { deleteProducts, saveProduct, type ProductInput } from "@/lib/admin/products";
 import { saveSettings, type SettingsInput } from "@/lib/admin/settings";
-import { saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
+import { getCheckoutSettings, saveCheckoutSettings, type CheckoutSettingsInput } from "@/lib/checkout/config";
+import { scsRow, sendToScs } from "@/lib/scs/push";
 import { checkoutDeps } from "@/lib/checkout/deps";
 import { activeChannels, activeLabels, type ActiveInfo } from "@/lib/checkout/active-methods";
 import { midtrans } from "@/lib/checkout/midtrans";
@@ -133,6 +134,18 @@ export const setLeadContactedAction = async (id: number, contacted: boolean) =>
 export const syncMidtransAction = async (id: number) => run("orders", async () => syncMidtrans(await checkoutDeps(), id));
 export const shipLincahAction = async (id: number) => run("orders", async () => shipLincah(await checkoutDeps(), id));
 export const trackLincahAction = async (id: number) => run("orders", async () => trackLincah(await checkoutDeps(), id));
+/** Kirim satu order ke SCS dari halaman order (juga saat pengiriman otomatis masih mati). */
+export const sendScsAction = async (id: number) => run("orders", async () => {
+  const conn = db();
+  const site = currentStore();
+  const [settings, secrets] = await Promise.all([getCheckoutSettings(conn), loadCheckoutSecrets(conn)]);
+  if (!secrets.scsKey) throw new Error("Kunci SCS (SCS_API_KEY) belum diisi di Vercel.");
+  const state = await sendToScs({ db: conn, now: () => new Date(), apiKey: secrets.scsKey, since: settings.scs_since, site }, id, true);
+  if (state === "sent") return "Order terkirim ke SCS.";
+  const row = await scsRow(conn, id);
+  if (row?.state === "sent") return "Order ini sudah terkirim ke SCS.";
+  throw new Error(row?.error || "Order belum bisa dikirim: harus COD atau sudah lunas, dan tidak sedang dikirim.");
+});
 export const saveCategoryAction = async (input: Parameters<typeof saveCategory>[1]) => run("catalog", () => saveCategory(db(), input), "Kategori disimpan.");
 export const deleteCategoryAction = async (id: number) => run("catalog", () => deleteCategory(db(), id).then(() => undefined), "Kategori dihapus.");
 export const saveRoutineAction = async (input: Parameters<typeof saveRoutine>[1]) => run("catalog", () => saveRoutine(db(), input), "Rutinitas disimpan.");
