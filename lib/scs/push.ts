@@ -9,6 +9,7 @@ import { adInfoForOrders } from "@/lib/checkout/ad-names";
 import { addLog, getOrder } from "@/lib/checkout/orders";
 import { STORES, type StoreDef } from "@/lib/store/site";
 import { ScsDataError, scsPayload } from "./payload";
+import { masterSku } from "./sku";
 
 export const SCS_URL = "https://scs.sinergisuperapp.com/api/v1/website-orders";
 
@@ -72,6 +73,22 @@ export async function scsRow(db: Db, orderId: number): Promise<ScsRow | null> {
   return r ?? null;
 }
 
+/** Harga normal satuan per SKU master SCS di toko ini, untuk membagi harga bundling. */
+async function refPrices(db: Db, store: string): Promise<Map<string, number>> {
+  const rows = await db.query<{ sku: string; price: number }>(
+    `select coalesce(v.sku, p.sku) sku, coalesce(nullif(v.price, 0), p.price) price
+       from products p left join product_variants v on v.product_id = p.id
+      where p.store_id = $1 and coalesce(v.sku, p.sku) ~ '^\\S+$'`,
+    [store],
+  );
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const sku = masterSku(r.sku), price = Number(r.price);
+    if (sku && price > 0) out.set(sku, Math.max(out.get(sku) ?? 0, price));
+  }
+  return out;
+}
+
 type Outcome = { state: "sent"; scsStatus: string; duplicate: boolean } | { state: "retry" | "rejected"; error: string };
 
 async function post(d: ScsDeps, body: unknown): Promise<Outcome> {
@@ -125,7 +142,7 @@ export async function sendToScs(d: ScsDeps, orderId: number, manual = false): Pr
   try {
     const campaign = String(order.utm?.utm_campaign ?? "").trim();
     const name = campaign ? (await adInfoForOrders(d.db, [{ utm_campaign: campaign }])).get(campaign)?.name : "";
-    out = await post(d, scsPayload(order, site.label, name));
+    out = await post(d, scsPayload(order, site.label, name, await refPrices(d.db, site.id)));
   } catch (e) {
     out = { state: e instanceof ScsDataError ? "rejected" : "retry", error: e instanceof Error ? e.message : "error" };
   }

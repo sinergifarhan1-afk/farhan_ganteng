@@ -3,6 +3,7 @@ import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
 import { getOrder } from "@/lib/checkout/orders";
 import { saveAdNames } from "@/lib/checkout/ad-names";
+import { STORES } from "@/lib/store/site";
 import { SCS_URL, scsActive, scsRow, scsSyncHttp, sendToScs, sweepScs, type ScsDeps } from "@/lib/scs/push";
 
 let db: Db;
@@ -51,6 +52,24 @@ describe("kirim order ke SCS", () => {
     expect((await getOrder(db, id))!.log).toContain("SCS: order masuk (status menunggu).");
     expect(await sendToScs(deps(f), id)).toBeNull(); // sekali saja
     expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("bundling Amura dipecah ke SKU master SCS memakai harga satuan toko; total tetap cocok", async () => {
+    for (const [sku, price] of [["AMDSP", 100000], ["AMBRT", 120000]] as const) {
+      await db.query("insert into products (store_id, shopee_id, slug, name, price, sku, status, brand) values ('ceritacantikku', $1, $1, $1, $2, $1, 'publish', 'amura')", [sku, price]);
+    }
+    const id = await order("CCK-A", {
+      store_id: "ceritacantikku", items: JSON.stringify([{ id: "shp-2", name: "Duo Flek", price: 200001, qty: 1, weight: 100, sku: "AMDSP AMBRT" }]),
+      subtotal: 200001, voucher_product: 0, shipping_cost: 10000, voucher_shipping: 0, service_fee: 0, other_fee: 0, total: 210001,
+    });
+    const f = accepted();
+    expect(await sendToScs(deps(f, { site: STORES.ceritacantikku }), id)).toBe("sent");
+    const b = sentBody(f);
+    expect(b.domain).toBe("bydokshin.com");
+    expect(b.items.map((i: { sku: string }) => i.sku)).toEqual(["AM-DSP-10", "AM-BRT-20"]);
+    expect(b.items[0].price).toBeLessThan(b.items[1].price);
+    const sum = b.items.reduce((s: number, i: { qty: number; price: number }) => s + i.qty * i.price, 0);
+    expect(sum - b.discount + b.shipping_fee + b.other_fee).toBe(b.total);
   });
 
   it("transfer: hanya sesudah lunas, tanpa bukti transfer; tukar poin masuk potongan", async () => {
