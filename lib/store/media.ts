@@ -5,8 +5,9 @@
  */
 const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
-/** URL foto untuk ditampilkan di halaman toko/admin. */
+/** URL foto untuk ditampilkan di halaman toko/admin. Gambar statis situs (/covers/...) dan URL penuh dipakai apa adanya. */
 export function mediaUrl(path: string): string {
+  if (/^(https?:)?\/\//.test(path) || path.startsWith("/")) return path;
   return `/media/${enc(path)}`;
 }
 

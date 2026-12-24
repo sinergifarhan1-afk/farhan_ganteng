@@ -5,6 +5,11 @@ test("mediaUrl lewat /media milik situs sendiri (CDN Vercel), bukan langsung ke 
   expect(mediaUrl("products/7/a b.jpg")).toBe("/media/products/7/a%20b.jpg");
 });
 
+test("gambar statis situs (/covers/...) dan URL penuh dipakai apa adanya", () => {
+  expect(mediaUrl("/covers/duo-kgs.jpg")).toBe("/covers/duo-kgs.jpg");
+  expect(mediaUrl("https://cdn.test/a.jpg")).toBe("https://cdn.test/a.jpg");
+});
+
 test("hanya folder media toko yang boleh, tanpa ../", () => {
   expect(safeMediaPath(["products", "7", "abc.jpg"])).toBe("products/7/abc.jpg");
   expect(safeMediaPath(["banners", "x.png"])).toBe("banners/x.png");
