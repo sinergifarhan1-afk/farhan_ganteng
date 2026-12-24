@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
@@ -7,6 +7,7 @@ import { loadCheckoutSecrets, saveSecrets, secretStatus, storedSecrets } from "@
 
 let db: Db;
 let pg: PGlite;
+afterEach(() => { vi.unstubAllEnvs(); });
 beforeEach(async () => { ({ db, pg } = await createTestDb()); });
 
 describe("kunci dari admin", () => {
@@ -44,6 +45,23 @@ describe("kunci dari admin", () => {
     expect(st.RAJAONGKIR_API_KEY).toEqual({ source: "vercel", hint: "EY99" });
     expect(st.MIDTRANS_CLIENT_KEY).toEqual({ source: "none", hint: "" });
     expect(JSON.stringify(st)).not.toContain("Mid-server");
+  });
+
+  it("kunci SCS: terpisah per toko, isian admin menang atas Vercel, hash ditolak", async () => {
+    const env = { SCS_API_KEY: "scs_LAMAdariVercel1" };
+    expect((await loadCheckoutSecrets(db, env)).scsKey).toBe("scs_LAMAdariVercel1");
+    await saveSecrets(db, { SCS_API_KEY: " scs_uCRPkunciContoh123 ", RAJAONGKIR_API_KEY: "RO" });
+    expect((await loadCheckoutSecrets(db, env)).scsKey).toBe("scs_uCRPkunciContoh123");
+    expect(secretStatus(env, await storedSecrets(db)).SCS_API_KEY).toEqual({ source: "admin", hint: "scs_uCRP" });
+    vi.stubEnv("STORE_ID", "mybeautyspace");
+    expect(await storedSecrets(db)).toEqual({ RAJAONGKIR_API_KEY: "RO" });
+    await saveSecrets(db, { SCS_API_KEY: "scs_MBSxkunciContoh123" });
+    await saveSecrets(db, {}, ["SCS_API_KEY"]);
+    vi.stubEnv("STORE_ID", "reglow");
+    expect((await storedSecrets(db)).SCS_API_KEY).toBe("scs_uCRPkunciContoh123");
+    for (const bad of ["01618c377407afc0ddc476078e71b5d3", "scs_uCRP", "X-Api-Key:scs_uCRPkunciContoh123"]) {
+      await expect(saveSecrets(db, { SCS_API_KEY: bad })).rejects.toThrow(/berawalan scs_/);
+    }
   });
 
   it("anon tidak bisa membaca tabel kunci", async () => {

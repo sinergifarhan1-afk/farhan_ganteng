@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/admin/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
-import { checkoutSecrets, getCheckoutSettings } from "@/lib/checkout/config";
+import { getCheckoutSettings } from "@/lib/checkout/config";
+import { loadCheckoutSecrets } from "@/lib/checkout/secrets";
 import { getOrder } from "@/lib/checkout/orders";
 import { payLabel, rupiah, SHIP_LOCK, wibLabel } from "@/lib/checkout/service";
 import { OrderActions, StatusPill } from "@/components/admin/order-actions";
@@ -26,7 +27,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const settings = await getCheckoutSettings(conn);
   const acc = await customerByPhone(conn, String(o.store_id || "reglow"), o.customer_phone);
   const scs = await scsRow(conn, o.id);
-  const scsKey = !!checkoutSecrets().scsKey;
+  const scsKey = !!(await loadCheckoutSecrets(conn)).scsKey;
   const wa = o.customer_phone.replace(/^0/, "62");
   const lines: [string, number][] = [
     ...o.items.map((it) => [`${it.sku ? `[${it.sku}] ` : ""}${it.name} x${it.qty}`, it.price * it.qty] as [string, number]),

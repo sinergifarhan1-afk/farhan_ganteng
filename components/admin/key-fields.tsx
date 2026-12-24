@@ -19,7 +19,11 @@ const LABEL: Record<SecretKey, string> = {
   WA_ACCESS_WEBHOOK_URL: "URL webhook WhatsApp otomatis (n8n)",
   WA_ACCESS_WEBHOOK_SECRET: "Rahasia webhook WhatsApp (n8n)",
   WA_REMINDER_WEBHOOK_URL: "URL webhook pengingat bayar transfer (n8n)",
+  SCS_API_KEY: "Kunci API Order Website SCS (khusus toko ini, berawalan scs_)",
 };
+
+const scsHint = (st: KeyState) =>
+  st.source === "none" ? "Belum diisi" : st.source === "admin" ? `Tersimpan (${st.hint}••••)` : `Memakai kunci dari Vercel (${st.hint}••••). Isi di sini untuk menggantinya.`;
 
 /** Isian kunci API: hanya bisa ditulis; yang tersimpan tampil 4 karakter terakhirnya saja. */
 export function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
@@ -30,18 +34,18 @@ export function KeyFields({ keys, names }: { keys: Keys; names: SecretKey[] }) {
     exec(() => saveSecretsAction(vals, clear), () => { setVals({}); router.refresh(); });
   return (
     <div className="space-y-3 rounded-lg bg-zinc-50 p-3 sm:col-span-2">
-      <p className="text-xs text-zinc-600">Kunci rahasia. Setelah disimpan tidak bisa dilihat lagi, hanya 4 karakter terakhir. Kosongkan bila tidak diubah.</p>
+      <p className="text-xs text-zinc-600">Kunci rahasia. Setelah disimpan tidak bisa dilihat lagi, hanya sebagian karakternya. Kosongkan bila tidak diubah.</p>
       {names.map((k) => {
         const st = keys[k];
         return (
           <div key={k}>
             <label className="lbl text-xs" htmlFor={k}>{LABEL[k]}</label>
-            {st.source === "vercel" ? (
+            {st.source === "vercel" && k !== "SCS_API_KEY" ? (
               <p className="text-sm text-green-700">Diatur di Vercel (••••{st.hint}). Hapus dari Vercel dulu bila ingin mengisi di sini.</p>
             ) : (
               <div className="flex gap-2">
                 <input id={k} type="password" autoComplete="new-password" className="inp" value={vals[k] ?? ""}
-                  placeholder={st.source === "admin" ? `Tersimpan (••••${st.hint})` : "Belum diisi"}
+                  placeholder={k === "SCS_API_KEY" ? scsHint(st) : st.source === "admin" ? `Tersimpan (••••${st.hint})` : "Belum diisi"}
                   onChange={(e) => setVals((x) => ({ ...x, [k]: e.target.value }))}
                   // Kolom ini ada di dalam form pengaturan: Enter menyimpan kunci, bukan form luar.
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (vals[k]) save(); } }} />

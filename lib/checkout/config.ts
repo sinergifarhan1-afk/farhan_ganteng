@@ -118,7 +118,7 @@ export interface CheckoutSecrets {
   waAccess?: { url: string; secret: string };
   /** Webhook n8n untuk pengingat bayar order transfer (lib/checkout/pay-reminder.ts). Rahasia sama dengan waAccess. */
   waReminderUrl?: string;
-  /** Kunci API order SCS (lib/scs/push.ts). Hanya dari Vercel karena berbeda per toko. */
+  /** Kunci API order SCS (lib/scs/push.ts). Berbeda per toko; isian admin menang atas Vercel. */
   scsKey?: string;
 }
 
@@ -137,6 +137,6 @@ export function checkoutSecrets(env: Env = process.env, stored: Record<string, s
     siteUrl: (v("SITE_URL") || "https://reglowindonesia.com").replace(/\/+$/, ""),
     waAccess: { url: v("WA_ACCESS_WEBHOOK_URL"), secret: v("WA_ACCESS_WEBHOOK_SECRET") },
     waReminderUrl: v("WA_REMINDER_WEBHOOK_URL"),
-    scsKey: (env.SCS_API_KEY ?? "").trim(),
+    scsKey: (stored.SCS_API_KEY ?? "").trim() || (env.SCS_API_KEY ?? "").trim(),
   };
 }
