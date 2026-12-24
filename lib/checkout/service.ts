@@ -25,6 +25,7 @@ import { sendTiktokOrderEvent } from "@/lib/track/tiktok-order";
 import { safePixels, type Pixel } from "@/lib/meta/pixels";
 import { purchasePixelKeys } from "@/lib/meta/purchase-target";
 import { sendAccessWebhook } from "@/lib/customer/auto-access";
+import { scsActive, sendToScs, sweepScs, type ScsDeps } from "@/lib/scs/push";
 import { STORES, type StoreDef } from "@/lib/store/site";
 
 export interface CheckoutDeps {
@@ -55,6 +56,23 @@ function queueAccess(d: CheckoutDeps, orderId: number): void {
   const hook = d.secrets.waAccess;
   if (!d.defer || !hook?.url || !hook.secret) return;
   d.defer(async () => { await sendAccessWebhook({ db: d.db, fetch: d.capiFetch, now: d.now, siteUrl: d.secrets.siteUrl, hook }, orderId); });
+}
+
+export const scsDeps = (d: CheckoutDeps): ScsDeps => ({
+  db: d.db, now: d.now, fetch: d.capiFetch, apiKey: d.secrets.scsKey ?? "", since: d.settings.scs_since, site: d.site,
+});
+
+/** Order closing masuk ke SCS setelah respons ke pembeli; sekalian mengulang beberapa yang sempat gagal. */
+function queueScs(d: CheckoutDeps, orderId: number): void {
+  const s = scsDeps(d);
+  if (!d.defer || !scsActive(s)) return;
+  d.defer(async () => {
+    try {
+      if (await sendToScs(s, orderId) === "sent") await sweepScs(s, 3);
+    } catch (e) {
+      console.error("Kirim ke SCS gagal:", e instanceof Error ? e.message : e);
+    }
+  });
 }
 
 function queueCapi(d: CheckoutDeps, orderId: number, events: MetaEvent[]): void {
@@ -269,6 +287,7 @@ export async function placeOrder(d: CheckoutDeps, input: Record<string, unknown>
     await addLog(d.db, order.id, `Order COD dibuat. Total ditagih saat paket diterima: ${rupiah(price.total)}.`, now);
     queueCapi(d, order.id, ["InitiateCheckout", "Purchase"]);
     queueAccess(d, order.id);
+    queueScs(d, order.id);
     return ok({ cod: true, order_code: order.order_code, total: price.total, pixels: orderPixelIds(d, order) });
   }
 
@@ -457,6 +476,7 @@ export async function markPaid(d: CheckoutDeps, order: OrderRow, paymentType: st
     if (await retakeStock(d.db, order.id, now)) d.onStockChange?.();
     queueCapi(d, order.id, ["Purchase"]);
     queueAccess(d, order.id);
+    queueScs(d, order.id);
   }
   if (d.settings.shipping_provider === "lincah" && d.settings.lincah_auto_ship) await ship(d, order.id);
 }

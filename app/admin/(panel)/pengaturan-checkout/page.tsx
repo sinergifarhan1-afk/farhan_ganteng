@@ -20,7 +20,7 @@ export default async function CheckoutSettingsPage() {
     <div>
       <h1 className="h1">Pengaturan Checkout</h1>
       <p className="mb-4 text-sm text-zinc-600">Untuk toko <strong>{currentStore().label}</strong>. Voucher, biaya, COD per wilayah, poin, dan kontak hanya berlaku untuk toko ini.</p>
-      <CheckoutSettingsForm initial={s} keys={keys} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn, currentStore())} tiktok={await tiktokPixelsForAdmin(conn, currentStore())} active={await activeChannelsInfo(conn)} />
+      <CheckoutSettingsForm initial={s} keys={keys} scsKey={!!checkoutSecrets().scsKey} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn, currentStore())} tiktok={await tiktokPixelsForAdmin(conn, currentStore())} active={await activeChannelsInfo(conn)} />
     </div>
   );
 }

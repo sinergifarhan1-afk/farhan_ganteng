@@ -29,6 +29,8 @@ export const CHECKOUT_DEFAULTS = {
   other_fee: 0,
   /** Poin pelanggan berlaku untuk pesanan sejak tanggal ini (YYYY-MM-DD, WIB). Kosong = poin mati. */
   points_since: "",
+  /** Kirim order ke SCS untuk pesanan yang closing sejak tanggal ini (YYYY-MM-DD, WIB). Kosong = mati. */
+  scs_since: "",
   /** Link sosial di /akun → Hubungi Kami. Kosong = tidak ditampilkan. */
   instagram_url: "",
   tiktok_url: "",
@@ -75,6 +77,7 @@ export const checkoutSettingsSchema = z.object({
   instagram_url: z.string().trim().max(200).refine((v) => v === "" || /^https:\/\/(www\.)?instagram\.com\//.test(v), "Link Instagram harus diawali https://instagram.com/"),
   tiktok_url: z.string().trim().max(200).refine((v) => v === "" || /^https:\/\/(www\.)?tiktok\.com\//.test(v), "Link TikTok harus diawali https://tiktok.com/"),
   points_since: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Tanggal poin harus YYYY-MM-DD atau kosong"),
+  scs_since: z.string().trim().refine((v) => v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))), "Tanggal mulai SCS harus YYYY-MM-DD atau kosong"),
   other_fee: z.coerce.number().int("Biaya lainnya harus angka bulat").min(0, "Biaya lainnya tidak boleh negatif").max(100000),
   eta_buffer: int(0, 30),
   eta_buffer_remote: int(0, 30),
@@ -115,6 +118,8 @@ export interface CheckoutSecrets {
   waAccess?: { url: string; secret: string };
   /** Webhook n8n untuk pengingat bayar order transfer (lib/checkout/pay-reminder.ts). Rahasia sama dengan waAccess. */
   waReminderUrl?: string;
+  /** Kunci API order SCS (lib/scs/push.ts). Hanya dari Vercel karena berbeda per toko. */
+  scsKey?: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -132,5 +137,6 @@ export function checkoutSecrets(env: Env = process.env, stored: Record<string, s
     siteUrl: (v("SITE_URL") || "https://reglowindonesia.com").replace(/\/+$/, ""),
     waAccess: { url: v("WA_ACCESS_WEBHOOK_URL"), secret: v("WA_ACCESS_WEBHOOK_SECRET") },
     waReminderUrl: v("WA_REMINDER_WEBHOOK_URL"),
+    scsKey: (env.SCS_API_KEY ?? "").trim(),
   };
 }
