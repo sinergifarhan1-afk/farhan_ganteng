@@ -42,8 +42,28 @@ describe("SKU website -> master SCS", () => {
     expect(total(r)).toBe(100001);
   });
 
-  it("SKU merek lain (Reglow) dan kosong tidak diubah", () => {
-    expect(scsItems([it1("RG-SPC-90 RG-SPB-150 RG-RJ-20", 200000)]).items[0].sku).toBe("RG-SPC-90 RG-SPB-150 RG-RJ-20");
+  it("SKU kosong dan kode yang tidak ada di daftar SCS tidak ditebak", () => {
     expect(scsItems([{ id: "shp-9", name: "A", price: 1, qty: 1, weight: 1 }]).items[0].sku).toBe("shp-9");
+    expect(scsItems([it1("RG-CB-30 BUT-NB-4", 200000)]).items[0].sku).toBe("RG-CB-30 BUT-NB-4");
+    expect(scsItems([it1("NED-RG-CEH-100", 99000)]).items[0].sku).toBe("NED-RG-CEH-100");
+  });
+
+  it("Reglow: contoh SCS RG-IW-20 RG-PG-20 (185.000) jadi 95.000 + 90.000", () => {
+    const r = scsItems([it1("RG-IW-20 RG-PG-20", 185000)], new Map([["RG-IW-20", 95000], ["RG-PG-20", 90000]]));
+    expect(r.items.map((i) => [i.sku, i.qty, i.price])).toEqual([["RG-IW-20", 1, 95000], ["RG-PG-20", 1, 90000]]);
+    expect(r.extraDiscount).toBe(0);
+  });
+
+  it("Reglow: paket RG-PDRN dikirim utuh, juga sebagai isi paket gabungan; SKU TIDAK diganti penggantinya", () => {
+    expect(scsItems([it1("RG-PDRN", 333000)]).items[0].sku).toBe("RG-PDRN");
+    expect(scsItems([it1("RG-PDRN RG-SL-30", 400000)]).items.map((i) => i.sku)).toEqual(["RG-PDRN", "RG-SL-30"]);
+    expect(scsItems([it1("NED-RG-TE-20", 129900)]).items[0].sku).toBe("RG-TE-20");
+    expect(scsItems([it1("RG-SR", 90000)]).items[0].sku).toBe("RG-PG-20");
+  });
+
+  it("hadiah di dalam paket dikirim dengan harga 0, total tetap", () => {
+    const r = scsItems([it1("RG-IW-20 RG-PG-20 RG-PCH", 185000, 2)], new Map([["RG-IW-20", 95000], ["RG-PG-20", 90000]]));
+    expect(r.items.map((i) => [i.sku, i.qty, i.price])).toEqual([["RG-IW-20", 2, 95000], ["RG-PG-20", 2, 90000], ["RG-PCH", 2, 0]]);
+    expect(total(r)).toBe(370000);
   });
 });

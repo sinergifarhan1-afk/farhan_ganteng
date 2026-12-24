@@ -43,11 +43,11 @@ describe("kirim order ke SCS", () => {
     expect(b).toEqual({
       order_no: "RGI-A", domain: "reglowindonesia.com", ordered_at: "2026-12-25T12:00:00+07:00",
       customer: { name: "Rina Contoh", phone: "081200000000", address: "Jl. Melati No. 8 RT 03", kelurahan: "Sukamaju", kecamatan: "Cilodong", city: "Kota Depok", province: "Jawa Barat", postal_code: "16415" },
-      items: [{ sku: "RG-IW-20 RG-PG-20", name: "Day Cream", qty: 2, price: 100000 }],
+      items: [{ sku: "RG-IW-20", name: "Day Cream (bundling)", qty: 2, price: 50000 }, { sku: "RG-PG-20", name: "Day Cream (bundling)", qty: 2, price: 50000 }],
       discount: 25000, shipping_fee: 8000, other_fee: 11320, total: 194320, payment_type: "cod", note: "titip satpam",
       attribution: { utm_source: "ig", utm_medium: "paid", utm_campaign: "121226 - Website Reglow", campaign_id: "120000000000000000" },
     });
-    expect(b.items[0].qty * b.items[0].price - b.discount + b.shipping_fee + b.other_fee).toBe(b.total);
+    expect(b.items.reduce((s: number, i: { qty: number; price: number }) => s + i.qty * i.price, 0) - b.discount + b.shipping_fee + b.other_fee).toBe(b.total);
     expect(await scsRow(db, id)).toMatchObject({ state: "sent", scs_status: "menunggu", tries: 1 });
     expect((await getOrder(db, id))!.log).toContain("SCS: order masuk (status menunggu).");
     expect(await sendToScs(deps(f), id)).toBeNull(); // sekali saja
