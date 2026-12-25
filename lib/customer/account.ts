@@ -68,11 +68,15 @@ export async function ensureCustomer(db: Db, store: string, phone: string, name:
 }
 
 const LINK_HOURS = 72;
-/** Link pribadi sekali pakai untuk membuat / mengganti password (berlaku 72 jam). Link lama untuk akun ini tidak berlaku lagi. */
+/**
+ * Link pribadi untuk membuat password (berlaku 72 jam). Link yang sudah terkirim sebelumnya tetap berlaku, karena pesan
+ * bisa terkirim lebih dari sekali (otomatis + CS, kirim ulang, order kedua) dan pelanggan bisa membuka pesan yang mana saja.
+ * Semua link akun ini mati begitu password dibuat (redeemSetupLink).
+ */
 export async function createSetupLink(db: Db, id: number, now: Date = new Date()): Promise<string> {
   await ensureCustomerTables(db);
   const token = randomBytes(32).toString("base64url");
-  await db.query("delete from customer_links where customer_id = $1", [id]);
+  await db.query("delete from customer_links where customer_id = $1 and expires_at <= $2", [id, now.toISOString()]);
   await db.query("insert into customer_links (customer_id, token_hash, expires_at, created_at) values ($1, $2, $3, $4)",
     [id, tokenHash(token), new Date(now.getTime() + LINK_HOURS * 3600000).toISOString(), now.toISOString()]);
   return token;
