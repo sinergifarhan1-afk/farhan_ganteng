@@ -17,6 +17,8 @@ test("hanya folder media toko yang boleh, tanpa ../", () => {
   expect(safeMediaPath(["products", "..", "x"])).toBeNull();
   expect(safeMediaPath(["lain", "x.jpg"])).toBeNull();
   expect(safeMediaPath([])).toBeNull();
+  expect(safeMediaPath(["popup", "x.jpg"])).toBeNull();
+  expect(safeMediaPath(["popup", "x.jpg"], true)).toBe("popup/x.jpg");
 });
 
 test("lebar gambar dibatasi ke ukuran yang disediakan", () => {

@@ -1,6 +1,7 @@
 /**
  * Daftar event perilaku pengunjung. Satu sumber untuk browser (lewat config) dan server.
  * meta: "standard" = event standar Meta, "custom" = event kustom (tetap terlihat di Events Manager).
+ *       "none" = catatan internal dashboard, tidak pernah dikirim ke Meta maupun TikTok dan tidak ikut corong.
  * tiktok: nama event standar TikTok, atau null bila hanya dicatat di dashboard + Meta.
  */
 export const EVENTS = {
@@ -21,6 +22,10 @@ export const EVENTS = {
   Contact: { meta: "standard", tiktok: "Contact", label: "Chat penjual" },
   ClaimVoucher: { meta: "custom", tiktok: null, label: "Klaim voucher" },
   ApplyVoucherCode: { meta: "custom", tiktok: null, label: "Pakai kode voucher" },
+  PopupShown: { meta: "none", tiktok: null, label: "Pop-up tampil" },
+  PopupClicked: { meta: "none", tiktok: null, label: "Klik pop-up" },
+  PopupClosed: { meta: "none", tiktok: null, label: "Tutup pop-up" },
+  PushEnabled: { meta: "none", tiktok: null, label: "Aktifkan notifikasi" },
 } as const;
 
 export type EventName = keyof typeof EVENTS;
@@ -33,7 +38,9 @@ export const eventLabel = (n: string) => (isEvent(n) ? EVENTS[n].label : n);
 /** Dikirim ke Meta CAPI/TikTok Events API oleh alur pesanan (event_id IC-/PUR- + kode order), bukan oleh /api/track. */
 export const isOwnedByOrder = (n: EventName) => n === "InitiateCheckout" || n === "Purchase";
 
-/** Peta ringkas untuk browser: m = s(tandar)/c(ustom), t = nama TikTok ("" = tidak dikirim). */
-export function browserMap(): Record<string, { m: "s" | "c"; t: string }> {
-  return Object.fromEntries(Object.entries(EVENTS).map(([k, v]) => [k, { m: v.meta === "standard" ? "s" : "c", t: v.tiktok ?? "" }]));
+export const isInternal = (n: EventName) => EVENTS[n].meta === "none";
+
+/** Peta ringkas untuk browser: m = s(tandar)/c(ustom)/"" (tidak dikirim), t = nama TikTok ("" = tidak dikirim). Catatan internal hanya ikut bila diminta (toko dengan pop-up). */
+export function browserMap(internal = false): Record<string, { m: "s" | "c" | ""; t: string }> {
+  return Object.fromEntries((Object.keys(EVENTS) as EventName[]).filter((k) => internal || !isInternal(k)).map((k) => [k, EVENTS[k]] as const).map(([k, v]) => [k, { m: v.meta === "none" ? "" : v.meta === "standard" ? "s" : "c", t: v.tiktok ?? "" }]));
 }

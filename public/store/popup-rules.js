@@ -17,11 +17,13 @@
     return { page: 'home', slug: '' };
   }
 
-  /** ctx: { device: 'phone'|'desktop', returning: bool, log: {id: {v, at, clicked}}, session: {shown: [], viewed: [], added: bool} } */
+  /** ctx: { device: 'phone'|'desktop', returning: bool, log: {id: {v, at, clicked}}, session: {shown: [], viewed: [], events: [], added: bool} } */
   function create(rules, ctx) {
     var s = { page: '', slug: '', routeAt: 0, activeAt: 0, scroll: 0, addedAt: -1, exit: false, emptySearch: false, cart: [], cartAt: 0, checkoutAt: 0, quietUntil: 0 };
     var ses = ctx.session;
-    var list = rules.slice().sort(function (a, b) { return b.priority - a.priority || a.id - b.id; });
+    var list;
+    function setRules(next) { list = next.slice().sort(function (a, b) { return b.priority - a.priority || a.id - b.id; }); }
+    setRules(rules);
 
     function route(hash, clock) {
       var r = pageOf(hash);
@@ -30,7 +32,9 @@
       s.page = r.page; s.slug = r.slug; s.emptySearch = false; s.exit = false;
     }
     /** Event pelacakan toko (sama dengan yang dikirim ke dashboard dan Pixel). */
-    function event(name, p, clock) {
+    function event(name, p, clock, at) {
+      ses.events.push([name, p._slug || '', at]);
+      if (ses.events.length > 300) ses.events.shift();
       if (name === 'ViewContent' && p._slug && ses.viewed.indexOf(p._slug) === -1) ses.viewed.push(p._slug);
       if (name === 'AddToCart') { s.addedAt = clock; ses.added = true; }
       if (name === 'Search') s.emptySearch = !(p.content_ids && p.content_ids.length);
@@ -49,9 +53,12 @@
       if (r.stop_on_click && l.clicked) return false;
       return r.frequency !== 'days' || now - l.at >= r.freq_days * DAY;
     }
+    /** Aturan event memakai jam biasa, jadi tetap berjalan saat pindah halaman dan setelah muat ulang. */
+    function eventAt(r) { return r.event ? root.RGEventRule.readyAt(r.event, ses.events) : 0; }
     function due(r, clock, now) {
       var v = r.trigger_value;
       switch (r.trigger) {
+        case 'event': return eventAt(r) > 0 && now >= eventAt(r);
         case 'delay': return clock >= v * 1000;
         case 'product_idle': return s.page === 'product' && clock - s.routeAt >= v * 1000 && !(s.addedAt >= s.routeAt) && s.cart.indexOf(s.slug) === -1;
         case 'scroll': return s.scroll >= v;
@@ -66,6 +73,9 @@
     }
 
     return {
+      /** Ganti daftar aturan dengan yang terbaru dari server (mis. ada yang baru dimatikan di admin). */
+      setRules: setRules,
+      has: function (r) { return list.some(function (x) { return x.id === r.id && x.version === r.version; }); },
       state: s, route: route, event: event,
       /** Isi keranjang (daftar slug), jam terakhir ditambah, dan jam terakhir menuju checkout. */
       cart: function (slugs, addedAt, checkoutAt) { s.cart = slugs; s.cartAt = addedAt; s.checkoutAt = checkoutAt; },
@@ -79,7 +89,7 @@
         return hit;
       },
       /** Pop-up yang sedang tampil ditutup sendiri bila syaratnya tidak lagi terpenuhi. */
-      valid: function (r) { return matches(r) && !(r.trigger === 'product_idle' && (s.addedAt >= s.routeAt || s.cart.indexOf(s.slug) !== -1)); },
+      valid: function (r) { return matches(r) && !(r.trigger === 'event' && !eventAt(r)) && !(r.trigger === 'product_idle' && (s.addedAt >= s.routeAt || s.cart.indexOf(s.slug) !== -1)); },
       shown: function (r, now) { ses.shown.push(r.id); ctx.log[r.id] = { v: r.version, at: now, clicked: false }; },
       clicked: function (r) { if (ctx.log[r.id]) ctx.log[r.id].clicked = true; },
       /** Jeda sebelum pop-up lain boleh muncul. */

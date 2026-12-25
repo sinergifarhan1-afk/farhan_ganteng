@@ -24,7 +24,7 @@ test.each(["reglow", "mybeautyspace", "", "tidak-dikenal"])("STORE_ID=%s: API 40
   vi.stubEnv("STORE_ID", id);
   for (const r of [await manifest(), await popups(), await count(post()), await subscribe(post())]) expect(r.status).toBe(404);
   const all = Object.values(actions) as unknown as ((...a: unknown[]) => Promise<{ ok: boolean; error?: string }>)[];
-  expect(all).toHaveLength(6);
+  expect(all).toHaveLength(7);
   for (const fn of all) expect(await fn(1, {}, {})).toEqual({ ok: false, error: "Pop-up dan notifikasi tidak tersedia di toko ini." });
   expect(touched).not.toHaveBeenCalled();
 });

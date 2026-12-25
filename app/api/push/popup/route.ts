@@ -5,14 +5,14 @@ import { popupEvent } from "@/lib/push/http";
 import { publicPopups } from "@/lib/push/popup";
 import { currentStore } from "@/lib/store/site";
 
-/** Aturan pop-up yang sedang berlaku. Jadwal dicek di sini, di luar cache data. */
+/** Aturan pop-up yang sedang berlaku. Tidak disimpan CDN supaya mati/aktif langsung berlaku; datanya sudah di-cache di cachedPopups. */
 export async function GET() {
   await connection();
   if (!currentStore().popups) return new Response(null, { status: 404 });
   try {
     const { popups, key } = await cachedPopups();
     const list = publicPopups(popups, Date.now());
-    return Response.json({ popups: list, key: list.some((p) => p.ask_push) ? key : "" }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=60" } });
+    return Response.json({ popups: list, key: list.some((p) => p.ask_push) ? key : "" }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     // Tabel belum bisa dibuat atau database bermasalah: toko tetap jalan tanpa pop-up.
     console.error("popup gagal dibaca:", e);

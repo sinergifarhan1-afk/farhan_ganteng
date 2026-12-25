@@ -8,6 +8,7 @@ import type { Db } from "@/lib/db/sql";
 import { clientIp } from "@/lib/checkout/http";
 import { safePixels, type Pixel } from "@/lib/meta/pixels";
 import { forwardEvents } from "./forward";
+import { internalOn } from "./internal";
 import { logEvents, parseBatch, pruneEvents } from "./log";
 import { safeTiktokPixels, type TiktokPixel } from "./tiktok-pixels";
 
@@ -51,7 +52,7 @@ export async function trackHandler(req: Request, ctx: TrackCtx): Promise<Respons
   if (!allow(ip, now.getTime())) return empty(429);
   let raw: unknown;
   try { raw = JSON.parse(await req.text()); } catch { return empty(400); }
-  const b = parseBatch(raw);
+  const b = parseBatch(raw, internalOn(ctx.site));
   if (!b) return empty(400);
   const ua = (req.headers.get("user-agent") ?? "").slice(0, 400);
   try { await logEvents(ctx.db, ctx.site, b, { ua }); } catch { /* log gagal tidak boleh mengganggu pengunjung */ }
