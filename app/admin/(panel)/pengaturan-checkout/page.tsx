@@ -17,10 +17,9 @@ export default async function CheckoutSettingsPage() {
   // Hanya sumber + 4 karakter terakhir; nilai rahasia tidak pernah dikirim ke browser.
   const keys = secretStatus(process.env, await storedSecrets(conn));
   return (
-    <div>
-      <h1 className="h1">Pengaturan Checkout</h1>
-      <p className="mb-4 text-sm text-zinc-600">Untuk toko <strong>{currentStore().label}</strong>. Voucher, biaya, COD per wilayah, poin, dan kontak hanya berlaku untuk toko ini.</p>
+    <>
+      <div><h1 className="h1">Pengaturan Checkout</h1><p className="sub">Untuk toko <strong>{currentStore().label}</strong>. Voucher, biaya, COD per wilayah, poin, dan kontak hanya berlaku untuk toko ini.</p></div>
       <CheckoutSettingsForm initial={s} keys={keys} scsKey={!!checkoutSecrets().scsKey} production={checkoutSecrets().midtrans.production} siteUrl={checkoutSecrets().siteUrl} pixels={await pixelsForAdmin(conn, currentStore())} tiktok={await tiktokPixelsForAdmin(conn, currentStore())} active={await activeChannelsInfo(conn)} />
-    </div>
+    </>
   );
 }

@@ -25,13 +25,14 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
   const move = <T,>(arr: T[], i: number, d: number) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
 
   return (
-    <form className="space-y-5" onSubmit={(e) => {
+    <form className="flex flex-col gap-5" onSubmit={(e) => {
       e.preventDefault();
       exec(() => saveProductAction({ ...v, flash_end: fromJakartaInput(v.flash_end) }), (id) => { if (!v.id && id) router.replace(`/admin/produk/${id}`); });
     }}>
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className="card space-y-4 lg:col-span-2">
-          <h2 className="h2">Produk</h2>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+        <section className="card space-y-4">
+          <h2 className="h2">Info produk</h2>
           <div>
             <label className="lbl" htmlFor="name">Nama produk</label>
             <input id="name" className="inp" required value={v.name} onChange={(e) => setV((s) => ({ ...s, name: e.target.value, slug: s.id || s.slug !== slugify(s.name) ? s.slug : slugify(e.target.value) }))} />
@@ -41,19 +42,6 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
               <label className="lbl" htmlFor="slug">Slug (alamat)</label>
               <input id="slug" className="inp" required pattern="[a-z0-9-]+" value={v.slug} onChange={(e) => set("slug", e.target.value)} />
               <p className="hint">Link produk: /#/p/{v.slug || "slug"}</p>
-            </div>
-            <div>
-              <label className="lbl" htmlFor="status">Status</label>
-              <select id="status" className="inp" value={v.status} onChange={(e) => set("status", e.target.value as "publish" | "draft")}>
-                <option value="publish">Tampil</option><option value="draft">Draft</option>
-              </select>
-            </div>
-            <div>
-              <label className="lbl" htmlFor="brand">Brand</label>
-              <select id="brand" className="inp" value={v.brand ?? "reglow"} onChange={(e) => set("brand", e.target.value as Brand)}>
-                {BRAND_IDS.map((b) => <option key={b} value={b}>{BRANDS[b]}</option>)}
-              </select>
-              <p className="hint">Menentukan toko yang menampilkan produk ini.</p>
             </div>
           </div>
           <div>
@@ -71,8 +59,73 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           </div>
         </section>
 
+      <section className="card">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="h2 mb-0">Foto</h2>
+          <ImageUpload folder="products" multiple label="Tambah foto" onUploaded={(p) => setV((s) => ({ ...s, images: [...s.images, p] }))} />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {v.images.map((p, i) => (
+            <div key={p} className="space-y-1">
+              <Thumb path={p} onRemove={() => set("images", v.images.filter((x) => x !== p))} />
+              <div className="text-center text-xs text-zinc-500">{i ? `Urutan ${i + 1}` : "Foto utama"}</div>
+              <div className="flex justify-center gap-1">
+                <button type="button" className="btn-2 btn-sm px-2" disabled={i === 0} aria-label={`Geser foto ${i + 1} ke kiri`} onClick={() => set("images", move(v.images, i, -1))}>←</button>
+                <button type="button" className="btn-2 btn-sm px-2" disabled={i === v.images.length - 1} aria-label={`Geser foto ${i + 1} ke kanan`} onClick={() => set("images", move(v.images, i, 1))}>→</button>
+              </div>
+            </div>
+          ))}
+          {!v.images.length && <p className="text-sm text-zinc-500">Belum ada foto. Foto pertama jadi foto utama.</p>}
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="h2 mb-0">Varian</h2>
+          <button type="button" className="btn-2" onClick={() => set("variants", [...v.variants, { name: "", price: null, stock: null }])}>Tambah varian</button>
+        </div>
+        {!v.variants.length && <p className="text-sm text-zinc-500">Tanpa varian. ID checkout produk: <code className="code">{v.rgc_id || "belum diisi"}</code></p>}
+        <div className="space-y-2">
+          {v.variants.map((x, i) => (
+            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 border-t border-zinc-200 py-4 first:border-t-0 md:grid-cols-3">
+              <div><label className="lbl">Nama varian</label><input className="inp" required value={x.name} onChange={(e) => setVariant(i, { name: e.target.value })} /></div>
+              <div><label className="lbl">Harga (kosong: ikut produk)</label><input type="number" min={0} className="inp" value={x.price ?? ""} onChange={(e) => setVariant(i, { price: num(e.target.value) })} /></div>
+              <div><label className="lbl">Stok</label><input type="number" min={0} className="inp" value={x.stock ?? ""} onChange={(e) => setVariant(i, { stock: num(e.target.value) })} /></div>
+              <div><label className="lbl">Berat (gram)</label><input type="number" min={0} className="inp" placeholder="ikut produk" value={x.weight ?? ""} onChange={(e) => setVariant(i, { weight: num(e.target.value) })} /></div>
+              <div><label className="lbl">ID varian Shopee </label><input className="inp" value={x.shopee_variation_id ?? ""} onChange={(e) => setVariant(i, { shopee_variation_id: e.target.value })} /></div>
+              <div><label className="lbl">Kode SKU</label><input className="inp font-mono" value={x.sku ?? ""} onChange={(e) => setVariant(i, { sku: e.target.value })} /></div>
+              <div className="flex gap-2 md:col-span-3">
+                <button type="button" className="btn-2" disabled={i === 0} onClick={() => set("variants", move(v.variants, i, -1))}>Naikkan</button>
+                <button type="button" className="btn-2" disabled={i === v.variants.length - 1} onClick={() => set("variants", move(v.variants, i, 1))}>Turunkan</button>
+                <button type="button" className="btn-danger" aria-label={`Hapus varian ${x.name || i + 1}`} onClick={() => set("variants", v.variants.filter((_, j) => j !== i))}>Hapus</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+        </div>
+        <div className="min-w-0 space-y-5">
         <section className="card space-y-4">
-          <h2 className="h2">Harga & stok</h2>
+          <h2 className="h2">Tampil di toko</h2>
+            <div>
+              <label className="lbl" htmlFor="status">Status</label>
+              <select id="status" className="inp" value={v.status} onChange={(e) => set("status", e.target.value as "publish" | "draft")}>
+                <option value="publish">Tampil</option><option value="draft">Draft</option>
+              </select>
+            </div>
+            <div>
+              <label className="lbl" htmlFor="brand">Brand</label>
+              <select id="brand" className="inp" value={v.brand ?? "reglow"} onChange={(e) => set("brand", e.target.value as Brand)}>
+                {BRAND_IDS.map((b) => <option key={b} value={b}>{BRANDS[b]}</option>)}
+              </select>
+              <p className="hint">Menentukan toko yang menampilkan produk ini.</p>
+            </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.favorite} onChange={(e) => set("favorite", e.target.checked)} /> Produk Favorit</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.live} onChange={(e) => set("live", e.target.checked)} /> Tampil di keranjang Live</label>
+        </section>
+        <section className="card space-y-4">
+          <h2 className="h2">Harga dan stok</h2>
           {([["price", "Harga jual (Rp)", true], ["price_original", "Harga coret (Rp)", false], ["flash_price", "Harga flash sale (Rp)", false]] as const).map(([k, label, req]) => (
             <div key={k}>
               <label className="lbl" htmlFor={k}>{label}</label>
@@ -98,56 +151,11 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
             <p className="hint">Kode dari master SKU. Paket: pisahkan dengan spasi, mis. RG-SPC-90 RG-SPB-150 RG-RJ-20.</p>
           </div>
         </section>
-      </div>
-
-      <section className="card">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="h2 mb-0">Varian</h2>
-          <button type="button" className="btn-2" onClick={() => set("variants", [...v.variants, { name: "", price: null, stock: null }])}>Tambah varian</button>
-        </div>
-        {!v.variants.length && <p className="text-sm text-zinc-500">Tanpa varian. ID checkout produk: <code>{v.rgc_id || "—"}</code></p>}
-        <div className="space-y-2">
-          {v.variants.map((x, i) => (
-            <div key={x.id ?? `n${i}`} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[1fr_140px_100px_110px_1fr_1fr_auto]">
-              <div><label className="lbl text-xs">Nama varian</label><input className="inp" required value={x.name} onChange={(e) => setVariant(i, { name: e.target.value })} /></div>
-              <div><label className="lbl text-xs">Harga (kosong = harga produk)</label><input type="number" min={0} className="inp" value={x.price ?? ""} onChange={(e) => setVariant(i, { price: num(e.target.value) })} /></div>
-              <div><label className="lbl text-xs">Stok</label><input type="number" min={0} className="inp" value={x.stock ?? ""} onChange={(e) => setVariant(i, { stock: num(e.target.value) })} /></div>
-              <div><label className="lbl text-xs">Berat (gram)</label><input type="number" min={0} className="inp" placeholder="ikut produk" value={x.weight ?? ""} onChange={(e) => setVariant(i, { weight: num(e.target.value) })} /></div>
-              <div><label className="lbl text-xs">ID varian Shopee (checkout shp-…)</label><input className="inp" value={x.shopee_variation_id ?? ""} onChange={(e) => setVariant(i, { shopee_variation_id: e.target.value })} /></div>
-              <div><label className="lbl text-xs">Kode SKU</label><input className="inp font-mono" value={x.sku ?? ""} onChange={(e) => setVariant(i, { sku: e.target.value })} /></div>
-              <div className="flex gap-1">
-                <button type="button" className="btn-2 px-2" aria-label="Naikkan" onClick={() => set("variants", move(v.variants, i, -1))}>↑</button>
-                <button type="button" className="btn-2 px-2" aria-label="Turunkan" onClick={() => set("variants", move(v.variants, i, 1))}>↓</button>
-                <button type="button" className="btn-danger" aria-label="Hapus varian" onClick={() => set("variants", v.variants.filter((_, j) => j !== i))}>✕</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="h2 mb-0">Foto</h2>
-          <ImageUpload folder="products" multiple label="Tambah foto" onUploaded={(p) => setV((s) => ({ ...s, images: [...s.images, p] }))} />
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {v.images.map((p, i) => (
-            <div key={p} className="space-y-1">
-              <Thumb path={p} onRemove={() => set("images", v.images.filter((x) => x !== p))} />
-              <div className="flex justify-center gap-1">
-                <button type="button" className="text-xs text-zinc-600" aria-label="Geser kiri" onClick={() => set("images", move(v.images, i, -1))}>←</button>
-                <button type="button" className="text-xs text-zinc-600" aria-label="Geser kanan" onClick={() => set("images", move(v.images, i, 1))}>→</button>
-              </div>
-            </div>
-          ))}
-          {!v.images.length && <p className="text-sm text-zinc-500">Belum ada foto. Foto pertama jadi foto utama.</p>}
-        </div>
-      </section>
-
-      <section className="card grid gap-4 md:grid-cols-3">
+      <section className="card space-y-4">
+        <h2 className="h2">Kategori dan detail</h2>
         <div>
           <span className="lbl">Kategori</span>
-          <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             {categories.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={v.categories.includes(c.id)} onChange={(e) => set("categories", e.target.checked ? [...v.categories, c.id] : v.categories.filter((x) => x !== c.id))} />
@@ -169,20 +177,21 @@ export function ProductForm({ initial, categories }: { initial: ProductFormValue
           </div>
         </div>
         <div className="space-y-3">
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.favorite} onChange={(e) => set("favorite", e.target.checked)} /> Produk Favorit</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.live} onChange={(e) => set("live", e.target.checked)} /> Tampil di keranjang Live</label>
           <div><label className="lbl" htmlFor="live_order">Urutan di Live</label><input id="live_order" type="number" className="inp" value={v.live_order} onChange={(e) => set("live_order", Number(e.target.value))} /></div>
           <div><label className="lbl" htmlFor="sort_order">Urutan di toko</label><input id="sort_order" type="number" className="inp" value={v.sort_order} onChange={(e) => set("sort_order", Number(e.target.value))} /></div>
           <div><label className="lbl" htmlFor="rgc_id">ID checkout (produk tanpa varian)</label><input id="rgc_id" className="inp" value={v.rgc_id ?? ""} onChange={(e) => set("rgc_id", e.target.value.toLowerCase())} aria-describedby="rgc_id_hint" /><p id="rgc_id_hint" className="mt-1 text-xs text-zinc-500">Huruf kecil, angka, tanda - atau _. Tidak boleh sama dengan produk lain.</p></div>
         </div>
       </section>
 
-      <div className="sticky bottom-0 flex items-center gap-3 border-t border-zinc-200 bg-[#f7f7f8] py-3">
+        </div>
+      </div>
+
+      <div className="savebar">
         <button className="btn" disabled={pending}>{pending ? "Menyimpan…" : "Simpan produk"}</button>
         {v.id && (
           <button type="button" className="btn-danger" disabled={pending} onClick={() => {
             if (confirm(`Hapus "${v.name}"? Tindakan ini tidak bisa dibatalkan.`)) exec(() => deleteProductsAction([v.id!]), () => router.replace("/admin/produk"));
-          }}>Hapus</button>
+          }}>Hapus produk</button>
         )}
         <div className="flex-1"><Notice msg={msg} /></div>
       </div>

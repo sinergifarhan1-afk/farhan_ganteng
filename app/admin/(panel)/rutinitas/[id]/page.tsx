@@ -1,5 +1,6 @@
 import { currentStore } from "@/lib/store/site";
 import { connection } from "next/server";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
 import { getRoutine } from "@/lib/admin/routines";
@@ -15,5 +16,10 @@ export default async function RoutinePage({ params }: { params: Promise<{ id: st
     if (!r) notFound();
     initial = { ...r, id: Number(r.id) };
   }
-  return <div><h1 className="h1">{id === "baru" ? "Tambah rutinitas" : "Ubah rutinitas"}</h1><RoutineForm initial={initial} products={products} /></div>;
+  return (
+    <>
+      <div><Link href="/admin/rutinitas" className="back"><span aria-hidden="true">←</span>Semua rutinitas</Link><h1 className="h1 mt-1">{id === "baru" ? "Tambah rutinitas" : `Ubah ${initial.name}`}</h1><p className="sub">Susun langkahnya dari atas ke bawah sesuai urutan pakai.</p></div>
+      <RoutineForm initial={initial} products={products} />
+    </>
+  );
 }

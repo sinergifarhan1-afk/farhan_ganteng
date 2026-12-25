@@ -4,14 +4,14 @@ import { setLeadContactedAction } from "@/app/admin/actions";
 import { useAction } from "./ui";
 
 const PILL: Record<string, [string, string]> = {
-  open: ["Belum beli", "bg-amber-50 text-amber-800"],
-  contacted: ["Sudah dihubungi", "bg-blue-50 text-blue-800"],
-  ordered: ["Jadi beli", "bg-green-50 text-green-800"],
+  open: ["Belum dihubungi", "b-warn"],
+  contacted: ["Sudah dihubungi", "b-info"],
+  ordered: ["Jadi beli", "b-ok"],
 };
 
 export function LeadPill({ status }: { status: string }) {
-  const [label, cls] = PILL[status] ?? [status, "bg-zinc-100 text-zinc-700"];
-  return <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
+  const [label, cls] = PILL[status] ?? [status, "b-mute"];
+  return <span className={`badge ${cls}`}>{label}</span>;
 }
 
 export function LeadContactButton({ id, contacted }: { id: number; contacted: boolean }) {
@@ -19,7 +19,7 @@ export function LeadContactButton({ id, contacted }: { id: number; contacted: bo
   const { pending, msg, exec } = useAction();
   return (
     <div>
-      <button type="button" className="btn-2 whitespace-nowrap text-xs" disabled={pending}
+      <button type="button" className="btn-2 w-full" disabled={pending}
         onClick={() => exec(() => setLeadContactedAction(id, !contacted), () => router.refresh())}>
         {contacted ? "Tandai belum dihubungi" : "Tandai sudah dihubungi"}
       </button>

@@ -8,24 +8,29 @@ export default async function ReviewsPage() {
   await connection(); // data admin selalu dibaca saat request
   const { rows, total } = await listReviews(db());
   return (
-    <div>
-      <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-bold">Ulasan <span className="text-base font-normal text-zinc-500">({total.toLocaleString("id-ID")})</span></h1><Link href="/admin/ulasan/baru" className="btn">Tambah ulasan</Link></div>
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h1 className="h1">Ulasan</h1><p className="sub">{total.toLocaleString("id-ID")} ulasan tersimpan{total > rows.length ? `, menampilkan ${rows.length} yang terbaru` : ""}.</p></div>
+        <Link href="/admin/ulasan/baru" className="btn">Tambah ulasan</Link>
+      </div>
       <ReviewImport />
-      {total > rows.length && <p className="mb-2 text-sm text-zinc-500">Menampilkan {rows.length} ulasan terbaru.</p>}
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-600"><tr><th className="p-3">Pembeli</th><th className="p-3">Produk</th><th className="p-3">Rating</th><th className="p-3">Ulasan</th></tr></thead>
+      <div className="tblbox">
+        <table className="tbl stack">
+          <thead><tr><th>Pembeli</th><th>Rating</th><th>Ulasan</th><th>Produk</th><th><span className="sr-only">Aksi</span></th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-zinc-100">
-                <td className="p-3"><Link className="font-medium hover:text-brand" href={`/admin/ulasan/${r.id}`}>{r.name}</Link></td>
-                <td className="max-w-xs truncate p-3">{r.product}{r.source && <span className="ml-1 text-xs text-zinc-500">· {r.source}</span>}</td><td className="p-3">{"★".repeat(r.rating)}</td><td className="max-w-md truncate p-3 text-zinc-600">{r.text}</td>
+              <tr key={r.id}>
+                <td data-l="Pembeli" className="font-semibold">{r.name}</td>
+                <td data-l="Rating" className={`font-semibold whitespace-nowrap tabular-nums ${r.rating < 4 ? "text-red-700" : ""}`}>{r.rating} dari 5</td>
+                <td><p className="line-clamp-2 max-w-lg">{r.text || <span className="text-zinc-500">Tanpa teks</span>}</p></td>
+                <td data-l="Produk"><div className="min-w-0"><div className="max-w-56 truncate" title={r.product}>{r.product}</div>{r.source && <div className="text-xs text-zinc-500">{r.source}</div>}</div></td>
+                <td className="text-right"><Link href={`/admin/ulasan/${r.id}`} className="btn-2 btn-sm" aria-label={`Ubah ulasan ${r.name}`}>Ubah</Link></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={4} className="p-6 text-center text-zinc-500">Belum ada ulasan.</td></tr>}
+            {!rows.length && <tr><td colSpan={5} className="empty">Belum ada ulasan. Impor dari TikTok Shop atau tambah satu per satu.</td></tr>}
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   );
 }

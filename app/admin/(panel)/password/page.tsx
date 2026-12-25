@@ -23,14 +23,14 @@ export default function PasswordPage() {
   }
 
   return (
-    <div className="max-w-md space-y-5">
-      <h1 className="text-2xl font-bold">Ganti Password</h1>
-      <form onSubmit={submit} className="card space-y-4">
-        <div><label className="lbl" htmlFor="pw">Password baru</label><input id="pw" name="password" type="password" minLength={8} required className="inp" autoComplete="new-password" /></div>
+    <>
+      <div><h1 className="h1">Ganti Password</h1><p className="sub">Berlaku untuk akun yang sedang kamu pakai masuk.</p></div>
+      <form onSubmit={submit} className="card max-w-md space-y-4">
+        <div><label className="lbl" htmlFor="pw">Password baru</label><input id="pw" name="password" type="password" minLength={8} required className="inp" autoComplete="new-password" aria-describedby="pw-h" /><p id="pw-h" className="hint">Minimal 8 karakter.</p></div>
         <div><label className="lbl" htmlFor="pw2">Ulangi password baru</label><input id="pw2" name="confirm" type="password" minLength={8} required className="inp" autoComplete="new-password" /></div>
         <button className="btn" disabled={busy}>{busy ? "Menyimpan…" : "Ganti password"}</button>
         <Notice msg={msg} />
       </form>
-    </div>
+    </>
   );
 }

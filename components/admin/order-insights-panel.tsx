@@ -1,44 +1,42 @@
 import type { OrderInsights, Range } from "@/lib/admin/order-insights";
 import { rupiah } from "@/lib/checkout/service";
-import { Card, Gauge, MetricList, ProductRank, RangeNav, StackBar } from "./mate";
-
-const TRANSFER = "#101820";
-const COD = "#c2361a";
+import { MetricList, ProductRank, RangeNav, SplitBar, StackBar } from "./mate";
 
 export function OrderInsightsPanel({ d, href }: { d: OrderInsights; href: (r: Range) => string }) {
   const s = d.status;
   const o = d.overview;
+  const { transfer, cod } = d.receipt;
   return (
-    <aside className="space-y-4" aria-label="Ringkasan order">
-      <RangeNav value={d.range} href={href} />
-      <Card title="Penerimaan">
-        <div className="relative mx-auto mt-2 max-w-[220px]">
-          <Gauge a={d.receipt.transfer.orders} b={d.receipt.cod.orders} colors={[TRANSFER, COD]} label={`Transfer ${d.receipt.transfer.orders} order, COD ${d.receipt.cod.orders} order`} />
-          <div className="absolute inset-x-0 bottom-0 text-center">
-            <div className="text-lg font-semibold tabular-nums">{rupiah(d.receipt.revenue)}</div>
-            <div className="text-xs text-zinc-500">{d.receipt.orders} order closing</div>
+    <section className="card" aria-labelledby="ringkasan-order">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="ringkasan-order" className="text-sm font-bold">Penerimaan</h2>
+        <RangeNav value={d.range} href={href} />
+      </div>
+      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
+          <div>
+            <div className="text-[clamp(30px,5vw,44px)] leading-none font-bold tracking-[-.03em] tabular-nums">{rupiah(d.receipt.revenue)}</div>
+            <p className="mt-2 mb-4 text-[13px] text-zinc-500">dari {d.receipt.orders} order lunas dan COD</p>
+            <SplitBar a={transfer.revenue} b={cod.revenue} label={`Transfer ${rupiah(transfer.revenue)}, COD ${rupiah(cod.revenue)}`} />
+            <dl className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1.5 text-[13px]">
+              {([["Transfer", transfer, "bg-brand"], ["COD", cod, "bg-zinc-400"]] as const).map(([l, v, c]) => (
+                <div key={l} className="flex items-center gap-2"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${c}`} /><dt className="text-zinc-500">{l}</dt><dd className="font-semibold tabular-nums">{rupiah(v.revenue)} <span className="font-normal text-zinc-500">({v.orders} order)</span></dd></div>
+              ))}
+            </dl>
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between"><h3 className="text-xs font-semibold text-zinc-500">Status order</h3><span className="text-xs text-zinc-500">{s.total} order</span></div>
+            <StackBar total={s.total} parts={[["Lunas", s.paid, "bg-emerald-500"], ["COD", s.cod, "bg-blue-500"], ["Menunggu", s.pending, "bg-amber-500"], ["Gagal/Refund", s.failed, "bg-red-500"]]} />
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-          {([["Transfer", d.receipt.transfer, TRANSFER], ["COD", d.receipt.cod, COD]] as const).map(([l, v, c]) => (
-            <div key={l} className="rounded-lg bg-zinc-50 p-2">
-              <dt className="flex items-center gap-1.5 text-zinc-500"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</dt>
-              <dd className="mt-0.5 font-medium tabular-nums">{rupiah(v.revenue)}</dd>
-              <dd className="text-zinc-500">{v.orders} order</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-      <Card title="Status order" aside={`${s.total} order`}>
-        <StackBar total={s.total} parts={[["Lunas", s.paid, "bg-emerald-500"], ["COD", s.cod, "bg-sky-500"], ["Menunggu", s.pending, "bg-amber-400"], ["Gagal/Refund", s.failed, "bg-rose-500"]]} />
-      </Card>
-      <Card title="Ringkasan">
-        <MetricList rows={[
-          ["Rata-rata order", rupiah(o.avgOrder)], ["Omzet", rupiah(o.revenue)], ["Pembeli baru", String(o.newCustomers)],
-          ["Item per order", String(o.itemsPerOrder).replace(".", ",")], ["Sudah ada resi", `${o.shippedPct}%`], ["Belum bayar", `${o.pendingPct}%`],
-        ]} />
-      </Card>
-      <Card title="Produk terlaris"><ProductRank items={d.topSellers} unit="pcs" empty="Belum ada penjualan di periode ini." /></Card>
-    </aside>
+        <div className="grid min-w-0 content-start gap-6 sm:grid-cols-2 lg:grid-cols-1">
+          <div><h3 className="text-xs font-semibold text-zinc-500">Produk terlaris</h3><ProductRank items={d.topSellers} unit="pcs" empty="Belum ada penjualan di periode ini." /></div>
+          <MetricList rows={[
+            ["Rata-rata order", rupiah(o.avgOrder)], ["Pembeli baru", String(o.newCustomers)], ["Item per order", String(o.itemsPerOrder).replace(".", ",")],
+            ["Sudah ada resi", `${o.shippedPct}%`], ["Belum bayar", `${o.pendingPct}%`],
+          ]} />
+        </div>
+      </div>
+    </section>
   );
 }

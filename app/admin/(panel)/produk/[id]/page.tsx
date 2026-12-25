@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
 import { getProductForEdit } from "@/lib/admin/products";
@@ -26,9 +27,9 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     };
   }
   return (
-    <div>
-      <h1 className="h1">{id === "baru" ? "Tambah produk" : "Ubah produk"}</h1>
+    <>
+      <div><Link href="/admin/produk" className="back"><span aria-hidden="true">←</span>Semua produk</Link><h1 className="h1 mt-1">{id === "baru" ? "Tambah produk" : `Ubah ${initial.name}`}</h1><p className="sub">Perubahan baru tampil di toko setelah disimpan.</p></div>
       <ProductForm initial={initial} categories={cats} />
-    </div>
+    </>
   );
 }

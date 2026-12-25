@@ -186,6 +186,14 @@ export async function queryOrders(db: Db, q: OrderQuery): Promise<{ total: numbe
   return { total: Number(c.n), rows: rows.map((r) => row(r)!) };
 }
 
+/** Jumlah order per status bayar untuk tab filter; kunci "" = semua. */
+export async function orderCounts(db: Db, store?: string): Promise<Record<string, number>> {
+  const rows = await db.query<{ s: string; n: number }>("select payment_status s, count(*)::int n from orders where $1::text is null or store_id = $1 group by 1", [store || null]);
+  const out: Record<string, number> = { "": 0 };
+  for (const r of rows) { out[r.s] = Number(r.n); out[""] += Number(r.n); }
+  return out;
+}
+
 /** Ringkasan 30 hari terakhir untuk kartu statistik admin. "Hari ini" = sejak 00:00 WIB. */
 export async function orderStats(db: Db, now: Date, store?: string) {
   const p = jakartaParts(now);

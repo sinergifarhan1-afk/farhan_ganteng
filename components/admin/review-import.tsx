@@ -46,9 +46,9 @@ export function ReviewImport() {
   }
 
   return (
-    <section className="card mb-5 space-y-3">
+    <section className="card space-y-4">
       <h2 className="h2">Impor ulasan TikTok Shop</h2>
-      <p className="text-sm text-zinc-600">File CSV ekspor ulasan TikTok Shop (kolom rating, review_text, review_date, order_id, product_id, sku_id). Ulasan dicocokkan ke produk lewat SKU TikTok; ulasan yang sudah ada tidak digandakan.</p>
+      <p className="max-w-[80ch] text-[13px] text-zinc-500">File CSV ekspor ulasan TikTok Shop (kolom rating, review_text, review_date, order_id, product_id, sku_id). Ulasan dicocokkan ke produk lewat SKU TikTok; ulasan yang sudah ada tidak digandakan.</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={onSubmit}>
         <div className="flex-1"><label className="lbl" htmlFor="tts-csv">File .csv</label><input id="tts-csv" name="file" type="file" accept=".csv,text/csv" className="inp" disabled={busy} /></div>
         <button className="btn" disabled={busy}>{busy ? "Mengimpor…" : "Impor ulasan"}</button>

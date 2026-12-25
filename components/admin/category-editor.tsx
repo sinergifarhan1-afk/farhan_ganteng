@@ -12,25 +12,30 @@ export function CategoryEditor({ rows }: { rows: Row[] }) {
   const [edit, setEdit] = useState<Row | null>(null);
   const done = () => { setEdit(null); router.refresh(); };
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-600"><tr><th className="p-3">Urutan</th><th className="p-3">Nama</th><th className="p-3">Slug</th><th className="p-3">Produk</th><th className="p-3">Beranda</th><th className="p-3" /></tr></thead>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="tblbox h-fit">
+        <table className="tbl stack">
+          <thead><tr><th>Urutan</th><th>Nama</th><th className="text-right">Produk</th><th>Beranda</th><th><span className="sr-only">Aksi</span></th></tr></thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.id} className="border-t border-zinc-100">
-                <td className="p-3">{c.position}</td><td className="p-3 font-medium">{c.name}</td><td className="p-3 text-zinc-500">{c.slug}</td><td className="p-3">{c.products}</td><td className="p-3">{c.home ? (c.banner ? "Ya" : "Ya, tanpa banner") : "-"}</td>
-                <td className="p-3 text-right"><button className="text-brand" onClick={() => setEdit(c)}>Ubah</button></td>
+              <tr key={c.id} className={edit?.id === c.id ? "bg-brand-soft" : undefined}>
+                <td data-l="Urutan" className="tabular-nums">{c.position}</td>
+                <td data-l="Nama"><div><div className="font-semibold">{c.name}</div><div className="code text-zinc-500">{c.slug}</div></div></td>
+                <td data-l="Produk" className="text-right tabular-nums">{c.products}</td>
+                <td data-l="Beranda"><span className={`badge ${c.home ? (c.banner ? "b-ok" : "b-warn") : "b-mute"}`}>{c.home ? (c.banner ? "Tampil" : "Tampil, tanpa banner") : "Tidak tampil"}</span></td>
+                <td className="text-right"><button type="button" className="btn-2 btn-sm" aria-label={`Ubah ${c.name}`} onClick={() => setEdit(c)}>Ubah</button></td>
               </tr>
             ))}
+            {!rows.length && <tr><td colSpan={5} className="empty">Belum ada kategori. Tekan Tambah kategori untuk membuat yang pertama.</td></tr>}
           </tbody>
         </table>
       </div>
-      <form className="card h-fit space-y-3" onSubmit={(e) => { e.preventDefault(); if (edit) exec(() => saveCategoryAction(edit), done); }}>
+      <form className="card h-fit space-y-4" onSubmit={(e) => { e.preventDefault(); if (edit) exec(() => saveCategoryAction(edit), done); }}>
         <div className="flex items-center justify-between">
-          <h2 className="h2 mb-0">{edit?.id ? "Ubah kategori" : "Kategori baru"}</h2>
-          {!edit && <button type="button" className="btn-2" onClick={() => setEdit({ name: "", slug: "", position: rows.length, image: null })}>Tambah</button>}
+          <h2 className="h2 mb-0">{edit?.id ? `Ubah ${edit.name}` : "Kategori baru"}</h2>
+          {!edit && <button type="button" className="btn-2" onClick={() => setEdit({ name: "", slug: "", position: rows.length, image: null })}>Tambah kategori</button>}
         </div>
+        {!edit && <p className="text-[13px] text-zinc-500">Pilih Ubah di salah satu baris untuk mengganti nama, gambar, atau posisinya di beranda.</p>}
         {edit && (
           <>
             <div><label className="lbl" htmlFor="c-name">Nama</label><input id="c-name" className="inp" required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value, slug: edit.id ? edit.slug : slugify(e.target.value) })} /></div>
@@ -40,10 +45,10 @@ export function CategoryEditor({ rows }: { rows: Row[] }) {
               {edit.image && <Thumb path={edit.image} onRemove={() => setEdit({ ...edit, image: null })} />}
               <ImageUpload folder="categories" label="Gambar" onUploaded={(p) => setEdit({ ...edit, image: p })} />
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.home} onChange={(e) => setEdit({ ...edit, home: e.target.checked })} /> Tampil di beranda (banner + etalase produk)</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.home} onChange={(e) => setEdit({ ...edit, home: e.target.checked })} /> Tampil di beranda (banner dan etalase produk)</label>
             <div className="flex items-end gap-3">
               {edit.banner && <Thumb path={edit.banner} onRemove={() => setEdit({ ...edit, banner: null })} />}
-              <ImageUpload folder="categories" label="Banner beranda (3:1, mis. 1200×400)" onUploaded={(p) => setEdit({ ...edit, banner: p })} />
+              <ImageUpload folder="categories" label="Banner beranda (3:1, mis. 1200 x 400)" onUploaded={(p) => setEdit({ ...edit, banner: p })} />
             </div>
             <div className="flex gap-2">
               <button className="btn" disabled={pending}>Simpan</button>

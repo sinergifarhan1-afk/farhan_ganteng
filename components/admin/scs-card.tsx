@@ -12,8 +12,8 @@ export function ScsCard({ id, state, info, canSend }: { id: number; state: ScsSt
   const router = useRouter();
   const { pending, msg, exec } = useAction();
   return (
-    <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3 text-sm">
-      <p className="font-medium">SCS</p>
+    <div className="mt-4 space-y-2 border-t border-zinc-200 pt-4 text-sm">
+      <p className="font-semibold">SCS</p>
       <p className={state && state !== "sent" && state !== "sending" ? "text-red-700" : "text-zinc-600"}>{state ? LABEL[state] : "Belum dikirim"}</p>
       {info && <p className="break-words text-xs text-zinc-500">{info}</p>}
       {canSend && state !== "sent" && (

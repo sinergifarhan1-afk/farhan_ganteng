@@ -43,47 +43,49 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const adAcc = accountOf(info, o.utm);
   const level = (v: string) => {
     const n = info.get(v.trim())?.name;
-    return n ? <>{n}<span className="block text-xs font-normal text-zinc-400">ID {v}</span></> : <>{v}</>;
+    return n ? <>{n}<span className="block text-xs font-normal text-zinc-500">ID {v}</span></> : <>{v}</>;
   };
 
   return (
-    <div className="max-w-5xl">
-      <Link href="/admin/order" className="text-sm text-zinc-500 hover:text-brand">← Semua order</Link>
-      <div className="mb-5 mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{o.order_code}</h1><StatusPill status={o.payment_status} />
-        <span className="text-sm text-zinc-500">{wibLabel(o.created_at)} · {rupiah(o.total)}</span>
+    <>
+      <div>
+        <Link href="/admin/order" className="back"><span aria-hidden="true">←</span>Semua order</Link>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="flex flex-wrap items-center gap-3"><h1 className="h1 break-all">{o.order_code}</h1><StatusPill status={o.payment_status} /><span className="text-[13px] text-zinc-500">{wibLabel(o.created_at)}</span></div>
+          <div className="text-[28px] leading-none font-bold tracking-[-.02em] tabular-nums">{rupiah(o.total)}</div>
+        </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
         <section className="card">
-          <h2 className="mb-2 font-semibold">Pembeli</h2>
-          <p className="font-medium">{o.customer_name}</p>
-          <p><a className="text-brand underline" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">{o.customer_phone}</a></p>
+          <h2 className="h2">Pembeli</h2>
+          <p className="font-semibold">{o.customer_name}</p>
+          <p><a className="code text-brand underline" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">{o.customer_phone}</a></p>
           {o.customer_email && <p className="text-sm">{o.customer_email}</p>}
           <p className="mt-2 whitespace-pre-line text-sm">{o.address}</p>
           <p className="text-sm text-zinc-600">{o.district_label}</p>
           {o.note && <p className="mt-2 text-sm italic">Catatan: {o.note}</p>}
-          <div className="mt-3 border-t border-zinc-100 pt-3 text-sm">
-            <p className="font-medium">Akun lacak pesanan</p>
+          <div className="mt-4 border-t border-zinc-200 pt-4 text-sm">
+            <p className="font-semibold">Akun lacak pesanan</p>
             <p className="mb-2 text-zinc-600">{acc ? (acc.must_change ? "Belum buat password" : acc.last_login_at ? `Terakhir masuk ${wibLabel(acc.last_login_at)}` : "Sudah buat password") : "Belum ada akun"}{o.access_sent_at ? ` · dihubungi ${wibLabel(o.access_sent_at)}` : ""}</p>
-            <FollowupButton orderId={o.id} sent={!!o.access_sent_at} small />
+            <FollowupButton orderId={o.id} sent={!!o.access_sent_at} />
           </div>
         </section>
         <section className="card">
-          <h2 className="mb-2 font-semibold">Rincian</h2>
+          <h2 className="h2">Rincian</h2>
           <table className="w-full text-sm"><tbody>
             {lines.map(([l, v], i) => <tr key={i}><td className="py-1 pr-2">{l}</td><td className="py-1 text-right whitespace-nowrap">{v < 0 ? `-${rupiah(-v)}` : rupiah(v)}</td></tr>)}
             <tr className="border-t border-zinc-200 font-semibold"><td className="py-1">Total</td><td className="py-1 text-right">{rupiah(o.total)}</td></tr>
           </tbody></table>
           <p className="mt-2 text-sm">Metode bayar: {o.payment_type ? payLabel(o.payment_type) : "-"}{o.paid_at ? ` · lunas ${wibLabel(o.paid_at)}` : ""}</p>
           {o.payment_status === "paid" && (
-            <a className="btn-2 mt-3 inline-block" href={`/admin/order/${o.id}/bukti-bayar`} target="_blank" rel="noopener">Unduh bukti bayar (PNG)</a>
+            <a className="btn mt-4" href={`/admin/order/${o.id}/bukti-bayar`} target="_blank" rel="noopener">Unduh bukti bayar (PNG)</a>
           )}
         </section>
         <section className="card">
-          <h2 className="mb-2 font-semibold">Pengiriman</h2>
-          <p className="text-sm">No. order Lincah: {o.lincah_no_order || "-"}<br />Resi: <strong>{o.resi || "-"}</strong><br />Status: {o.shipping_status || "-"}</p>
+          <h2 className="h2">Pengiriman</h2>
+          <p className="text-sm">No. order Lincah: {o.lincah_no_order || "-"}<br />Resi: <strong className="code font-semibold">{o.resi || "-"}</strong><br />Status: {o.shipping_status || "-"}</p>
           {o.lincah_order_id === SHIP_LOCK && (
-            <p role="alert" className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p role="alert" className="mt-2 rounded-[10px] bg-amber-50 px-3 py-2 text-xs text-amber-700">
               Pembuatan pengiriman Lincah terhenti di tengah jalan. Cek dashboard Lincah dulu; bila belum ada, coba lagi setelah 2 menit.
             </p>
           )}
@@ -96,20 +98,20 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </section>
       </div>
       {utm.length > 0 && (
-        <section className="card mt-4"><h2 className="mb-2 font-semibold">Sumber Traffic</h2>
+        <section className="card"><h2 className="h2">Sumber Traffic</h2>
           {ad && (
             <dl className="mb-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-sm">
               <dt className="text-zinc-500">Platform</dt><dd>{ad.platform}</dd>
-              <dt className="text-zinc-500">Akun iklan</dt><dd className="break-all font-medium">{adAcc ? <>{accountLabel(adAcc)}<span className="block text-xs font-normal text-zinc-400">ID {adAcc.id}</span></> : "-"}</dd>
+              <dt className="text-zinc-500">Akun iklan</dt><dd className="break-all font-medium">{adAcc ? <>{accountLabel(adAcc)}<span className="block text-xs font-normal text-zinc-500">ID {adAcc.id}</span></> : "-"}</dd>
               <dt className="text-zinc-500">Campaign</dt><dd className="break-all font-medium">{level(ad.campaign)}</dd>
               <dt className="text-zinc-500">Ad set</dt><dd className="break-all font-medium">{level(ad.adset)}</dd>
               <dt className="text-zinc-500">Ad</dt><dd className="break-all font-medium">{level(ad.ad)}</dd>
             </dl>
           )}
           <details className="text-sm"><summary className="cursor-pointer text-zinc-500">Data UTM lengkap</summary>
-            <ul className="mt-1">{utm.map(([k, v]) => <li key={k}><code className="text-xs">{k}</code> {String(v)}</li>)}</ul></details></section>
+            <ul className="mt-1">{utm.map(([k, v]) => <li key={k}><code className="code">{k}</code> {String(v)}</li>)}</ul></details></section>
       )}
-      <section className="card mt-4"><h2 className="mb-2 font-semibold">Log</h2><pre className="whitespace-pre-wrap text-xs">{o.log || "-"}</pre></section>
-    </div>
+      <section className="card"><h2 className="h2">Log</h2><pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words">{o.log || "-"}</pre></section>
+    </>
   );
 }

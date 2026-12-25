@@ -176,6 +176,15 @@ export async function markLeadsOrdered(db: Db, phone: string, orderCode: string)
 
 export interface LeadQuery { status?: string; search?: string; page?: number; perPage?: number; /** Hanya calon pembeli toko ini (kosong = semua). */ store?: string }
 
+/** Jumlah calon pembeli per status untuk tab filter; kunci "all" = semua. */
+export async function leadCounts(db: Db, store?: string): Promise<Record<string, number>> {
+  await ensureLeadsTable(db);
+  const rows = await db.query<{ s: string; n: number }>("select status s, count(*)::int n from checkout_leads where $1::text is null or store_id = $1 group by 1", [store || null]);
+  const out: Record<string, number> = { all: 0 };
+  for (const r of rows) { out[r.s] = Number(r.n); out.all += Number(r.n); }
+  return out;
+}
+
 export async function queryLeads(db: Db, q: LeadQuery): Promise<{ total: number; rows: LeadRow[] }> {
   await ensureLeadsTable(db);
   const where: string[] = ["true"];

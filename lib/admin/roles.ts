@@ -21,6 +21,7 @@ export function can(role: Role, perm: Perm | "any"): boolean {
 /** Prefiks halaman admin -> hak akses. Halaman yang tidak terdaftar hanya untuk superadmin. */
 const PATHS: [string, Perm | "any"][] = [
   ["/admin/password", "any"],
+  ["/admin/menu", "any"],
   ["/admin/order", "orders"],
   ["/admin/follow-up-akun", "orders"],
   ["/admin/calon-pembeli", "leads"],
