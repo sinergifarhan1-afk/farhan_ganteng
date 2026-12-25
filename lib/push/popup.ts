@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Db } from "@/lib/db/sql";
 import { fromJakartaInput, toJakartaInput } from "@/lib/time";
 import { isSafeLink, LINK_HELP } from "./link";
-import { impossible, PAGE_KEYS, TRIGGER_KEYS, TRIGGERS, type RuleFields } from "./rules";
+import { eventRuleOf, impossible, PAGE_KEYS, TRIGGER_KEYS, TRIGGERS, type RuleFields } from "./rules";
 import { ensurePushTables } from "./schema";
 
 export const MAX_POPUPS = 30;
@@ -46,6 +46,10 @@ const schema = z.object({
   ends_at: time,
   trigger_type: z.enum(TRIGGER_KEYS, "Pemicu tidak dikenal"),
   trigger_value: z.number({ error: "Angka pemicu tidak valid" }).int("Angka pemicu harus bulat"),
+  event_name: z.string().max(40),
+  event_count: z.number({ error: "Jumlah kejadian harus angka" }),
+  event_not: z.string().max(40),
+  event_product: z.string().max(200),
   pages: z.array(z.enum(PAGE_KEYS, "Jenis halaman tidak dikenal")).max(PAGE_KEYS.length),
   device: z.enum(["all", "phone", "desktop"]),
   visitor: z.enum(["all", "new", "returning"]),
@@ -57,7 +61,7 @@ const schema = z.object({
 
 const COLUMNS = [
   "name", "enabled", "priority", "title", "body", "image", "button_label", "button_link", "ask_push", "starts_at", "ends_at",
-  "trigger_type", "trigger_value", "pages", "device", "visitor", "cart", "frequency", "freq_days", "stop_on_click",
+  "trigger_type", "trigger_value", "event_name", "event_count", "event_not", "event_product", "pages", "device", "visitor", "cart", "frequency", "freq_days", "stop_on_click",
 ] as const;
 
 /** Simpan pop-up baru (id null) atau ubah yang ada di toko ini. Mengembalikan id-nya. */
@@ -65,6 +69,7 @@ export async function savePopup(db: Db, storeId: string, id: number | null, inpu
   const v = schema.parse(input);
   const t = TRIGGERS[v.trigger_type];
   if (!t.unit) v.trigger_value = 0;
+  if (v.trigger_type !== "event") Object.assign(v, { event_name: "", event_count: 1, event_not: "", event_product: "" });
   if (v.trigger_value < t.min || v.trigger_value > t.max) throw new Error(`Pemicu "${t.label}" diisi ${t.min} sampai ${t.max} ${t.unit}.`);
   const never = impossible(v);
   if (never) throw new Error(never);
@@ -74,6 +79,10 @@ export async function savePopup(db: Db, storeId: string, id: number | null, inpu
   const starts = fromJakartaInput(v.starts_at), ends = fromJakartaInput(v.ends_at);
   if (starts && ends && Date.parse(ends) <= Date.parse(starts)) throw new Error("Waktu selesai harus setelah waktu mulai.");
   await ensurePushTables(db);
+  if (v.event_product) {
+    const [found] = await db.query("select 1 from products where store_id = $1 and slug = $2", [storeId, v.event_product]);
+    if (!found) throw new Error("Produk untuk event ini tidak ada di toko. Pilih produk lain.");
+  }
   const row = { ...v, pages: [...new Set(v.pages)], starts_at: starts, ends_at: ends };
   const values = COLUMNS.map((c) => row[c]);
   const cast = (c: string, i: number) => `$${i + 2}${c === "pages" ? "::text[]" : c.endsWith("_at") ? "::timestamptz" : ""}`;
@@ -98,6 +107,26 @@ export async function togglePopup(db: Db, storeId: string, id: number, enabled: 
   if (enabled && !r.title) throw new Error("Isi judul dulu sebelum pop-up diaktifkan.");
   await db.query("update store_popups set enabled = $3, updated_at = now() where store_id = $1 and id = $2", [storeId, id, enabled]);
 }
+
+/** Sakelar satu toko. Belum pernah diatur = aktif. */
+export async function popupsOn(db: Db, storeId: string): Promise<boolean> {
+  await ensurePushTables(db);
+  const [r] = await db.query<{ popups_on: boolean }>("select popups_on from store_popup_settings where store_id = $1", [storeId]);
+  return r?.popups_on ?? true;
+}
+
+/** Mematikan semua pop-up toko sekaligus tanpa mengubah status masing-masing. */
+export async function setPopupsOn(db: Db, storeId: string, on: boolean): Promise<void> {
+  await ensurePushTables(db);
+  await db.query(
+    "insert into store_popup_settings (store_id, popups_on) values ($1, $2) on conflict (store_id) do update set popups_on = excluded.popups_on, updated_at = now()",
+    [storeId, on],
+  );
+}
+
+/** Pilihan produk untuk saringan event. */
+export const productChoices = (db: Db, storeId: string) =>
+  db.query<{ slug: string; name: string }>("select slug, name from products where store_id = $1 and status = 'publish' order by name", [storeId]);
 
 export async function deletePopup(db: Db, storeId: string, id: number): Promise<void> {
   await ensurePushTables(db);
@@ -126,7 +155,7 @@ export async function listPopups(db: Db, storeId: string): Promise<PopupRow[]> {
 export type ActivePopup = Awaited<ReturnType<typeof activePopups>>[number];
 
 export async function activePopups(db: Db, storeId: string, mediaUrl: (path: string) => string) {
-  await ensurePushTables(db);
+  if (!(await popupsOn(db, storeId))) return [];
   const rows = await db.query<Raw>("select * from store_popups where store_id = $1 and enabled and title <> '' order by priority desc, id", [storeId]);
   const ms = (v: Date | string | null) => (v ? new Date(v).getTime() : null);
   return rows.map((r) => ({
@@ -135,7 +164,7 @@ export async function activePopups(db: Db, storeId: string, mediaUrl: (path: str
     version: createHash("sha256").update(JSON.stringify([r.title, r.body, r.image, r.button_label, r.button_link])).digest("hex").slice(0, 10),
     priority: r.priority, title: r.title, body: r.body, image: r.image ? mediaUrl(r.image) : "",
     button_label: r.button_label, button_link: r.button_link, ask_push: r.ask_push,
-    trigger: r.trigger_type, trigger_value: r.trigger_value, pages: r.pages, device: r.device, visitor: r.visitor, cart: r.cart,
+    trigger: r.trigger_type, trigger_value: r.trigger_value, event: r.trigger_type === "event" ? eventRuleOf(r) : null, pages: r.pages, device: r.device, visitor: r.visitor, cart: r.cart,
     frequency: r.frequency, freq_days: r.freq_days, stop_on_click: r.stop_on_click,
     starts: ms(r.starts_at), ends: ms(r.ends_at),
   }));

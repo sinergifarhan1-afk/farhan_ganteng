@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
+import { withPopups } from "./popups-on";
 import { ensureTrackTables } from "@/lib/track/schema";
 import { funnelDashboard } from "@/lib/track/funnel";
 
@@ -69,4 +70,13 @@ describe("dasbor corong pengunjung", () => {
       { source: "tiktok", visitors: 1, checkout: 0, buyers: 0, conversion: 0 },
     ]);
   });
+
+  it("catatan pop-up dan notifikasi tidak mengubah angka apa pun", () => withPopups("reglow", async () => {
+    const before = await funnelDashboard(db, "reglow", 7, NOW);
+    for (const [i, e] of ["PopupShown", "PopupClicked", "PopupClosed", "PushEnabled"].entries()) {
+      await ev("a", e, "2026-12-20T01:00:00Z", { source: "lain", url: "https://toko/checkout" });
+      await ev(`baru${i}`, e, "2026-12-21T01:00:00Z");
+    }
+    expect(await funnelDashboard(db, "reglow", 7, NOW)).toEqual(before);
+  }));
 });

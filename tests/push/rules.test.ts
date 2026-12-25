@@ -1,22 +1,24 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { TRIGGER_KEYS } from "@/lib/push/rules";
+import { eventRuleError, eventRuleText, RULE_EVENTS, type EventRule } from "@/lib/track/event-rule";
+import { isInternal, type EventName } from "@/lib/track/events";
 
 /** Skrip browser yang sama dengan yang dipakai toko, dijalankan dengan window tiruan. */
-interface Rule { id: number; version: string; priority: number; trigger: string; trigger_value: number; pages: string[]; device: string; visitor: string; cart: string; frequency: string; freq_days: number; stop_on_click: boolean }
+interface Rule { id: number; version: string; priority: number; trigger: string; trigger_value: number; pages: string[]; device: string; visitor: string; cart: string; frequency: string; freq_days: number; stop_on_click: boolean; event: EventRule | null }
 interface Engine {
-  route(h: string, c: number): void; event(n: string, p: object, c: number): void; cart(s: string[], at: number, co: number): void; active(c: number): void;
+  route(h: string, c: number): void; event(n: string, p: object, c: number, at?: number): void; setRules(r: Rule[]): void; has(r: Rule): boolean; cart(s: string[], at: number, co: number): void; active(c: number): void;
   scrolled(p: number): void; exit(): void; pick(c: number, now: number): Rule | null; valid(r: Rule): boolean; shown(r: Rule, now: number): void; clicked(r: Rule): void; closed(c: number): void;
 }
-interface Ctx { device: string; returning: boolean; session: { shown: number[]; viewed: string[]; added?: boolean }; log: Record<string, { v: string; at: number; clicked: boolean }> }
+interface Ctx { device: string; returning: boolean; session: { shown: number[]; viewed: string[]; events: [string, string, number][]; added?: boolean }; log: Record<string, { v: string; at: number; clicked: boolean }> }
 const win = {} as { RGPopupRules: { create(r: Rule[], c: Ctx): Engine; pageOf(h: string): { page: string; slug: string } } };
-new Function("window", readFileSync("public/store/popup-rules.js", "utf8"))(win);
+for (const f of ["event-rule", "popup-rules"]) new Function("window", readFileSync(`public/store/${f}.js`, "utf8"))(win);
 
 const NOW = Date.parse("2026-12-25T10:00:00+07:00"), DAY = 86400e3, S = 1000;
-const rule = (x: Partial<Rule> = {}): Rule => ({ id: 1, version: "a", priority: 0, trigger: "delay", trigger_value: 0, pages: [], device: "all", visitor: "all", cart: "all", frequency: "session", freq_days: 1, stop_on_click: true, ...x });
+const rule = (x: Partial<Rule> = {}): Rule => ({ id: 1, version: "a", priority: 0, trigger: "delay", trigger_value: 0, pages: [], device: "all", visitor: "all", cart: "all", frequency: "session", freq_days: 1, stop_on_click: true, event: null, ...x });
 let ctx: Ctx;
 const make = (...r: Rule[]) => win.RGPopupRules.create(r, ctx);
-beforeEach(() => { ctx = { device: "phone", returning: false, session: { shown: [], viewed: [] }, log: {} }; });
+beforeEach(() => { ctx = { device: "phone", returning: false, session: { shown: [], viewed: [], events: [] }, log: {} }; });
 
 test("jenis halaman; kuis dan scan tidak pernah diberi pop-up", () => {
   const p = (h: string) => win.RGPopupRules.pageOf(h).page;
@@ -162,7 +164,7 @@ test("satu pop-up sekali waktu: prioritas terbesar dulu, lalu jeda", () => {
 });
 
 test("frekuensi: per kunjungan, tiap N hari, berhenti setelah diklik, ulang bila isi berubah", () => {
-  const can = (r: Rule, now: number) => { ctx.session = { shown: [], viewed: [] }; const e = make(r); e.route("#/", 0); return e.pick(0, now); };
+  const can = (r: Rule, now: number) => { ctx.session = { shown: [], viewed: [], events: [] }; const e = make(r); e.route("#/", 0); return e.pick(0, now); };
   const s = rule(), d = rule({ id: 2, frequency: "days", freq_days: 3 });
   let e = make(s, d); e.route("#/", 0);
   e.shown(s, NOW); e.shown(d, NOW);
@@ -176,4 +178,93 @@ test("frekuensi: per kunjungan, tiap N hari, berhenti setelah diklik, ulang bila
   expect(can(s, NOW + 99 * DAY)).toBeNull();
   expect(can({ ...s, stop_on_click: false }, NOW + 60e3)?.id).toBe(1);
   expect(can({ ...s, version: "b" }, NOW + 60e3)?.id).toBe(1);
+});
+
+describe("pemicu event", () => {
+  const ev = (x: Partial<EventRule> = {}): EventRule => ({ event: "ViewContent", count: 1, not: "AddToCart", wait: 30, product: "", ...x });
+  const on = (x: Partial<EventRule> = {}) => rule({ trigger: "event", event: ev(x) });
+  const start = (r: Rule) => { const e = make(r); e.route("#/p/serum", 0); return e; };
+  const view = (e: Engine, at: number, slug = "serum") => e.event("ViewContent", { _slug: slug }, 0, NOW + at);
+
+  test("menunggu setelah event, dan lama tunggu 0 berarti langsung", () => {
+    let e = start(on());
+    expect(e.pick(0, NOW + 99 * S)).toBeNull();
+    view(e, 0);
+    expect(e.pick(0, NOW + 30 * S - 1)).toBeNull();
+    expect(e.pick(0, NOW + 30 * S)?.id).toBe(1);
+    e = start(on({ wait: 0 })); view(e, 0);
+    expect(e.pick(0, NOW)?.id).toBe(1);
+  });
+
+  test("jumlah kejadian: tunggu dihitung dari kejadian ke-N", () => {
+    const e = start(on({ count: 3 }));
+    view(e, 0); view(e, 10 * S);
+    expect(e.pick(0, NOW + 99 * S)).toBeNull();
+    view(e, 100 * S); view(e, 120 * S);
+    expect(e.pick(0, NOW + 129 * S)).toBeNull();
+    expect(e.pick(0, NOW + 130 * S)?.id).toBe(1);
+  });
+
+  test("event pembatal sesudahnya membatalkan, menutup yang tampil, dan hitungan mulai lagi", () => {
+    const r = on(), e = start(r);
+    view(e, 0);
+    expect(e.valid(r)).toBe(true);
+    e.event("AddToCart", { _slug: "lain" }, 0, NOW + 20 * S);
+    expect(e.valid(r)).toBe(false);
+    expect(e.pick(0, NOW + 60 * S)).toBeNull();
+    view(e, 70 * S);
+    expect(e.pick(0, NOW + 99 * S)).toBeNull();
+    expect(e.pick(0, NOW + 100 * S)?.id).toBe(1);
+  });
+
+  test("event pembatal sebelum event pemicu tidak berpengaruh", () => {
+    const e = start(on());
+    e.event("AddToCart", {}, 0, NOW - 5 * S); view(e, 0);
+    expect(e.pick(0, NOW + 30 * S)?.id).toBe(1);
+  });
+
+  test("tetap berjalan saat pindah halaman dan setelah muat ulang; syarat halaman dicek saat tampil", () => {
+    const r = { ...on(), pages: ["product"] };
+    let e = start(r);
+    view(e, 0); e.route("#/keranjang", 5 * S);
+    expect(e.pick(40 * S, NOW + 40 * S)).toBeNull();
+    e = make(r); e.route("#/p/toner", 0);
+    expect(e.pick(0, NOW + 41 * S)?.id).toBe(1);
+  });
+
+  test("event yang terjadi sebelum skrip pop-up siap memakai jam aslinya", () => {
+    const e = start(on());
+    view(e, -31 * S);
+    expect(e.pick(0, NOW)?.id).toBe(1);
+    expect(readFileSync("public/store/toko.js", "utf8")).toContain("[event, params || {}, Date.now()]");
+  });
+
+  test("saringan satu produk", () => {
+    const e = start(on({ product: "serum" }));
+    view(e, 0, "toner");
+    expect(e.pick(0, NOW + 60 * S)).toBeNull();
+    view(e, 60 * S);
+    expect(e.pick(0, NOW + 90 * S)?.id).toBe(1);
+  });
+
+  test("pilihan event: hanya yang dikirim toko, tidak ada event pop-up (tanpa putaran), dan isian dicek", () => {
+    const toko = readFileSync("public/store/toko.js", "utf8"), popup = readFileSync("public/store/popup.js", "utf8");
+    for (const e of RULE_EVENTS) { expect(toko).toContain(`'${e}'`); expect(isInternal(e as EventName)).toBe(false); }
+    expect(popup).not.toMatch(/dispatchEvent\(new CustomEvent\('rgt-track|rgtEvents\W+push/);
+    expect(eventRuleError(ev())).toBeNull();
+    expect(eventRuleError(ev({ not: "", product: "serum-1" }))).toBeNull();
+    for (const bad of [{ event: "PopupShown" }, { event: "Purchase" }, { not: "PopupClosed" }, { not: "ViewContent" }, { count: 0 }, { count: 21 }, { count: 1.5 }, { wait: -1 }, { wait: 3601 }, { event: "ViewCart", product: "serum" }, { product: "a b" }]) expect(eventRuleError(ev(bad))).toBeTruthy();
+    expect(eventRuleText(ev())).toBe('30 detik setelah "Lihat produk" terjadi 1 kali, selama "Tambah ke keranjang" belum terjadi sesudahnya');
+    expect(eventRuleText(ev({ wait: 0, not: "", product: "x" }), "Serum")).toBe('Langsung setelah "Lihat produk" untuk Serum terjadi 1 kali');
+  });
+});
+
+test("daftar aturan bisa diganti saat halaman terbuka: yang dimatikan tidak lagi dipilih", () => {
+  const a = rule({ id: 1 }), b = rule({ id: 2, priority: 9 }), e = make(a, b);
+  e.route("#/", 0);
+  e.setRules([a]);
+  expect([e.has(a), e.has(b), e.has({ ...a, version: "b" })]).toEqual([true, false, false]);
+  expect(e.pick(0, NOW)?.id).toBe(1);
+  e.setRules([]);
+  expect(e.pick(0, NOW)).toBeNull();
 });

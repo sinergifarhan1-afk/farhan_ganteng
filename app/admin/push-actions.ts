@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import type { Result } from "./actions";
 import { requireAdmin } from "@/lib/admin/session";
 import { db } from "@/lib/db/server";
-import { deletePopup, savePopup, togglePopup, type PopupInput } from "@/lib/push/popup";
+import { deletePopup, savePopup, setPopupsOn, togglePopup, type PopupInput } from "@/lib/push/popup";
 import { buildPayload, createMessage, parseMessage, sendBatch, webPushTransport, type MessageInput, type MessageRow } from "@/lib/push/send";
 import { parseSubscription } from "@/lib/push/subscriptions";
 import { STORE_TAG } from "@/lib/store/cached";
@@ -27,12 +27,17 @@ const transport = () => webPushTransport(db(), currentStore().id, `https://${cur
 export const savePopupAction = async (id: number | null, input: PopupInput) => guarded(async () => {
   await savePopup(db(), currentStore().id, id === null ? null : Number(id), input);
   updateTag(STORE_TAG);
-}, input.enabled ? "Pop-up disimpan. Berlaku di toko sekitar 1 menit lagi." : "Pop-up disimpan dalam keadaan mati.");
+}, input.enabled ? "Pop-up disimpan." : "Pop-up disimpan dalam keadaan mati.");
 
 export const togglePopupAction = async (id: number, enabled: boolean) => guarded(async () => {
   await togglePopup(db(), currentStore().id, Number(id), enabled === true);
   updateTag(STORE_TAG);
-}, enabled ? "Pop-up diaktifkan. Berlaku di toko sekitar 1 menit lagi." : "Pop-up dimatikan. Hilang dari toko sekitar 1 menit lagi.");
+}, enabled ? "Pop-up diaktifkan." : "Pop-up dimatikan.");
+
+export const setPopupsOnAction = async (on: boolean) => guarded(async () => {
+  await setPopupsOn(db(), currentStore().id, on === true);
+  updateTag(STORE_TAG);
+}, on ? "Pop-up di toko diaktifkan. Status tiap pop-up kembali seperti sebelumnya." : "Semua pop-up di toko dimatikan.");
 
 export const deletePopupAction = async (id: number) => guarded(async () => {
   await deletePopup(db(), currentStore().id, Number(id));

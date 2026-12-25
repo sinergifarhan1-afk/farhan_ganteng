@@ -301,9 +301,10 @@
   function track(event, params, opts) {
     // Aturan pop-up (popup.js) membaca event yang sama, termasuk yang terjadi sebelum skripnya dimuat. Hanya toko yang memakai pop-up.
     if (app.hasAttribute('data-popups')) {
-      (window.rgtEvents = window.rgtEvents || []).push([event, params || {}]);
+      var ev = [event, params || {}, Date.now()];
+      (window.rgtEvents = window.rgtEvents || []).push(ev);
       if (window.rgtEvents.length > 200) window.rgtEvents.shift();
-      window.dispatchEvent(new CustomEvent('rgt-track', { detail: [event, params || {}] }));
+      window.dispatchEvent(new CustomEvent('rgt-track', { detail: ev }));
     }
     try { if (window.rgt) window.rgt('track', event, params || {}, opts); } catch (e) { /* abaikan */ }
   }

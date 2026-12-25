@@ -51,7 +51,7 @@
     });
   }
 
-  /* Pasang kartu. on: { click, close, gone }. Mengembalikan drop() untuk melepasnya tanpa dihitung ditutup pengunjung. */
+  /* Pasang kartu. on: { click, push, close, gone }. Mengembalikan drop() untuk melepasnya tanpa dihitung ditutup pengunjung. */
   function show(p, key, mode, on) {
     var root = document.documentElement;
     var box = el('section', 'rgt-promo');
@@ -92,6 +92,7 @@
         note.textContent = 'Menunggu izin browser\u2026';
         subscribe(key).then(function () {
           on.click();
+          on.push();
           ask.remove();
           note.textContent = 'Notifikasi aktif. Info promo berikutnya muncul di perangkat ini.';
         }).catch(function (e) {
@@ -184,7 +185,7 @@
 
   function start(rules, key) {
     var ses = parse(session, SES, {}), log = parse(local, LOG, {});
-    ['shown', 'viewed'].forEach(function (k) { if (!Array.isArray(ses[k])) ses[k] = []; });
+    ['shown', 'viewed', 'events'].forEach(function (k) { if (!Array.isArray(ses[k])) ses[k] = []; });
     var phone = window.matchMedia && matchMedia('(max-width: 699px), (pointer: coarse)').matches;
     var eng = window.RGPopupRules.create(rules, { device: phone ? 'phone' : 'desktop', returning: returning(ses), session: ses, log: log });
     var clock = 0, last = Date.now(), open = null;
@@ -208,16 +209,29 @@
     function route() { if (hash !== location.hash) { hash = location.hash; eng.route(hash, time()); } }
     function onTrack(d) {
       route();
-      eng.event(d[0], d[1] || {}, time());
+      eng.event(d[0], d[1] || {}, time(), d[2] || Date.now());
       if (d[0] === 'AddToCart') syncCart(true);
       save();
     }
+    /* Aturan dibaca ulang sebelum tampil dan selama tampil, jadi pop-up yang dimatikan di admin tidak muncul lagi
+       di halaman yang sudah lama terbuka. Gagal membaca = tidak tampil dulu, dicoba lagi 10 detik kemudian. */
+    var checked = Date.now(), nextTry = 0, checking = false;
+    function recheck(then) {
+      if (checking || Date.now() < nextTry) return;
+      checking = true;
+      load().then(function (d) { checked = Date.now(); key = d.key || key; eng.setRules(d.popups); then(); })
+        .catch(function () { nextTry = Date.now() + 10e3; })
+        .then(function () { checking = false; });
+    }
+    /* Hanya catatan perilaku di dashboard: lewat rgt langsung, bukan track toko, jadi tidak memicu pop-up lain. */
+    function note(name, r) { try { if (window.rgt) window.rgt('track', name, { content_category: r.title, _source: 'popup-' + r.id }); } catch { /* catatan saja */ } }
     function present(r) {
       var mode = pushMode(r, key), clicked = false;
-      eng.shown(r, Date.now()); save(); count(r.id, 'shown');
+      eng.shown(r, Date.now()); save(); count(r.id, 'shown'); note('PopupShown', r);
       open = { rule: r, card: show(r, key, mode, {
-        click: function () { if (clicked) return; clicked = true; eng.clicked(r); save(); count(r.id, 'click'); },
-        close: function () { count(r.id, 'close'); },
+        click: function () { if (clicked) return; clicked = true; eng.clicked(r); save(); count(r.id, 'click'); note('PopupClicked', r); },
+        push: function () { note('PushEnabled', r); },
+        close: function () { count(r.id, 'close'); note('PopupClosed', r); },
         gone: function () { open = null; eng.closed(time()); }
       }) };
     }
@@ -226,10 +240,16 @@
       if (document.hidden) return;
       route();
       syncCart(false);
-      if (open) { if (!eng.valid(open.rule)) open.card.drop(); else open.card.check(); return; }
-      if (covered()) return;
+      if (open) {
+        if (!eng.valid(open.rule)) open.card.drop(); else open.card.check();
+        if (open && Date.now() - checked > 60e3) recheck(function () { if (open && !eng.has(open.rule)) open.card.drop(); });
+        return;
+      }
+      if (covered() || checking) return;
       var r = eng.pick(c, Date.now());
-      if (r) present(r);
+      if (!r) return;
+      if (Date.now() - checked < 10e3) present(r);
+      else recheck(function () { if (!open && !document.hidden && !covered() && eng.has(r) && eng.valid(r)) present(r); });
     }
     save();
     route();
@@ -249,12 +269,22 @@
     setInterval(tick, 500);
   }
 
-  fetch('/api/push/popup', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    if (!d || !d.popups || !d.popups.length) return;
-    var css = document.createElement('link'), js = document.createElement('script'), left = 2;
+  function load() {
+    return fetch('/api/push/popup', { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !Array.isArray(d.popups)) throw new Error('popup');
+      return d;
+    });
+  }
+  load().then(function (d) {
+    if (!d.popups.length) return;
+    var css = document.createElement('link'), left = 3;
     function ready() { if (!--left) start(d.popups, d.key); }
     css.rel = 'stylesheet'; css.href = '/store/popup.css'; css.onload = ready;
-    js.src = '/store/popup-rules.js'; js.onload = ready;
-    document.head.appendChild(css); document.head.appendChild(js);
+    document.head.appendChild(css);
+    ['event-rule', 'popup-rules'].forEach(function (n) {
+      var js = document.createElement('script');
+      js.src = '/store/' + n + '.js'; js.onload = ready;
+      document.head.appendChild(js);
+    });
   }).catch(function () { /* toko tetap jalan tanpa pop-up */ });
 })();

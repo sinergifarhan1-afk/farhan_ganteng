@@ -1,7 +1,7 @@
 /** Teruskan event browser ke Meta Conversions API dan TikTok Events API (semua Pixel toko yang punya token). */
 import { createHash } from "node:crypto";
 import type { Pixel } from "@/lib/meta/pixels";
-import { isOwnedByOrder, tiktokName } from "./events";
+import { isInternal, isOwnedByOrder, tiktokName } from "./events";
 import type { TiktokPixel } from "./tiktok-pixels";
 import type { TrackBatch, TrackEvent } from "./log";
 
@@ -66,7 +66,7 @@ export interface ForwardDeps { fetch?: typeof fetch; meta: Pixel[]; tiktok: Tikt
 
 /** Tidak pernah melempar error: kegagalan iklan tidak boleh mengganggu toko. */
 export async function forwardEvents(d: ForwardDeps, b: TrackBatch, c: ForwardCtx): Promise<void> {
-  const events = b.events.filter((e) => !isOwnedByOrder(e.n));
+  const events = b.events.filter((e) => !isOwnedByOrder(e.n) && !isInternal(e.n));
   if (!events.length) return;
   const f = d.fetch ?? globalThis.fetch;
   const jobs: Promise<unknown>[] = [];
