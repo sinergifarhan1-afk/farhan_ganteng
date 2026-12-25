@@ -14,8 +14,10 @@ import { FollowupButton } from "@/components/admin/followup";
 import { ScsCard } from "@/components/admin/scs-card";
 import { scsRow } from "@/lib/scs/push";
 import { customerByPhone } from "@/lib/customer/account";
+import NewPage from "@/components/admin-new/pages/order-detail";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  if (currentStore().newAdmin) return <NewPage params={params} />;
   await connection();
   await requireAdmin("orders"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const id = Number((await params).id);

@@ -6,6 +6,7 @@ import { Nav } from "@/components/admin/nav";
 import { ROLE_LABEL, type Role } from "@/lib/admin/roles";
 import { logoutAction } from "../actions";
 import { currentStore } from "@/lib/store/site";
+import NewPanelLayout from "@/components/admin-new/pages/panel-layout";
 
 async function Gate({ children }: { children: React.ReactNode }) {
   let email: string;
@@ -40,6 +41,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
 }
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
+  if (currentStore().newAdmin) return <NewPanelLayout>{children}</NewPanelLayout>;
   return (
     <Suspense fallback={<div className="p-8 text-sm text-zinc-500">Memuat…</div>}>
       <Gate>{children}</Gate>

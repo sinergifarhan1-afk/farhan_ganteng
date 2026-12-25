@@ -4,6 +4,7 @@ import { adminGate } from "@/lib/admin/auth";
 import { roleOf } from "@/lib/admin/accounts";
 import { homeFor } from "@/lib/admin/roles";
 import { db } from "@/lib/db/server";
+import { currentStore } from "@/lib/store/site";
 
 /**
  * Segarkan sesi Supabase admin sebelum halaman /admin dirender (agar admin tidak keluar sendiri setiap
@@ -33,6 +34,12 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);
     return redirect;
+  }
+  // "/admin/menu" hanya ada di desain admin baru; di toko lain alamat itu tetap 404 sungguhan.
+  if (request.nextUrl.pathname === "/admin/menu" && !currentStore().newAdmin) {
+    const missing = NextResponse.rewrite(new URL("/admin/tidak-ada", request.url));
+    for (const c of response.cookies.getAll()) missing.cookies.set(c);
+    return missing;
   }
   return response;
 }

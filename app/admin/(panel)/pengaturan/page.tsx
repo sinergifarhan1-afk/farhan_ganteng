@@ -4,8 +4,10 @@ import { getSettings } from "@/lib/settings";
 import { secretStatus, storedSecrets } from "@/lib/checkout/secrets";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { BRANDS, currentStore } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/pengaturan";
 
 export default async function SettingsPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection(); // data admin selalu dibaca saat request
   const conn = db();
   const site = currentStore();

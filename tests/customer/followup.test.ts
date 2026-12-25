@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
 import { createSetupLink, ensureCustomer, redeemSetupLink, setupLinkCustomer } from "@/lib/customer/account";
-import { followupList, followupMessage, markFollowup } from "@/lib/customer/followup";
+import { followupCounts, followupList, followupMessage, markFollowup } from "@/lib/customer/followup";
 
 let db: Db;
 const NOW = new Date("2026-12-18T05:00:00Z");
@@ -53,5 +53,19 @@ describe("follow up akses akun manual (dashboard)", () => {
     await markFollowup(db, a, false, NOW);
     expect((await followupList(db, { sent: false, now: NOW })).length).toBe(2);
     void b;
+  });
+});
+
+describe("pencarian dan jumlah follow up", () => {
+  it("jumlah di tab cocok dengan daftar; cari nama, nomor, atau kode; % dianggap huruf biasa", async () => {
+    const a = await order("RGI-A", "081111111111");
+    await order("RGI-B", "082222222222");
+    await order("RGI-C", "083333333333", "failed");
+    await markFollowup(db, a, true, NOW);
+    expect(await followupCounts(db, "reglow", NOW)).toEqual({ open: 1, sent: 1 });
+    const codes = async (search: string, sent = false) => (await followupList(db, { sent, store: "reglow", search, now: NOW })).map((r) => r.order_code);
+    expect(await codes("0822")).toEqual(["RGI-B"]);
+    expect(await codes("rgi-a", true)).toEqual(["RGI-A"]);
+    expect(await codes("%")).toEqual([]);
   });
 });

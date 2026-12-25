@@ -5,8 +5,10 @@ import { db } from "@/lib/db/server";
 import { getSettings } from "@/lib/settings";
 import { currentStore } from "@/lib/store/site";
 import { ChatInbox } from "@/components/admin/chat-inbox";
+import NewPage from "@/components/admin-new/pages/chat";
 
 export default async function ChatPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection();
   const me = await requireAdmin("chat");
   const s = await getSettings(db(), currentStore());

@@ -3,8 +3,11 @@ import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { listReviews } from "@/lib/admin/reviews";
 import { ReviewImport } from "@/components/admin/review-import";
+import NewPage from "@/components/admin-new/pages/ulasan";
+import { currentStore } from "@/lib/store/site";
 
 export default async function ReviewsPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection(); // data admin selalu dibaca saat request
   const { rows, total } = await listReviews(db());
   return (

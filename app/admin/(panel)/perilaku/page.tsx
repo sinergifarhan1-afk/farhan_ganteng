@@ -6,6 +6,7 @@ import { currentStore } from "@/lib/store/site";
 import { behaviorReport, isStage, STAGES, visitorJourney, visitorList, type Stage } from "@/lib/track/report";
 import { funnelDashboard, type FunnelKpi } from "@/lib/track/funnel";
 import { FunnelBars, Sparkline, TREND, TrendChart } from "@/components/admin/funnel-charts";
+import NewPage from "@/components/admin-new/pages/perilaku";
 
 const RANGES = [[1, "Hari ini"], [7, "7 hari"], [30, "30 hari"], [90, "90 hari"]] as const;
 const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.key, s.label])) as Record<Stage, string>;
@@ -78,6 +79,7 @@ function href(p: { days: number; stage?: string; vid?: string }) {
 }
 
 export default async function BehaviorPage({ searchParams }: { searchParams: Promise<{ hari?: string; tahap?: string; pengunjung?: string }> }) {
+  if (currentStore().newAdmin) return <NewPage searchParams={searchParams} />;
   await connection();
   await requireAdmin("analytics");
   const sp = await searchParams;

@@ -83,6 +83,8 @@ test("kategori, rutinitas, dan ulasan tersimpan", async () => {
   await saveReview(db, { product_id: pid, name: "R***a", rating: 5, text: "Mantap", source: "Shopee", photos: [] });
   expect((await db.query("select * from categories where slug = 'body-care'")).length).toBe(1);
   expect((await db.query<{ step: string }>("select step from routine_steps where routine_id = $1", [rid]))[0].step).toBe("Cuci muka");
+  const { listRoutinesWithSteps } = await import("@/lib/admin/routines");
+  expect((await listRoutinesWithSteps(db)).find((r) => r.id === rid)?.step_list).toHaveLength(1);
   expect((await db.query<{ text: string }>("select text from reviews"))[0].text).toBe("Mantap");
 });
 

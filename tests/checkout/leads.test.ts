@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
 import { CHECKOUT_DEFAULTS, type CheckoutSecrets } from "@/lib/checkout/config";
 import { lead, type HttpCtx } from "@/lib/checkout/http";
-import { leadStats, markLeadsOrdered, queryLeads, saveLead, setLeadContacted, waLink } from "@/lib/checkout/leads";
+import { leadCounts, leadStats, markLeadsOrdered, queryLeads, saveLead, setLeadContacted, waLink } from "@/lib/checkout/leads";
 import type { CheckoutProduct } from "@/lib/checkout/pricing";
 import { rememberDistricts } from "@/lib/checkout/shipping";
 import { placeOrder, type CheckoutDeps } from "@/lib/checkout/service";
@@ -145,5 +145,16 @@ describe("leads per toko", () => {
     expect((await queryLeads(db, { store: "mybeautyspace" })).rows.map((r) => r.customer_name)).toEqual(["Rina"]);
     expect((await queryLeads(db, {})).total).toBe(2);
     expect((await leadStats(db, "mybeautyspace")).open).toBe(1);
+  });
+});
+
+describe("leadCounts", () => {
+  it("jumlah per status sama dengan isi daftar, dan hanya toko yang diminta", async () => {
+    await saveLead(db, products, form(), client);
+    await saveLead(db, products, form({ lead_id: "b1b2c3d4-e5f6-4789-a012-3456789abcde", phone: "081299998888" }), client);
+    const [first] = await all();
+    await setLeadContacted(db, first.id, true);
+    expect(await leadCounts(db)).toMatchObject({ all: 2, open: 1, contacted: 1 });
+    expect(await leadCounts(db, "toko-lain")).toEqual({ all: 0 });
   });
 });

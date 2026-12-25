@@ -14,6 +14,7 @@ import { mediaUrl } from "@/lib/store/media";
 import { currentStore } from "@/lib/store/site";
 import { Avatar, Pic, shortDate, Thumbs } from "@/components/admin/mate";
 import { LeadInsightsPanel } from "@/components/admin/lead-insights-panel";
+import NewPage from "@/components/admin-new/pages/calon-pembeli";
 
 const TABS: [string, string][] = [["open", "Belum dihubungi"], ["contacted", "Sudah dihubungi"], ["ordered", "Jadi beli"], ["all", "Semua"]];
 const PER_PAGE = 30;
@@ -110,6 +111,7 @@ function Source({ utm, names }: { utm: Record<string, string> | null; names: Map
 }
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; r?: string }> }) {
+  if (currentStore().newAdmin) return <NewPage searchParams={searchParams} />;
   await connection();
   await requireAdmin("leads"); // data pribadi: cek admin di halaman juga, bukan hanya di layout
   const sp = await searchParams;

@@ -5,8 +5,10 @@ import { db } from "@/lib/db/server";
 import { getReview } from "@/lib/admin/reviews";
 import { ReviewForm } from "@/components/admin/review-form";
 import { toJakartaInput } from "@/lib/time";
+import NewPage from "@/components/admin-new/pages/ulasan-detail";
 
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+  if (currentStore().newAdmin) return <NewPage params={params} />;
   await connection(); // data admin selalu dibaca saat request
   const { id } = await params;
   const products = (await db().query<{ id: number; name: string }>("select id, name from products where store_id = $1 order by name", [currentStore().id])).map((p) => ({ id: Number(p.id), name: p.name }));
