@@ -59,12 +59,22 @@ export function masterSku(code: string): string | null {
 
 export interface ScsItem { sku: string; name: string; qty: number; price: number }
 
-/** SCS menolak nama item lebih dari 200 huruf (invalid_body). */
+/**
+ * SCS menolak nama item lebih dari 200 huruf (invalid_body). Batas dihitung dalam byte UTF-8 dan dipotong
+ * dengan "..." biasa, supaya tetap lolos bila SCS menghitung byte (huruf seperti "–" atau "…" = 3 byte).
+ */
 const NAME_MAX = 200;
+const bytes = (s: string) => new TextEncoder().encode(s).length;
 function itemName(name: string, suffix = ""): string {
   const base = String(name ?? "").replace(/\s+/g, " ").trim();
-  const room = NAME_MAX - suffix.length;
-  return (base.length > room ? base.slice(0, room - 1).trimEnd() + "…" : base) + suffix;
+  if (bytes(base + suffix) <= NAME_MAX) return base + suffix;
+  const room = NAME_MAX - bytes(suffix) - 3;
+  let out = "";
+  for (const ch of base) {
+    if (bytes(out + ch) > room) break;
+    out += ch;
+  }
+  return out.trimEnd() + "..." + suffix;
 }
 
 /** "AMDSP AMBRT", "AMRNP 2" -> [{sku, mult}]; null bila ada kode yang tidak dikenal. */

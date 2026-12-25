@@ -8,7 +8,10 @@ describe("SKU website -> master SCS", () => {
   it("nama item dipotong maksimal 200 huruf (batas SCS), juga nama bundling", () => {
     const long = "Reglow Rice PDRN ".repeat(20);
     const r = scsItems([it1("RG-PDRN", 333000), it1("RG-IW-20 RG-PG-20", 185000)].map((x) => ({ ...x, name: long })));
-    for (const i of r.items) expect(i.name.length).toBeLessThanOrEqual(200);
+    for (const i of r.items) expect(new TextEncoder().encode(i.name).length).toBeLessThanOrEqual(200);
+    const dash = scsItems([{ ...it1("RG-PDRN", 1), name: "Reglow – Paket “PDRN” … ".repeat(15) }]).items[0].name;
+    expect(new TextEncoder().encode(dash).length).toBeLessThanOrEqual(200);
+    expect(dash.endsWith("...")).toBe(true);
     expect(r.items[1].name.endsWith("(bundling)")).toBe(true);
   });
 
