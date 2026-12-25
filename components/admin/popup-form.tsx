@@ -45,7 +45,7 @@ export function PopupForm({ id, initial, products, onSaved, onCancel }: { id: nu
           <h3 className="h2 mb-0" aria-hidden="true">Kapan</h3>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
             <div><label className="lbl" htmlFor="pp-trigger">Pemicu</label>
-              <select id="pp-trigger" className="inp" value={p.trigger_type} onChange={(e) => { const k = e.target.value as Trigger; set({ trigger_type: k, trigger_value: TRIGGERS[k].initial }); }}>{TRIGGER_KEYS.map((k) => <option key={k} value={k}>{TRIGGERS[k].label}</option>)}</select>
+              <select id="pp-trigger" className="inp" value={p.trigger_type} onChange={(e) => { const k = e.target.value as Trigger; set({ trigger_type: k, trigger_value: TRIGGERS[k].initial, event_name: p.event_name || "ViewContent", event_count: p.event_count || 1 }); }}>{TRIGGER_KEYS.map((k) => <option key={k} value={k}>{TRIGGERS[k].label}</option>)}</select>
               {t.help && <p className="hint">{t.help}</p>}
             </div>
             {t.unit && <div><label className="lbl" htmlFor="pp-value">{p.trigger_type === "event" ? "Tunggu (detik)" : `Berapa ${t.unit}`}</label><input id="pp-value" type="number" className="inp" required min={t.min} max={t.max} value={Number.isNaN(p.trigger_value) ? "" : p.trigger_value} onChange={(e) => set({ trigger_value: e.target.valueAsNumber })} /><p className="hint">{t.min} sampai {t.max}.</p></div>}
