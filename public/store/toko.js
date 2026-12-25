@@ -77,6 +77,28 @@
     return (ra - rb) || (b.sold - a.sold) || (a.order - b.order);
   }
 
+  /* ---------- pencarian ---------- */
+  // Semua kata yang diketik harus ada di nama, slug, brand, atau varian; urutan bebas. Spasi dan tanda baca
+  // diabaikan, jadi "darkspot", "dark-spot", dan "dark spot" memberi hasil yang sama.
+  function searchWords(s) { return String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }
+  function matchesQuery(p, q) {
+    if (!String(q || '').trim()) return true;
+    var words = searchWords(q);
+    if (!words.length) return false;
+    var fields = [p.name, p.slug, p.brand].concat((p.variants || []).filter(function (v) { return v.stock !== 0; })
+      .map(function (v) { return v.name; })).map(searchWords);
+    function has(test) { return fields.some(test); }
+    var joined = words.join('');
+    if (joined.length >= 5 && has(function (f) { return f.join('').indexOf(joined) !== -1; })) return true;
+    return words.every(function (w) {
+      return has(function (f) {
+        // Kata pendek hanya dicocokkan di dalam satu kata, supaya tidak cocok lintas kata secara kebetulan.
+        return f.join(' ').indexOf(w) !== -1 || (w.length >= 5 && f.join('').indexOf(w) !== -1);
+      });
+    });
+  }
+  /* ---------- akhir pencarian ---------- */
+
   /* ---------- stok & jumlah ---------- */
   // Stok varian bila diatur, selain itu stok produk (null = tidak dibatasi).
   function stockOf(p, i) {
@@ -320,7 +342,7 @@
       track('ViewCategory', { content_category: 'Rutinitas: ' + rt.name, content_type: 'product_group', content_ids: routineProducts(rt).map(function (x) { return String(x.id); }), _tab: 'rutinitas' });
     } else if (p0 === 'cari') {
       var q = (r.parts.slice(1).join('/') || '').trim();
-      if (q) track('Search', { search_string: q, content_ids: products.filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase()) !== -1; }).slice(0, 10).map(function (x) { return String(x.id); }) });
+      if (q) track('Search', { search_string: q, content_ids: products.filter(function (x) { return matchesQuery(x, q); }).slice(0, 10).map(function (x) { return String(x.id); }) });
     } else if (p0 === 'keranjang') {
       var lines = cartLines();
       track('ViewCart', {
@@ -1124,9 +1146,8 @@
     });
   }
   function liveFiltered() {
-    var q = liveQuery.trim().toLowerCase();
     return liveProducts().filter(function (p) {
-      return (liveCat === 'semua' || p.categories.indexOf(liveCat) !== -1) && (!q || p.name.toLowerCase().indexOf(q) !== -1);
+      return (liveCat === 'semua' || p.categories.indexOf(liveCat) !== -1) && matchesQuery(p, liveQuery);
     });
   }
   function cartCount() { return cartLines().reduce(function (n, c) { return n + c.qty; }, 0); }
@@ -2713,7 +2734,7 @@
       html = storeView('membership', viewMembership());
     } else if (p0 === 'cari') {
       var q = (r.parts.slice(1).join('/') || '').toLowerCase();
-      var found = products.filter(function (p) { return p.name.toLowerCase().indexOf(q) !== -1; });
+      var found = products.filter(function (p) { return matchesQuery(p, q); });
       html = storeView('produk', '<div class="rgt-crumb"><b>Hasil "' + esc(q) + '"</b><span>' + found.length + ' produk</span></div>' + viewProduk(found), q);
     } else {
       html = storeView('toko', viewToko());
