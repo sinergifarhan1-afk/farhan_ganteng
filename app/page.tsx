@@ -15,7 +15,7 @@ async function Store() {
   const { json, accent, pixels, tiktok } = await cachedStore();
   return (
     <>
-      <div className="rgt-app" id="rgt-app" data-popups={site.popups ? "" : undefined} data-flexible-search={site.flexibleSearch ? "" : undefined} style={{ ["--rgt-accent" as string]: accent }}>
+      <div className="rgt-app" id="rgt-app" data-popups={site.popups ? "" : undefined} data-flexible-search={site.flexibleSearch ? "" : undefined} data-accurate-cards={site.accurateCards ? "" : undefined} style={{ ["--rgt-accent" as string]: accent }}>
         <div className="rgt-loading">Memuat toko…</div>
       </div>
       <script type="application/json" id="rgt-data" dangerouslySetInnerHTML={{ __html: json }} />
