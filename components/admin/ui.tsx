@@ -24,7 +24,7 @@ export function useAction() {
 export function Notice({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null;
   return (
-    <p role={msg.ok ? "status" : "alert"} className={`rounded-[10px] px-3 py-2 text-[13px] ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+    <p role={msg.ok ? "status" : "alert"} className={`rounded-md px-3 py-2 text-sm ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
       {msg.text}
     </p>
   );
@@ -62,11 +62,11 @@ export function ImageUpload({ folder, onUploaded, label = "Unggah gambar", multi
 
 export function Thumb({ path, onRemove, alt = "" }: { path: string; onRemove?: () => void; alt?: string }) {
   return (
-    <div className="relative h-24 w-24 overflow-hidden rounded-[10px] border border-zinc-200 bg-zinc-50">
+    <div className="relative h-24 w-24 overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={media(path)} alt={alt} className="h-full w-full object-cover" />
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label="Hapus gambar" className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-lg border border-zinc-200 bg-white text-xs text-red-700">✕</button>
+        <button type="button" onClick={onRemove} aria-label="Hapus gambar" className="absolute right-1 top-1 rounded bg-white/90 px-1.5 text-xs text-red-700">✕</button>
       )}
     </div>
   );

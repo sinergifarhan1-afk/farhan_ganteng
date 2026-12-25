@@ -25,11 +25,11 @@ export function ImportPanel() {
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <section className="card space-y-4">
+    <div className="max-w-3xl space-y-5">
+      <section className="card space-y-3">
         <h2 className="h2">Katalog produk</h2>
-        <p className="text-[13px] leading-relaxed text-zinc-500">
-          Unggah 3 file dari Shopee Seller Centre (menu Produk Saya, lalu Mass Update): Informasi Dasar, Informasi Penjualan, dan Informasi Media.
+        <p className="text-sm text-zinc-600">
+          Unggah 3 file dari Shopee Seller Centre → Produk Saya → Mass Update: Informasi Dasar, Informasi Penjualan, dan Informasi Media.
           Produk dicocokkan lewat ID produk Shopee; rating, terjual, label manual, dan Live tidak diubah. Produk brand yang sama yang tidak ada di file dijadikan draft; produk brand lain tidak disentuh.
         </p>
         <form ref={form} className="space-y-3" onSubmit={(e) => e.preventDefault()}>
@@ -49,18 +49,18 @@ export function ImportPanel() {
         <Notice msg={cat.msg} />
         {img && (
           <div role="status" className="space-y-1 text-sm">
-            <div>Foto: {img.done} terunduh{img.failed ? `, ${img.failed} gagal` : ""}{img.running ? `, ${img.remaining} tersisa…` : img.remaining ? `, ${img.remaining} tersisa` : ", selesai"}</div>
-            <div className="h-2 overflow-hidden rounded-sm bg-zinc-100"><div className="h-full bg-brand transition-all" style={{ width: `${img.done + img.failed + img.remaining ? Math.round(((img.done + img.failed) / (img.done + img.failed + img.remaining)) * 100) : 100}%` }} /></div>
+            <div>Foto: {img.done} terunduh{img.failed ? `, ${img.failed} gagal` : ""}{img.running ? `, ${img.remaining} tersisa…` : img.remaining ? `, ${img.remaining} tersisa` : " — selesai"}</div>
+            <div className="h-2 overflow-hidden rounded bg-zinc-200"><div className="h-full bg-brand transition-all" style={{ width: `${img.done + img.failed + img.remaining ? Math.round(((img.done + img.failed) / (img.done + img.failed + img.remaining)) * 100) : 100}%` }} /></div>
           </div>
         )}
         <button type="button" className="btn-2" disabled={img?.running} onClick={downloadAll}>Lanjutkan unduh foto</button>
       </section>
-      <section className="card space-y-4">
-        <h2 className="h2">Rating dan terjual</h2>
-        <p className="text-[13px] leading-relaxed text-zinc-500">CSV dengan kolom kode_produk, rating, terjual (boleh 10RB+). Hanya rating dan terjual yang diubah.</p>
+      <section className="card space-y-3">
+        <h2 className="h2">Rating & terjual</h2>
+        <p className="text-sm text-zinc-600">CSV dengan kolom kode_produk, rating, terjual (boleh 10RB+). Hanya rating dan terjual yang diubah.</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); stats.exec(() => importStatsAction(fd)); }}>
           <div className="flex-1"><label className="lbl" htmlFor="csv">File .csv</label><input id="csv" name="file" type="file" accept=".csv,text/csv" className="inp" /></div>
-          <button className="btn" disabled={stats.pending}>Impor rating dan terjual</button>
+          <button className="btn" disabled={stats.pending}>Impor rating & terjual</button>
         </form>
         <Notice msg={stats.msg} />
       </section>

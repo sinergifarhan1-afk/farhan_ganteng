@@ -37,134 +37,110 @@ export function SettingsForm({ initial, keys, brands = [], carousel = false }: {
   const setVoucher = (i: number, patch: Partial<Voucher>) => set("vouchers", vouchers.map((v, j) => (j === i ? { ...v, ...patch } : v)));
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(e) => {
+    <form className="max-w-4xl space-y-4" onSubmit={(e) => {
       e.preventDefault();
       const out = Object.fromEntries(KEYS.map((k) => [k, s[k]]));
       out.price_voucher = priceVoucher; // belum pernah disimpan = DISKON25 (sama dengan toko)
       exec(() => saveSettingsAction(out as never));
     }}>
-      <div role="tablist" aria-label="Bagian pengaturan" className="seg self-start">
+      <div role="tablist" className="flex flex-wrap gap-1 border-b border-zinc-200">
         {TABS.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t ? "border-brand font-medium text-brand" : "border-transparent text-zinc-600"}`}>{t}</button>
         ))}
       </div>
 
-      <div className="max-w-5xl space-y-5">
+      <div className="card">
         {tab === "Identitas" && (
-          <>
-          <section className="card">
-            <h2 className="h2">Nama dan tampilan</h2>
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-              {txt("store_name", "Nama toko")}
-              {txt("badge_all", "Label di semua produk", { hint: "mis. Mall. Kosongkan untuk tanpa label." })}
-              {img("store_logo", "Logo", "store")}
-              {img("store_cover", "Cover header", "store")}
-              <div><label className="lbl" htmlFor="accent">Warna aksen</label><div className="flex gap-2"><input type="color" aria-label="Pilih warna" className="h-[42px] w-14 shrink-0 cursor-pointer rounded-[10px] border border-zinc-300 bg-white p-1" value={String(s.accent)} onChange={(e) => set("accent", e.target.value)} /><input id="accent" className="inp" value={String(s.accent)} onChange={(e) => set("accent", e.target.value)} /></div></div>
-            </div>
-          </section>
-          <section className="card">
-            <h2 className="h2">Angka di profil toko</h2>
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-              {txt("store_rating", "Rating toko")}
-              {txt("store_followers", "Pengikut", { hint: "Teks bebas, mis. 74,8RB" })}
-              {txt("store_videos", "Jumlah video")}
-              {txt("store_stats", "Statistik toko", { area: true, hint: "Satu per baris." })}
-            </div>
-          </section>
-          <section className="card">
-            <h2 className="h2">Kontak dan pengiriman</h2>
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-              {txt("chat_url", "Link chat (WhatsApp dll.)", { type: "url" })}
-              {txt("weight_default", "Berat default (gram)", { type: "number" })}
-            </div>
-          </section>
-          </>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {txt("store_name", "Nama toko")}
+            {txt("badge_all", "Label di semua produk", { hint: "mis. Mall. Kosongkan untuk tanpa label." })}
+            {img("store_logo", "Logo", "store")}
+            {img("store_cover", "Cover header", "store")}
+            {txt("store_rating", "Rating toko")}
+            {txt("store_followers", "Pengikut", { hint: "Teks bebas, mis. 74,8RB" })}
+            {txt("store_videos", "Jumlah video")}
+            <div><label className="lbl" htmlFor="accent">Warna aksen</label><div className="flex gap-2"><input type="color" aria-label="Pilih warna" value={String(s.accent)} onChange={(e) => set("accent", e.target.value)} /><input id="accent" className="inp" value={String(s.accent)} onChange={(e) => set("accent", e.target.value)} /></div></div>
+            {txt("store_stats", "Statistik toko", { area: true, hint: "Satu per baris." })}
+            {txt("chat_url", "Link chat (WhatsApp dll.)", { type: "url" })}
+            {txt("weight_default", "Berat default (gram)", { type: "number" })}
+          </div>
         )}
 
         {tab === "Banner" && (
-          <section className="card">
-            <h2 className="h2">Banner beranda</h2>
-            {carousel && <p className="mb-4 text-[13px] text-zinc-500">Tampil bergantian di beranda. Ukuran gambar yang disarankan 1200 x 600 piksel (2:1).</p>}
-            {!(s.banners ?? []).length && <p className="mb-4 text-[13px] text-zinc-500">Belum ada banner. Tekan Tambah banner untuk mengunggah gambar pertama.</p>}
-            <div>
+          <div className="space-y-3">
+            {carousel && <p className="text-xs text-zinc-500">Banner tampil sebagai carousel di beranda. Ukuran gambar yang disarankan 1200 × 600 piksel (2:1).</p>}
             {(s.banners ?? []).map((b, i) => (
-              <div key={i} className="grid items-end gap-4 border-t border-zinc-200 py-4 first:border-t-0 first:pt-0 md:grid-cols-[auto_1fr_1fr_auto]">
+              <div key={i} className="grid items-end gap-3 rounded-lg border border-zinc-200 p-3 md:grid-cols-[auto_1fr_1fr_auto]">
                 <Thumb path={b.image} />
-                <label className="block"><span className="lbl">Link (opsional)</span><input className="inp" value={b.link} onChange={(e) => set("banners", s.banners.map((x, j) => (j === i ? { ...x, link: e.target.value } : x)))} /></label>
-                <label className="block"><span className="lbl">Judul (opsional)</span><input className="inp" value={b.title} onChange={(e) => set("banners", s.banners.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></label>
-                <button type="button" className="btn-danger justify-self-start" aria-label={`Hapus banner ${i + 1}`} onClick={() => set("banners", s.banners.filter((_, j) => j !== i))}>Hapus</button>
+                <div><label className="lbl text-xs">Link (opsional)</label><input className="inp" value={b.link} onChange={(e) => set("banners", s.banners.map((x, j) => (j === i ? { ...x, link: e.target.value } : x)))} /></div>
+                <div><label className="lbl text-xs">Judul (opsional)</label><input className="inp" value={b.title} onChange={(e) => set("banners", s.banners.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></div>
+                <button type="button" className="btn-danger" onClick={() => set("banners", s.banners.filter((_, j) => j !== i))}>Hapus</button>
               </div>
             ))}
-            </div>
             <ImageUpload folder="banners" label="Tambah banner" onUploaded={(p) => setS((x) => ({ ...x, banners: [...(x.banners ?? []), { image: p, link: "", title: "" }] }))} />
-          </section>
+          </div>
         )}
 
         {tab === "Voucher" && (
-          <section className="card space-y-4">
-            <div className="seg" role="tablist" aria-label="Jenis voucher">
+          <div className="space-y-3">
+            <div className="flex gap-2" role="tablist" aria-label="Jenis voucher">
               {VOUCHER_TABS.map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={vTab === key} onClick={() => setVTab(key)}>
-                  {label} <span className="font-normal">({vouchers.filter((v) => !!v.secret === (key === "toko")).length})</span>
+                <button key={key} type="button" role="tab" aria-selected={vTab === key} onClick={() => setVTab(key)}
+                  className={`rounded-full border px-4 py-1.5 text-sm ${vTab === key ? "border-brand bg-brand/10 font-medium text-brand" : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"}`}>
+                  {label} <span className="text-xs text-zinc-500">({vouchers.filter((v) => !!v.secret === (key === "toko")).length})</span>
                 </button>
               ))}
             </div>
             {vTab === "toko" ? (
-              <p className="max-w-[80ch] text-[13px] text-zinc-500">Voucher dengan kode. Tidak dipakai otomatis: pembeli mengetik kodenya di baris <strong>Voucher Toko</strong>, &quot;Masukkan kode&quot;, saat checkout. Kode tidak pernah dikirim ke browser sebelum diketik pembeli.</p>
+              <p className="hint">Voucher dengan kode. Tidak dipakai otomatis: pembeli mengetik kodenya di baris <strong>Voucher Toko</strong> → &quot;Masukkan kode&quot; saat checkout. Kode tidak pernah dikirim ke browser sebelum diketik pembeli.</p>
             ) : (
-              <div>
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
                 <label className="lbl" htmlFor="price_voucher">Harga &quot;Dengan Voucher&quot; di toko</label>
-                <select id="price_voucher" className="inp max-w-md" value={priceVoucher ? "AUTO" : ""} onChange={(e) => set("price_voucher", e.target.value)}>
+                <select id="price_voucher" className="inp max-w-xs" value={priceVoucher ? "AUTO" : ""} onChange={(e) => set("price_voucher", e.target.value)}>
                   <option value="AUTO">Tampilkan (voucher terbaik yang memenuhi syarat)</option>
                   <option value="">Jangan tampilkan (harga normal)</option>
                 </select>
-                <p className="hint max-w-[80ch]">Voucher di sini dipakai otomatis di baris <strong>Voucher</strong> checkout (potongan terbaik yang min. belanjanya terpenuhi + gratis ongkir). Toko juga memotong harga produk dengan potongan terbaik untuk 1 pcs. Contoh: potongan Rp10rb min. belanja Rp60rb hanya tampil di produk seharga Rp60rb ke atas.</p>
+                <p className="hint">Voucher di sini dipakai otomatis di baris <strong>Voucher</strong> checkout (potongan terbaik yang min. belanjanya terpenuhi + gratis ongkir). Toko juga memotong harga produk dengan potongan terbaik untuk 1 pcs. Contoh: potongan Rp10rb min. belanja Rp60rb hanya tampil di produk seharga Rp60rb ke atas.</p>
               </div>
             )}
             {vouchers.map((v, i) => (!!v.secret === (vTab === "toko")) && (
-              <div key={i} className="grid items-end gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="block"><span className="lbl">Kode</span><input className="inp" required value={v.code} onChange={(e) => setVoucher(i, { code: e.target.value })} /></label>
-                <label className="block"><span className="lbl">Jenis</span><select className="inp" value={v.type} onChange={(e) => setVoucher(i, { type: e.target.value })}>
+              <div key={i} className="grid gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-4">
+                <div><label className="lbl text-xs">Kode</label><input className="inp" required value={v.code} onChange={(e) => setVoucher(i, { code: e.target.value })} /></div>
+                <div><label className="lbl text-xs">Jenis</label><select className="inp" value={v.type} onChange={(e) => setVoucher(i, { type: e.target.value })}>
                   <option value="nominal">Potongan nominal</option><option value="persen">Potongan persen</option>
                   {vTab === "otomatis" && <><option value="ongkir_cod">Gratis ongkir (COD)</option><option value="ongkir_tf">Gratis ongkir (transfer)</option></>}
-                </select></label>
-                <label className="block"><span className="lbl">Nilai</span><input type="number" min={0} className="inp" value={v.value} onChange={(e) => setVoucher(i, { value: Number(e.target.value) })} /></label>
-                <label className="block"><span className="lbl">Label</span><input className="inp" value={v.label} onChange={(e) => setVoucher(i, { label: e.target.value })} /></label>
-                <label className="block"><span className="lbl">Min. belanja</span><input type="number" min={0} className="inp" value={v.min} onChange={(e) => setVoucher(i, { min: Number(e.target.value) })} /></label>
-                <label className="block"><span className="lbl">Maks. potongan (0: tanpa batas)</span><input type="number" min={0} className="inp" value={v.max} onChange={(e) => setVoucher(i, { max: Number(e.target.value) })} /></label>
-                <label className="block"><span className="lbl">Berlaku sampai</span><input type="date" className="inp" value={v.until ?? ""} onChange={(e) => setVoucher(i, { until: e.target.value || null })} /></label>
-                <div className="flex items-end"><button type="button" className="btn-danger" aria-label={`Hapus voucher ${v.code || i + 1}`} onClick={() => set("vouchers", vouchers.filter((_, j) => j !== i))}>Hapus</button></div>
+                </select></div>
+                <div><label className="lbl text-xs">Nilai</label><input type="number" min={0} className="inp" value={v.value} onChange={(e) => setVoucher(i, { value: Number(e.target.value) })} /></div>
+                <div><label className="lbl text-xs">Label</label><input className="inp" value={v.label} onChange={(e) => setVoucher(i, { label: e.target.value })} /></div>
+                <div><label className="lbl text-xs">Min. belanja</label><input type="number" min={0} className="inp" value={v.min} onChange={(e) => setVoucher(i, { min: Number(e.target.value) })} /></div>
+                <div><label className="lbl text-xs">Maks. potongan (0 = tanpa batas)</label><input type="number" min={0} className="inp" value={v.max} onChange={(e) => setVoucher(i, { max: Number(e.target.value) })} /></div>
+                <div><label className="lbl text-xs">Berlaku sampai</label><input type="date" className="inp" value={v.until ?? ""} onChange={(e) => setVoucher(i, { until: e.target.value || null })} /></div>
+                <div className="flex items-end"><button type="button" className="btn-danger" onClick={() => set("vouchers", vouchers.filter((_, j) => j !== i))}>Hapus</button></div>
               </div>
             ))}
-            {!vouchers.some((v) => !!v.secret === (vTab === "toko")) && <p className="border-t border-zinc-200 pt-4 text-[13px] text-zinc-500">Belum ada voucher di bagian ini.</p>}
             <button type="button" className="btn-2" onClick={() => set("vouchers", [...vouchers, { code: "", type: "nominal", value: 0, min: 0, max: 0, label: "", until: null, ...(vTab === "toko" ? { secret: true } : {}) }])}>
               {vTab === "toko" ? "Tambah voucher toko" : "Tambah voucher"}
             </button>
-          </section>
+          </div>
         )}
 
         {tab === "Penegasan" && (
-          <section className="card">
-            <h2 className="h2">Kotak penegasan</h2>
-            <p className="mb-4 text-[13px] text-zinc-500">Maksimal 3 kotak, tampil di bawah header toko dan di halaman produk.</p>
-            <div>
+          <div className="space-y-3">
+            <p className="text-sm text-zinc-600">Maksimal 3 kotak, tampil di bawah header toko dan di halaman produk.</p>
             {(s.trust_badges ?? []).map((t, i) => (
-              <div key={i} className="grid items-end gap-4 border-t border-zinc-200 py-4 first:border-t-0 first:pt-0 md:grid-cols-[1fr_1fr_auto]">
-                <label className="block"><span className="lbl">Judul</span><input className="inp" required value={t.title} onChange={(e) => set("trust_badges", s.trust_badges.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></label>
-                <label className="block"><span className="lbl">Teks</span><input className="inp" value={t.text} onChange={(e) => set("trust_badges", s.trust_badges.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} /></label>
-                <button type="button" className="btn-danger justify-self-start" aria-label={`Hapus kotak ${t.title || i + 1}`} onClick={() => set("trust_badges", s.trust_badges.filter((_, j) => j !== i))}>Hapus</button>
+              <div key={i} className="grid items-end gap-2 md:grid-cols-[1fr_1fr_auto]">
+                <div><label className="lbl text-xs">Judul</label><input className="inp" required value={t.title} onChange={(e) => set("trust_badges", s.trust_badges.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></div>
+                <div><label className="lbl text-xs">Teks</label><input className="inp" value={t.text} onChange={(e) => set("trust_badges", s.trust_badges.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} /></div>
+                <button type="button" className="btn-danger" onClick={() => set("trust_badges", s.trust_badges.filter((_, j) => j !== i))}>Hapus</button>
               </div>
             ))}
-            </div>
-            {(s.trust_badges ?? []).length < 3 && <button type="button" className="btn-2" onClick={() => set("trust_badges", [...(s.trust_badges ?? []), { title: "", text: "" }])}>Tambah kotak</button>}
-          </section>
+            {(s.trust_badges ?? []).length < 3 && <button type="button" className="btn-2" onClick={() => set("trust_badges", [...(s.trust_badges ?? []), { title: "", text: "" }])}>Tambah</button>}
+          </div>
         )}
 
         {tab === "Live & Membership" && (
-          <>
-          <section className="card">
-            <h2 className="h2">Siaran Live</h2>
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="lbl" htmlFor="live_source">Sumber Live</label>
               <select id="live_source" className="inp" value={String(s.live_source)} onChange={(e) => set("live_source", e.target.value)}><option value="video">Video .mp4 (manual)</option><option value="youtube">YouTube Live (otomatis)</option></select>
               <p className="hint">YouTube: pop-up muncul sendiri saat channel sedang live.</p></div>
@@ -180,34 +156,27 @@ export function SettingsForm({ initial, keys, brands = [], carousel = false }: {
               const cur = lb[b.id] ?? { url: "", video: "" };
               const setB = (patch: Partial<{ url: string; video: string }>) => set("live_brands", { ...lb, [b.id]: { ...cur, ...patch } });
               return (
-                <div key={b.id} className="grid gap-x-5 gap-y-4 border-t border-zinc-200 pt-4 sm:col-span-2 sm:grid-cols-2">
-                  <p className="text-[13px] font-bold sm:col-span-2">Live {b.name}</p>
+                <div key={b.id} className="grid gap-4 rounded border border-zinc-200 p-3 sm:col-span-2 sm:grid-cols-2">
+                  <p className="text-sm font-medium sm:col-span-2">Live {b.name}</p>
                   <div><label className="lbl" htmlFor={`live_url_${b.id}`}>Link Live {b.name} (Shopee/YouTube)</label>
                     <input id={`live_url_${b.id}`} type="url" className="inp" value={cur.url} onChange={(e) => setB({ url: e.target.value })} /></div>
                   <div><label className="lbl" htmlFor={`live_video_${b.id}`}>Video .mp4 pop-up {b.name}</label>
                     <input id={`live_video_${b.id}`} type="url" className="inp" value={cur.video} onChange={(e) => setB({ video: e.target.value })} /></div>
-                  <p className="hint sm:col-span-2">Tampil saat pengunjung membuka produk atau kategori {b.name}. Di beranda, Live {brands[0].name} dan {b.name} tampil bergantian. Kosong berarti selalu Live {brands[0].name}.</p>
+                  <p className="hint sm:col-span-2">Tampil saat pengunjung membuka produk atau kategori {b.name}. Di beranda, Live {brands[0].name} dan {b.name} tampil bergantian. Kosong = selalu Live {brands[0].name}.</p>
                 </div>
               );
             })}
             <div><label className="lbl" htmlFor="live_offline">Saat tidak sedang live</label>
               <select id="live_offline" className="inp" value={String(s.live_offline)} onChange={(e) => set("live_offline", e.target.value)}><option value="hide">Sembunyikan pop-up</option><option value="video">Tampilkan video .mp4</option></select></div>
-            </div>
-          </section>
-          <section className="card">
-            <h2 className="h2">Membership</h2>
-            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={Boolean(s.membership_enabled)} onChange={(e) => set("membership_enabled", e.target.checked)} /> Tampilkan tab Membership</label>
             {txt("membership_title", "Judul membership")}
             {txt("membership_url", "Link membership", { type: "url" })}
             {txt("membership_text", "Teks membership", { area: true })}
-            </div>
-          </section>
-          </>
+          </div>
         )}
       </div>
 
-      <div className="savebar">
+      <div className="flex items-center gap-3">
         <button className="btn" disabled={pending}>{pending ? "Menyimpan…" : "Simpan Pengaturan"}</button>
         <div className="flex-1"><Notice msg={msg} /></div>
       </div>

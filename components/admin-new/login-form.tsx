@@ -63,13 +63,13 @@ export function LoginForm({ label }: { label: string }) {
           <input ref={passwordRef} id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" aria-invalid={!!bad.password} aria-describedby={bad.password ? "password-err" : undefined}
             onChange={() => bad.password && setBad({ ...bad, password: "" })} className={`${field(bad.password)} pr-14`} />
           <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Sembunyikan password" : "Tampilkan password"}
-            className={`absolute top-1 right-1 grid h-11 w-11 place-items-center rounded-lg ${show ? "text-brand" : "text-zinc-500"}`}>
+            className={`absolute top-1 right-1 grid h-11 w-11 place-items-center rounded-lg ${show ? "text-accent" : "text-zinc-500"}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" /></svg>
           </button>
         </div>
         {bad.password && <p id="password-err" role="alert" className="text-sm text-red-700">{bad.password}</p>}
       </div>
-      <button className="h-[52px] rounded-[10px] bg-brand text-base font-semibold text-white hover:bg-brand-dark disabled:opacity-70" disabled={busy}>{busy ? "Memeriksa..." : "Masuk"}</button>
+      <button className="h-[52px] rounded-[10px] bg-accent text-base font-semibold text-white hover:bg-accent-dark disabled:opacity-70" disabled={busy}>{busy ? "Memeriksa..." : "Masuk"}</button>
       <p className="text-sm text-zinc-500">Lupa password? Hubungi superadmin toko.</p>
     </form>
   );

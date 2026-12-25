@@ -7,8 +7,10 @@ import { media } from "@/lib/admin/media";
 import { currentLiveStatus, youtubeKey } from "@/lib/live/deps";
 import { LiveSession } from "@/components/admin/live-session";
 import { currentStore } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/sesi-live";
 
 export default async function LiveSessionPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection();
   await requireAdmin("live");
   const conn = db();
@@ -19,25 +21,22 @@ export default async function LiveSessionPage() {
   const yt = String(s.live_source) === "youtube";
   const st = yt ? await currentLiveStatus(conn) : null;
   const hasKey = yt ? !!(await youtubeKey(conn)) : false;
-  const pinned = products.find((p) => p.id === pin);
   return (
-    <>
-      <div><h1 className="h1">Sesi Live</h1><p className="sub">Centang produk untuk keranjang Live, isi urutannya, lalu simpan. Saat siaran, tekan Tampilkan pada produk yang sedang dibahas; penonton melihatnya dalam sekitar 20 detik.</p></div>
-      <section className="card grid gap-4 text-sm sm:grid-cols-2" aria-label="Status siaran">
-        <div className="min-w-0">
-          <div className="mb-1 text-xs font-semibold text-zinc-500">Status siaran</div>
-          {!yt ? "Sumber Live memakai video .mp4. Ubah di Pengaturan Toko, bagian Live & Membership."
-            : !hasKey ? <span className="text-amber-700">YouTube API Key belum diisi. Isi di Pengaturan Toko, bagian Live &amp; Membership.</span>
-            : st?.live ? <span className="flex flex-wrap items-center gap-2"><span className="badge b-ok">Sedang live</span><span className="font-semibold">{st.title}</span></span>
-            : "Tidak sedang live."}
-          {st?.error && <span className="mt-1 block text-red-700">Pesan YouTube: {st.error}</span>}
-        </div>
-        <div className="min-w-0">
-          <div className="mb-1 text-xs font-semibold text-zinc-500">Produk di layar</div>
-          {pinned ? <span className="font-semibold">{pinned.name}</span> : "Tidak ada produk yang ditampilkan."}
-        </div>
-      </section>
+    <div>
+      <h1 className="h1">Sesi Live</h1>
+      <p className="mb-4 max-w-3xl text-sm text-zinc-600">
+        Centang produk yang muncul di <strong>keranjang Live</strong>, isi nomor urutnya, lalu Simpan. Saat live, klik <strong>Tampilkan</strong> pada
+        produk yang sedang dibahas host: produk itu muncul sebagai kartu di layar live (pengunjung melihatnya dalam ±20 detik).
+      </p>
+      <div className="card mb-4 text-sm">
+        <strong>Status live:</strong>{" "}
+        {!yt ? "Sumber Live = video .mp4 (atur di Pengaturan Toko → Live & Membership)."
+          : !hasKey ? <span className="text-amber-700">YouTube API Key belum diisi (Pengaturan Toko → Live & Membership).</span>
+          : st?.live ? <span className="text-green-700">Sedang LIVE: {st.title}</span>
+          : "Tidak sedang live."}
+        {st?.error && <span className="mt-1 block text-red-700">Pesan YouTube: {st.error}</span>}
+      </div>
       <LiveSession products={products} pin={pin} chatOn={String(s.live_chat) === "web"} flash={flash} />
-    </>
+    </div>
   );
 }

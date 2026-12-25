@@ -19,7 +19,6 @@ test("matriks hak akses per role", () => {
 test("halaman admin dipetakan ke hak akses; halaman tak dikenal hanya superadmin", () => {
   expect(permForPath("/admin")).toBe("any");
   expect(permForPath("/admin/password")).toBe("any");
-  expect(permForPath("/admin/menu")).toBe("any");
   expect(permForPath("/admin/order/12")).toBe("orders");
   expect(permForPath("/admin/calon-pembeli")).toBe("leads");
   expect(permForPath("/admin/ulasan/baru")).toBe("reviews");

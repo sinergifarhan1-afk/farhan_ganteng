@@ -51,6 +51,10 @@ export async function getRoutine(db: Db, id: number) {
 }
 
 export const listRoutines = (db: Db) =>
+  db.query<{ id: number; name: string; steps: number }>("select r.id, r.name, (select count(*)::int from routine_steps s where s.routine_id = r.id) steps from routines r where r.store_id = $1 order by position, id", [here()]);
+
+/** Seperti listRoutines, ditambah deskripsi dan isi langkahnya (daftar di desain admin baru). */
+export const listRoutinesWithSteps = (db: Db) =>
   db.query<{ id: number; name: string; desc: string | null; steps: number; step_list: { step: string; product: string; time: string }[] }>(
     `select r.id, r.name, r."desc",
        (select count(*)::int from routine_steps s where s.routine_id = r.id) steps,

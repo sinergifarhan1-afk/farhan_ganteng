@@ -27,27 +27,27 @@ export function ChatPanel() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <section className="card">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2 mb-0">Komentar Live</h2><span className="text-[13px] text-zinc-500 tabular-nums">{viewers} penonton di website</span></div>
-      <form className="mb-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { call({ op: "reply", text }); setText(""); } }}>
+    <section className="card mb-6 max-w-3xl">
+      <h2 className="mb-3 font-semibold">Komentar Live <span className="text-sm font-normal text-zinc-500">· {viewers} penonton di website</span></h2>
+      <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { call({ op: "reply", text }); setText(""); } }}>
         <label className="sr-only" htmlFor="host-reply">Balas sebagai Host</label>
-        <input id="host-reply" className="inp min-w-0 flex-[1_1_220px]" maxLength={200} placeholder="Balas sebagai Host" value={text} onChange={(e) => setText(e.target.value)} />
+        <input id="host-reply" className="inp" maxLength={200} placeholder="Balas sebagai Host…" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn">Kirim</button>
         <button type="button" className="btn-2" onClick={() => { if (confirm("Kosongkan semua komentar live?")) call({ op: "clear" }); }}>Kosongkan</button>
       </form>
       {err && <p role="alert" className="mb-2 text-sm text-red-700">{err}</p>}
-      <ul className="max-h-[420px] overflow-auto border-t border-zinc-200">
+      <ul className="max-h-[420px] overflow-auto border-t border-zinc-100">
         {msgs.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 border-b border-zinc-200 py-2 text-sm">
-            <span className="w-10 shrink-0 text-xs text-zinc-500 tabular-nums">{m.time}</span>
-            <span className="min-w-0 flex-1 break-words"><strong className={m.host ? "text-brand" : ""}>{m.name}</strong> {m.text}</span>
-            {!m.host && <button type="button" className="btn-danger btn-sm" aria-label={`Blokir ${m.name}`} onClick={() => { if (confirm("Blokir orang ini dari komentar live?")) call({ op: "block", id: m.id }); }}>Blokir</button>}
-            <button type="button" className="btn-2 btn-sm" aria-label={`Hapus komentar ${m.name}`} onClick={() => call({ op: "delete", id: m.id })}>Hapus</button>
+          <li key={m.id} className="flex items-start gap-2 border-b border-zinc-50 py-2 text-sm">
+            <span className="w-10 shrink-0 text-xs text-zinc-500">{m.time}</span>
+            <span className="flex-1"><strong className={m.host ? "text-brand" : ""}>{m.name}</strong> {m.text}</span>
+            {!m.host && <button type="button" className="text-xs text-red-700 underline" onClick={() => { if (confirm("Blokir orang ini dari komentar live?")) call({ op: "block", id: m.id }); }}>Blokir</button>}
+            <button type="button" className="text-xs text-zinc-600 underline" onClick={() => call({ op: "delete", id: m.id })}>Hapus</button>
           </li>
         ))}
-        {!msgs.length && <li className="py-3 text-sm text-zinc-500">Belum ada komentar. Komentar penonton muncul di sini saat siaran berjalan.</li>}
+        {!msgs.length && <li className="py-3 text-sm text-zinc-500">Belum ada komentar.</li>}
       </ul>
-      <p className="hint">Diperbarui otomatis tiap 4 detik. <strong>Blokir</strong> menghapus semua komentar orang itu dan mencegahnya berkomentar lagi.</p>
+      <p className="mt-2 text-xs text-zinc-500">Diperbarui otomatis tiap 4 detik. <strong>Blokir</strong> menghapus semua komentar orang itu dan mencegahnya berkomentar lagi.</p>
     </section>
   );
 }
@@ -70,31 +70,31 @@ export function LiveFlashCard({ flash }: { flash: LiveFlashInfo | null }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   if (!flash) {
-    return <section className="card text-[13px] text-zinc-600"><h2 className="h2 mb-1 text-zinc-900">Flash Sale Live</h2>Pin produk dulu (klik <strong>Tampilkan</strong> di tabel Produk Live). Flash sale berlaku untuk produk yang sedang di-pin.</section>;
+    return <section className="card mb-6 max-w-3xl text-sm text-zinc-600"><h2 className="mb-1 font-semibold text-zinc-900">Flash Sale Live</h2>Pin produk dulu (klik <strong>Tampilkan</strong> di tabel di bawah). Flash sale berlaku untuk produk yang sedang di-pin.</section>;
   }
   const on = flash.flash_price > 0 && !!flash.flash_end && new Date(flash.flash_end).getTime() > now;
   return (
-    <section className="card">
-      <h2 className="h2 mb-1">Flash Sale Live</h2>
-      <p className="mb-4 max-w-[80ch] text-[13px] text-zinc-600">Untuk produk yang sedang di-pin: <strong>{flash.name}</strong> (harga normal {rupiah(flash.price)}). Harga flash sale dan hitung mundurnya tampil di kartu produk kiri atas dan di keranjang Live, serta berlaku saat checkout sampai waktu habis.</p>
+    <section className="card mb-6 max-w-3xl">
+      <h2 className="mb-1 font-semibold">Flash Sale Live</h2>
+      <p className="mb-3 text-sm text-zinc-600">Untuk produk yang sedang di-pin: <strong>{flash.name}</strong> (harga normal {rupiah(flash.price)}). Harga flash sale dan hitung mundurnya tampil di kartu produk kiri atas dan di keranjang Live, serta berlaku saat checkout sampai waktu habis.</p>
       {on && (
-        <p className="mb-3 rounded-[10px] bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+        <p className="mb-3 rounded-lg bg-orange-50 p-2 text-sm text-orange-800">
           Sedang berjalan: <strong>{rupiah(flash.flash_price)}</strong>, sisa <strong className="tabular-nums">{leftText(flash.flash_end, now)}</strong>
         </p>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <label><span className="lbl">Harga flash sale (Rp)</span>
+        <label className="text-sm"><span className="lbl">Harga flash sale (Rp)</span>
           <input type="number" min={1} className="inp w-40" value={price} onChange={(e) => setPrice(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))} /></label>
-        <fieldset className="min-w-0"><legend className="lbl">Durasi</legend>
-          <div className="flex flex-wrap gap-2"><div className="seg">{DURATIONS.map((m) => (
-            <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m < 60 ? `${m} mnt` : `${m / 60} jam`}</button>
-          ))}</div>
+        <fieldset className="text-sm"><legend className="lbl">Durasi</legend>
+          <div className="flex gap-1">{DURATIONS.map((m) => (
+            <button key={m} type="button" aria-pressed={minutes === m} className={minutes === m ? "btn px-3 py-1.5" : "btn-2 px-3 py-1.5"} onClick={() => setMinutes(m)}>{m < 60 ? `${m} mnt` : `${m / 60} jam`}</button>
+          ))}
             <input type="number" min={1} max={10080} aria-label="Durasi lain (menit)" className="inp w-24" value={minutes} onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 1))} />
           </div></fieldset>
-        <button type="button" className="btn" disabled={act.pending || !price} onClick={() => act.exec(() => liveFlashAction(Number(price), minutes), () => router.refresh())}>{on ? "Perbarui" : "Mulai flash sale"}</button>
+        <button type="button" className="btn" disabled={act.pending || !price} onClick={() => act.exec(() => liveFlashAction(Number(price), minutes), () => router.refresh())}>{on ? "Perbarui" : "Mulai Flash Sale"}</button>
         {on && <button type="button" className="btn-2" disabled={act.pending} onClick={() => act.exec(() => liveFlashAction(0, 0), () => { setPrice(""); router.refresh(); })}>Hentikan</button>}
       </div>
-      <div className="mt-3"><Notice msg={act.msg} /></div>
+      <div className="mt-2"><Notice msg={act.msg} /></div>
     </section>
   );
 }
@@ -112,55 +112,48 @@ export function LiveSession({ products, pin: pin0, chatOn, flash }: { products: 
   const set = (id: number, patch: Partial<P>) => setRows((x) => x.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   return (
-    <>
-      <section className="space-y-3" aria-labelledby="produk-live">
-        <h2 id="produk-live" className="h2 mb-0">Produk Live</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <input type="search" className="inp md:max-w-xs" placeholder="Cari nama produk" aria-label="Cari produk" value={q} onChange={(e) => setQ(e.target.value)} />
-          <label className="flex min-h-10 items-center gap-2 text-[13px]"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Hanya yang dicentang ({rows.filter((r) => r.live).length})</label>
-        </div>
-        <div className="tblbox">
-          <table className="tbl stack">
-            <thead><tr><th>Produk</th><th>Di keranjang Live</th><th>Urutan</th><th className="text-right">Harga</th><th className="text-right">Stok</th><th>Tampil di layar</th></tr></thead>
-            <tbody>
-              <tr>
-                <td colSpan={5} className="text-zinc-500">Tidak ada produk yang ditampilkan</td>
-                <td data-l="Tampil di layar"><label className="flex items-center gap-2"><input type="radio" name="pin" checked={pin === 0} onChange={() => setPin(0)} /> Tidak ada</label></td>
-              </tr>
-              {shown.map((r) => (
-                <tr key={r.id} className={pin === r.id ? "bg-brand-soft" : undefined}>
-                  <td><div className="flex max-w-md items-center gap-3">{r.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={r.image} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />}<span className="line-clamp-2 font-semibold">{r.name}</span></div></td>
-                  <td data-l="Di keranjang Live"><input type="checkbox" aria-label={`Tampil di Live: ${r.name}`} checked={r.live} onChange={(e) => set(r.id, { live: e.target.checked })} /></td>
-                  <td data-l="Urutan"><input type="number" min={0} className="inp w-20" aria-label={`Urutan ${r.name}`} value={r.live_order || ""} onChange={(e) => set(r.id, { live_order: Math.max(0, Number(e.target.value) || 0) })} /></td>
-                  <td data-l="Harga" className="text-right whitespace-nowrap tabular-nums">{r.price ? rupiah(r.price) : "-"}</td>
-                  <td data-l="Stok" className="text-right tabular-nums">{r.stock === null ? "-" : r.stock === 0 ? <span className="font-semibold text-red-700">Habis</span> : r.stock}</td>
-                  <td data-l="Tampil di layar">
-                    <div className="flex items-center gap-3 whitespace-nowrap">
-                      <label className="flex items-center gap-2"><input type="radio" name="pin" aria-label={`Pin ${r.name}`} checked={pin === r.id} onChange={() => setPin(r.id)} /> Pin</label>
-                      {savedLive.has(r.id)
-                        ? <button type="button" className="btn-2 btn-sm" aria-label={`Tampilkan ${r.name}`} disabled={pinA.pending}
-                            onClick={() => pinA.exec(() => pinLiveAction(r.id), () => { setPin(r.id); router.refresh(); })}>Tampilkan</button>
-                        : <span className="text-xs text-zinc-500">Centang dan simpan dulu</span>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {!shown.length && <tr><td colSpan={6} className="empty">{rows.length ? "Tidak ada produk yang cocok. Ubah kata pencarian atau matikan saringan." : "Belum ada produk yang tampil di toko. Tambahkan lewat menu Produk."}</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <LiveFlashCard key={`${flash?.id ?? 0}-${flash?.flash_end ?? ""}`} flash={flash} />
+    <div>
       {chatOn ? <ChatPanel /> : (
-        <p className="card text-[13px] text-zinc-600">Komentar website belum aktif. Aktifkan di <strong>Pengaturan Toko</strong>, bagian <strong>Live &amp; Membership</strong>, pilihan <strong>Komentar di layar live</strong>.</p>
+        <p className="card mb-6 max-w-3xl text-sm text-zinc-600">Komentar website belum aktif. Aktifkan di <strong>Pengaturan Toko → Live & Membership → Komentar di layar live</strong>.</p>
       )}
-      <div className="savebar">
+      <LiveFlashCard key={`${flash?.id ?? 0}-${flash?.flash_end ?? ""}`} flash={flash} />
+      <h2 className="mb-2 text-lg font-semibold">Produk Live</h2>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <input className="inp max-w-xs" placeholder="Cari produk…" aria-label="Cari produk" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Hanya yang dicentang ({rows.filter((r) => r.live).length})</label>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-zinc-50 text-left text-zinc-600">
+            <tr><th className="p-3">Live</th><th className="p-3">Urutan</th><th className="p-3">Produk</th><th className="p-3">Harga</th><th className="p-3">Stok</th><th className="p-3">Sedang ditampilkan</th></tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-zinc-100"><td /><td /><td className="p-3 italic text-zinc-500">Tidak ada produk yang ditampilkan</td><td /><td />
+              <td className="p-3"><label className="flex items-center gap-1"><input type="radio" name="pin" checked={pin === 0} onChange={() => setPin(0)} /> Tidak ada</label></td></tr>
+            {shown.map((r) => (
+              <tr key={r.id} className="border-t border-zinc-100">
+                <td className="p-3"><input type="checkbox" aria-label={`Tampil di Live: ${r.name}`} checked={r.live} onChange={(e) => set(r.id, { live: e.target.checked })} /></td>
+                <td className="p-3"><input type="number" min={0} className="inp w-20" aria-label={`Urutan ${r.name}`} value={r.live_order || ""} onChange={(e) => set(r.id, { live_order: Math.max(0, Number(e.target.value) || 0) })} /></td>
+                <td className="p-3"><div className="flex items-center gap-2">{r.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={r.image} alt="" className="h-9 w-9 rounded object-cover" />}{r.name}</div></td>
+                <td className="p-3 whitespace-nowrap">{r.price ? rupiah(r.price) : "–"}</td>
+                <td className="p-3">{r.stock === null ? "–" : r.stock}</td>
+                <td className="p-3 whitespace-nowrap">
+                  <label className="mr-2 inline-flex items-center gap-1"><input type="radio" name="pin" checked={pin === r.id} onChange={() => setPin(r.id)} /> Pin</label>
+                  <button type="button" className="btn-2 px-2 py-1 text-xs" disabled={!savedLive.has(r.id) || pinA.pending} title={savedLive.has(r.id) ? "" : "Centang Live dan simpan dulu"}
+                    onClick={() => pinA.exec(() => pinLiveAction(r.id), () => { setPin(r.id); router.refresh(); })}>Tampilkan</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-4 flex items-center gap-3">
         <button type="button" className="btn" disabled={save.pending}
           onClick={() => save.exec(() => saveLiveSessionAction(rows.map((r) => ({ id: r.id, on: r.live, order: r.live_order })), pin), () => router.refresh())}>
-          {save.pending ? "Menyimpan…" : "Simpan sesi live"}
+          {save.pending ? "Menyimpan…" : "Simpan Sesi Live"}
         </button>
         <div className="flex-1"><Notice msg={save.msg ?? pinA.msg} /></div>
       </div>
-    </>
+    </div>
   );
 }

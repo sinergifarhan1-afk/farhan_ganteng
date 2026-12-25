@@ -23,16 +23,16 @@ export function FollowupButton({ orderId, sent, small }: { orderId: number; sent
       router.refresh();
     });
   };
-  const cls = small ? "btn-sm" : "";
+  const cls = small ? "px-3 py-1.5 text-xs" : "px-3 py-2 text-sm";
   return (
     <div>
       <button type="button" className={`${sent ? "btn-2" : "btn"} ${cls}`} disabled={act.pending} onClick={go}>
         {act.pending ? "Menyiapkan…" : sent ? "Kirim ulang WhatsApp" : "Kirim WhatsApp"}
       </button>
       {link && (
-        <div className="mt-2 flex flex-wrap gap-3 text-xs">
+        <div className="mt-1 flex flex-wrap gap-2 text-xs">
           <a className="text-brand underline" href={link} target="_blank" rel="noopener">Buka WhatsApp lagi</a>
-          <button type="button" className="text-brand underline" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? "Pesan disalin" : "Salin pesan"}</button>
+          <button type="button" className="text-zinc-600 underline" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? "Pesan disalin" : "Salin pesan"}</button>
         </div>
       )}
       <Notice msg={act.msg} />
@@ -44,9 +44,9 @@ export function MarkFollowup({ orderId, sent }: { orderId: number; sent: boolean
   const router = useRouter();
   const act = useAction();
   return (
-    <button type="button" className="btn-2 btn-sm" disabled={act.pending}
+    <button type="button" className="text-xs text-zinc-500 underline hover:text-zinc-800" disabled={act.pending}
       onClick={() => act.exec(() => markFollowupAction(orderId, !sent), () => router.refresh())}>
-      {sent ? "Tandai belum dihubungi" : "Tandai sudah dihubungi"}
+      {sent ? "Tandai belum" : "Tandai sudah dihubungi"}
     </button>
   );
 }

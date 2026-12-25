@@ -1,14 +1,16 @@
 import { connection } from "next/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/server";
 import { getProductForEdit } from "@/lib/admin/products";
 import { listCategories } from "@/lib/admin/categories";
 import { toJakartaInput } from "@/lib/time";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
+import NewPage from "@/components/admin-new/pages/produk-detail";
+import { currentStore } from "@/lib/store/site";
 
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  if (currentStore().newAdmin) return <NewPage params={params} />;
   await connection(); // data admin selalu dibaca saat request
   const { id } = await params;
   const cats = (await listCategories(db())).map((c) => ({ id: Number(c.id), name: c.name }));
@@ -27,9 +29,9 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     };
   }
   return (
-    <>
-      <div><Link href="/admin/produk" className="back"><span aria-hidden="true">←</span>Semua produk</Link><h1 className="h1 mt-1">{id === "baru" ? "Tambah produk" : `Ubah ${initial.name}`}</h1><p className="sub">Perubahan baru tampil di toko setelah disimpan.</p></div>
+    <div>
+      <h1 className="h1">{id === "baru" ? "Tambah produk" : "Ubah produk"}</h1>
       <ProductForm initial={initial} categories={cats} />
-    </>
+    </div>
   );
 }

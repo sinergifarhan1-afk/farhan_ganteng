@@ -1,14 +1,11 @@
-import { MenuList } from "@/components/admin/nav";
-import { requireAdmin } from "@/lib/admin/session";
-import { ROLE_LABEL } from "@/lib/admin/roles";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import NewPage from "@/components/admin-new/pages/menu";
 import { currentStore } from "@/lib/store/site";
 
+/** Halaman "Lainnya" di menu bawah HP; hanya ada di desain admin baru. */
 export default async function MenuPage() {
-  const { email, role } = await requireAdmin();
-  return (
-    <>
-      <div><h1 className="h1">Semua menu</h1><p className="sub">Masuk sebagai {email} ({ROLE_LABEL[role]}).</p></div>
-      <MenuList role={role} popups={!!currentStore().popups} />
-    </>
-  );
+  await connection();
+  if (!currentStore().newAdmin) notFound();
+  return <NewPage />;
 }

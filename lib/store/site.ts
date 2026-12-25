@@ -27,6 +27,8 @@ export interface StoreDef {
   flexibleSearch?: boolean;
   /** Tombol unduh bukti bayar (PNG) di detail order. */
   paymentProof?: boolean;
+  /** Desain admin dan login baru (components/admin-new). Tanpa tanda ini admin memakai tampilan lama (components/admin). */
+  newAdmin?: boolean;
 }
 
 export type StoreTheme = "marketplace" | "appleseed" | "space";
@@ -43,7 +45,7 @@ export const STORES: Record<string, StoreDef> = {
   },
   ceritacantikku: {
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
-    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true,
+    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true, newAdmin: true,
   },
   mybeautyspace: {
     id: "mybeautyspace", label: "mybeautyspace.id", title: "My Beauty Space", description: "Toko resmi Reglow, Amura, dan Purela: 100% original, terdaftar BPOM.",
