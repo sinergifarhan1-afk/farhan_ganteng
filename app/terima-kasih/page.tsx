@@ -22,7 +22,7 @@ async function Thankyou() {
   const cfg = thankyouConfig({ settings: await getCheckoutSettings(conn), secrets: await loadCheckoutSecrets(conn) });
   // "Kamu Mungkin Juga Suka" di halaman Pembayaran Tertunda: dari payload toko yang sudah di-cache.
   let recos: ReturnType<typeof recommendProducts> = [];
-  try { recos = recommendProducts(JSON.parse((await cachedStore()).json)); } catch { /* tanpa rekomendasi */ }
+  try { recos = recommendProducts(JSON.parse((await cachedStore()).json), 10, currentStore().accurateCards); } catch { /* tanpa rekomendasi */ }
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: `window.RGCT_CONFIG=${safeJson({ ...cfg, recos })};` }} />

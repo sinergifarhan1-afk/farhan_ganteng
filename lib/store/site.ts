@@ -10,6 +10,8 @@ export const isBrand = (v: unknown): v is Brand => typeof v === "string" && v in
 
 export interface StoreDef {
   id: string;
+  /** Harga kartu memakai varian pertama yang masih ada stoknya, dan "Merek" di spesifikasi memakai brand produk. */
+  accurateCards?: boolean;
   /** Nama untuk admin (pemilih toko, daftar order). */
   label: string;
   /** Judul tab browser (halaman toko memakai nama toko dari Pengaturan Toko). */
@@ -42,6 +44,7 @@ export const STORES: Record<string, StoreDef> = {
     brands: ["reglow"], orderPrefix: "RGI", theme: "marketplace",
   },
   ceritacantikku: {
+    accurateCards: true,
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
     brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true,
   },
