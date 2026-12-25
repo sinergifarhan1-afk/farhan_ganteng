@@ -2,8 +2,11 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { db } from "@/lib/db/server";
 import { listRoutines } from "@/lib/admin/routines";
+import NewPage from "@/components/admin-new/pages/rutinitas";
+import { currentStore } from "@/lib/store/site";
 
 export default async function RoutinesPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection(); // data admin selalu dibaca saat request
   const rows = await listRoutines(db());
   return (

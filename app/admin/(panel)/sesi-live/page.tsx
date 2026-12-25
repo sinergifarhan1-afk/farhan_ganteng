@@ -7,8 +7,10 @@ import { media } from "@/lib/admin/media";
 import { currentLiveStatus, youtubeKey } from "@/lib/live/deps";
 import { LiveSession } from "@/components/admin/live-session";
 import { currentStore } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/sesi-live";
 
 export default async function LiveSessionPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection();
   await requireAdmin("live");
   const conn = db();

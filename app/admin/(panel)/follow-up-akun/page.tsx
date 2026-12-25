@@ -7,8 +7,10 @@ import { rupiah, wibLabel } from "@/lib/checkout/service";
 import { StatusPill } from "@/components/admin/order-actions";
 import { FollowupButton, MarkFollowup } from "@/components/admin/followup";
 import { currentStore } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/follow-up-akun";
 
 export default async function FollowupPage({ searchParams }: { searchParams: Promise<{ tab?: string; toko?: string }> }) {
+  if (currentStore().newAdmin) return <NewPage searchParams={searchParams} />;
   await connection();
   await requireAdmin("orders");
   const sp = await searchParams;

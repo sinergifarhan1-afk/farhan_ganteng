@@ -8,8 +8,10 @@ import { tiktokPixelsForAdmin } from "@/lib/track/tiktok-pixels";
 import { currentStore } from "@/lib/store/site";
 import { CheckoutSettingsForm } from "@/components/admin/checkout-settings-form";
 import { activeChannelsInfo } from "@/lib/checkout/active-methods";
+import NewPage from "@/components/admin-new/pages/pengaturan-checkout";
 
 export default async function CheckoutSettingsPage() {
+  if (currentStore().newAdmin) return <NewPage />;
   await connection();
   await requireAdmin("checkout"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const conn = db();

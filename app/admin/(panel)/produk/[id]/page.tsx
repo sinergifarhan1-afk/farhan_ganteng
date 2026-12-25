@@ -5,9 +5,12 @@ import { getProductForEdit } from "@/lib/admin/products";
 import { listCategories } from "@/lib/admin/categories";
 import { toJakartaInput } from "@/lib/time";
 import { ProductForm, type ProductFormValue } from "@/components/admin/product-form";
+import NewPage from "@/components/admin-new/pages/produk-detail";
+import { currentStore } from "@/lib/store/site";
 
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  if (currentStore().newAdmin) return <NewPage params={params} />;
   await connection(); // data admin selalu dibaca saat request
   const { id } = await params;
   const cats = (await listCategories(db())).map((c) => ({ id: Number(c.id), name: c.name }));

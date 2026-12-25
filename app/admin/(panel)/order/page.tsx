@@ -13,6 +13,7 @@ import { AdCell } from "@/components/admin/ad-cell";
 import { OrderInsightsPanel } from "@/components/admin/order-insights-panel";
 import { Avatar, Pic, shortDate, Thumbs } from "@/components/admin/mate";
 import { currentStore } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/order";
 
 const TABS: [string, string][] = [["", "Semua"], ["paid", "Lunas"], ["cod", "COD"], ["pending", "Menunggu"], ["failed", "Gagal/Expired"]];
 const PER_PAGE = 30;
@@ -96,6 +97,7 @@ function Source({ utm, names }: { utm: Record<string, string> | null; names: Map
 }
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; toko?: string; r?: string }> }) {
+  if (currentStore().newAdmin) return <NewPage searchParams={searchParams} />;
   await connection();
   await requireAdmin("orders"); // data pembeli: cek admin di halaman juga, bukan hanya di layout
   const sp = await searchParams;

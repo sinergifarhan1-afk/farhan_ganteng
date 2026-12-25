@@ -5,10 +5,13 @@ import { listProducts } from "@/lib/admin/products";
 import { listCategories } from "@/lib/admin/categories";
 import { media } from "@/lib/admin/media";
 import { BRANDS, BRAND_IDS, isBrand } from "@/lib/store/site";
+import NewPage from "@/components/admin-new/pages/produk";
+import { currentStore } from "@/lib/store/site";
 
 const rupiah = (n: number) => "Rp" + Number(n).toLocaleString("id-ID");
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; kategori?: string; brand?: string }> }) {
+  if (currentStore().newAdmin) return <NewPage searchParams={searchParams} />;
   await connection(); // data admin selalu dibaca saat request
   const sp = await searchParams;
   const [rows, cats] = [await listProducts(db(), { q: sp.q, status: sp.status, brand: sp.brand, category: sp.kategori ? Number(sp.kategori) : undefined }), await listCategories(db())];

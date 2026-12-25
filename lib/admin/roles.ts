@@ -1,3 +1,5 @@
+import { currentStore } from "@/lib/store/site";
+
 /** Role admin toko dan hak aksesnya. Murni (tanpa DB/Next) agar bisa dipakai proxy, server, dan klien. */
 export const ROLES = ["superadmin", "supervisor", "cs"] as const;
 export type Role = (typeof ROLES)[number];
@@ -41,6 +43,7 @@ const PATHS: [string, Perm | "any"][] = [
 export function permForPath(pathname: string): Perm | "any" {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/admin") return "any";
+  if (path === "/admin/menu" && currentStore().newAdmin) return "any"; // halaman ini hanya ada di desain admin baru
   for (const [prefix, perm] of PATHS) if (path === prefix || path.startsWith(prefix + "/")) return perm;
   return "accounts";
 }

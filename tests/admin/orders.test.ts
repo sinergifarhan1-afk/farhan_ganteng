@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
-import { createOrder, getOrder } from "@/lib/checkout/orders";
+import { createOrder, getOrder, orderCounts } from "@/lib/checkout/orders";
 import { CHECKOUT_DEFAULTS } from "@/lib/checkout/config";
 import type { CheckoutDeps } from "@/lib/checkout/service";
 import { setShipping, syncMidtrans, shipLincah, trackLincah } from "@/lib/admin/orders";
@@ -69,5 +69,15 @@ describe("cek Midtrans dari admin", () => {
     const o = (await getOrder(db, id))!;
     expect(o.payment_status).toBe("pending");
     expect(o.log).toContain("PERINGATAN");
+  });
+});
+
+describe("orderCounts", () => {
+  it("jumlah per status bayar, dibatasi per toko", async () => {
+    const [{ store_id }] = await db.query<{ store_id: string }>("select store_id from orders where id = $1", [id]);
+    expect(await orderCounts(db, store_id)).toEqual({ "": 1, pending: 1 });
+    await db.query("update orders set payment_status = 'paid' where id = $1", [id]);
+    expect(await orderCounts(db)).toEqual({ "": 1, paid: 1 });
+    expect(await orderCounts(db, "toko-lain")).toEqual({ "": 0 });
   });
 });

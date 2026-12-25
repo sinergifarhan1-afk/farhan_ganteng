@@ -1,0 +1,3 @@
+/* Urutan penting: admin-new.css menimpa admin.css, dan hanya di dalam .adm. */
+@import "./admin.css";
+@import "./admin-new.css";

@@ -50,11 +50,19 @@ export interface FollowupRow {
 }
 
 /** Order 30 hari terakhir (kecuali gagal) yang belum / sudah dihubungi, terbaru dulu. */
-export async function followupList(db: Db, opt: { sent: boolean; store?: string; now?: Date; limit?: number }): Promise<FollowupRow[]> {
+export async function followupList(db: Db, opt: { sent: boolean; store?: string; search?: string; now?: Date; limit?: number }): Promise<FollowupRow[]> {
   await ensureColumn(db);
   await ensureCustomerTables(db);
   const now = opt.now ?? new Date();
   const since = new Date(now.getTime() - 30 * 86400000).toISOString();
+  const params: unknown[] = [since];
+  const bind = (v: unknown) => `$${params.push(v)}`;
+  const storeSql = opt.store ? `and coalesce(nullif(o.store_id, ''), 'reglow') = ${bind(opt.store)}` : "";
+  let searchSql = "";
+  if (opt.search) {
+    const p = bind(`%${opt.search.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
+    searchSql = `and (o.customer_name ilike ${p} or o.customer_phone ilike ${p} or o.order_code ilike ${p})`;
+  }
   const rows = await db.query<FollowupRow & { cust_phone: string | null; must_change: boolean | null }>(
     `select o.id, o.order_code, o.created_at, o.customer_name, o.customer_phone, o.total, o.payment_status,
             coalesce(nullif(o.store_id, ''), 'reglow') store_id, o.access_sent_at, c.phone cust_phone, c.must_change, c.last_login_at
@@ -65,12 +73,22 @@ export async function followupList(db: Db, opt: { sent: boolean; store?: string;
                            else regexp_replace(o.customer_phone, '\\D', '', 'g') end
       where o.created_at >= $1 and o.payment_status <> 'failed'
         and (o.access_sent_at is ${opt.sent ? "not null" : "null"})
-        ${opt.store ? "and coalesce(nullif(o.store_id, ''), 'reglow') = $2" : ""}
+        ${storeSql} ${searchSql}
       order by o.created_at desc, o.id desc limit ${Math.max(1, Math.min(300, opt.limit ?? 100))}`,
-    opt.store ? [since, opt.store] : [since],
+    params,
   );
   return rows.map(({ cust_phone, must_change, ...r }) => ({
     ...r, id: Number(r.id), total: Number(r.total), has_account: !!cust_phone, has_password: !!cust_phone && must_change === false,
   }));
 }
 
+/** Jumlah order 30 hari terakhir (kecuali gagal) yang belum / sudah dihubungi. */
+export async function followupCounts(db: Db, store: string, now = new Date()): Promise<{ open: number; sent: number }> {
+  await ensureColumn(db);
+  const [r] = await db.query<{ open: number; sent: number }>(
+    `select count(*) filter (where access_sent_at is null)::int open, count(*) filter (where access_sent_at is not null)::int sent
+       from orders where created_at >= $1 and payment_status <> 'failed' and coalesce(nullif(store_id, ''), 'reglow') = $2`,
+    [new Date(now.getTime() - 30 * 86400000).toISOString(), store],
+  );
+  return { open: Number(r.open), sent: Number(r.sent) };
+}
