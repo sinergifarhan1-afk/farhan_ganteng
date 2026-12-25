@@ -5,6 +5,13 @@ const it1 = (sku: string, price: number, qty = 1) => ({ id: "x", name: "Produk",
 const total = (r: ReturnType<typeof scsItems>) => r.items.reduce((s, i) => s + i.qty * i.price, 0) - r.extraDiscount;
 
 describe("SKU website -> master SCS", () => {
+  it("nama item dipotong maksimal 200 huruf (batas SCS), juga nama bundling", () => {
+    const long = "Reglow Rice PDRN ".repeat(20);
+    const r = scsItems([it1("RG-PDRN", 333000), it1("RG-IW-20 RG-PG-20", 185000)].map((x) => ({ ...x, name: long })));
+    for (const i of r.items) expect(i.name.length).toBeLessThanOrEqual(200);
+    expect(r.items[1].name.endsWith("(bundling)")).toBe(true);
+  });
+
   it("kode singkat Shopee diganti SKU master SCS", () => {
     const r = scsItems([it1("AMBRT", 120000, 2)]);
     expect(r.items).toEqual([{ sku: "AM-BRT-20", name: "Produk", qty: 2, price: 120000 }]);
