@@ -7,7 +7,7 @@ import { isInternal, type EventName } from "@/lib/track/events";
 /** Skrip browser yang sama dengan yang dipakai toko, dijalankan dengan window tiruan. */
 interface Rule { id: number; version: string; priority: number; trigger: string; trigger_value: number; pages: string[]; device: string; visitor: string; cart: string; frequency: string; freq_days: number; stop_on_click: boolean; event: EventRule | null }
 interface Engine {
-  route(h: string, c: number): void; event(n: string, p: object, c: number, at?: number): void; setRules(r: Rule[]): void; has(r: Rule): boolean; cart(s: string[], at: number, co: number): void; active(c: number): void;
+  route(h: string, c: number): void; event(n: string, p: object, c: number, at?: number): void; setRules(r: Rule[]): void; again(r: Rule, c: number, now: number): Rule | null; has(r: Rule): boolean; cart(s: string[], at: number, co: number): void; active(c: number): void;
   scrolled(p: number): void; exit(): void; pick(c: number, now: number): Rule | null; valid(r: Rule): boolean; shown(r: Rule, now: number): void; clicked(r: Rule): void; closed(c: number): void;
 }
 interface Ctx { device: string; returning: boolean; session: { shown: number[]; viewed: string[]; events: [string, string, number][]; added?: boolean }; log: Record<string, { v: string; at: number; clicked: boolean }> }
@@ -26,6 +26,32 @@ test("jenis halaman; kuis dan scan tidak pernah diberi pop-up", () => {
   const e = make(rule());
   e.route("#/kuis", 0);
   expect(e.pick(99 * S, NOW)).toBeNull();
+});
+
+describe("aturan dibaca ulang tepat sebelum tampil", () => {
+  test("memakai aturan baru: jeda diperpanjang, halaman dibatasi, dihapus, isi diganti", () => {
+    const old = rule({ trigger_value: 13 });
+    const e = make(old);
+    e.route("#/", 0);
+    expect(e.pick(13 * S, NOW)?.id).toBe(1);
+    const after = (...r: Rule[]) => { e.setRules(r); return e.again(old, 13 * S, NOW); };
+    expect(after(old)).toEqual(old);
+    expect(after({ ...old, trigger_value: 600 })).toBeNull();
+    expect(after({ ...old, pages: ["cart"] })).toBeNull();
+    expect(after()).toBeNull();
+    expect(after({ ...old, version: "b" })?.version).toBe("b");
+  });
+
+  test("niat keluar tetap berlaku setelah dibaca ulang", () => {
+    ctx.device = "desktop";
+    const r = rule({ trigger: "exit" });
+    const e = make(r);
+    e.route("#/", 0); e.exit();
+    expect(e.pick(1, NOW)?.id).toBe(1);
+    expect(e.again(r, 2, NOW)?.id).toBe(1);
+    e.setRules([{ ...r, device: "phone" }]);
+    expect(e.again(r, 2, NOW)).toBeNull();
+  });
 });
 
 describe("pemicu", () => {

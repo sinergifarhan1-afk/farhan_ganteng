@@ -93,6 +93,10 @@ export async function ensurePushTables(db: Db): Promise<void> {
   const [r] = await db.query<{ ok: boolean }>(
     "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'store_popups' and column_name = 'event_product') and to_regclass('public.store_popup_settings') is not null and to_regclass('public.popup_stats') is not null and to_regclass('public.push_subscriptions') is not null and to_regclass('public.push_messages') is not null ok",
   );
-  if (!r?.ok) for (const s of ENSURE_STATEMENTS) await db.query(s);
+  // Satu transaksi dan satu kunci: server yang menyala bersamaan tidak bertabrakan, dan tabel tidak pernah tertinggal tanpa RLS.
+  if (!r?.ok) await db.tx(async (t) => {
+    await t.query("select pg_advisory_xact_lock(hashtext('ensurePushTables'))");
+    for (const s of ENSURE_STATEMENTS) await t.query(s);
+  });
   ensured = true;
 }
