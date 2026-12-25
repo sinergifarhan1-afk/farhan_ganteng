@@ -25,6 +25,7 @@ test("halaman admin dipetakan ke hak akses; halaman tak dikenal hanya superadmin
   expect(permForPath("/admin/sesi-live")).toBe("live");
   for (const p of ["/admin/produk/3", "/admin/kategori", "/admin/rutinitas", "/admin/impor"]) expect(permForPath(p)).toBe("catalog");
   expect(permForPath("/admin/pengaturan")).toBe("store");
+  expect(permForPath("/admin/popup")).toBe("store");
   expect(permForPath("/admin/pengaturan-checkout")).toBe("checkout");
   expect(permForPath("/admin/akun")).toBe("accounts");
   expect(permForPath("/admin/halaman-baru")).toBe("accounts");
@@ -43,6 +44,8 @@ test("gerbang proxy: login, diizinkan, atau dilarang", () => {
   expect(adminGate("/admin/order/5", null)).toBe("login");
   expect(adminGate("/admin/order/5", "cs")).toBe("allow");
   expect(adminGate("/admin/produk", "cs")).toBe("forbidden");
+  expect(adminGate("/admin/popup", "cs")).toBe("forbidden");
+  expect(adminGate("/admin/popup", "supervisor")).toBe("allow");
   expect(adminGate("/admin/pengaturan-checkout", "supervisor")).toBe("forbidden");
   expect(adminGate("/admin/akun", "supervisor")).toBe("forbidden");
   expect(adminGate("/admin/akun", "superadmin")).toBe("allow");

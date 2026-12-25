@@ -16,10 +16,11 @@ const text = (message: string, status: number) =>
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
   await requireAdmin("orders");
+  const site = currentStore();
+  if (!site.paymentProof) return text("Bukti bayar tidak tersedia di toko ini.", 404);
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return text("Order tidak ditemukan.", 404);
   const conn = db();
-  const site = currentStore();
   const order = await getOrder(conn, id);
   if (!order || String(order.store_id || DEFAULT_STORE_ID) !== site.id) return text("Order tidak ditemukan.", 404);
   if (order.payment_status === "cod") return text("Order COD tidak punya pembayaran Midtrans.", 409);

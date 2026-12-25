@@ -1,0 +1,179 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "vitest";
+import { TRIGGER_KEYS } from "@/lib/push/rules";
+
+/** Skrip browser yang sama dengan yang dipakai toko, dijalankan dengan window tiruan. */
+interface Rule { id: number; version: string; priority: number; trigger: string; trigger_value: number; pages: string[]; device: string; visitor: string; cart: string; frequency: string; freq_days: number; stop_on_click: boolean }
+interface Engine {
+  route(h: string, c: number): void; event(n: string, p: object, c: number): void; cart(s: string[], at: number, co: number): void; active(c: number): void;
+  scrolled(p: number): void; exit(): void; pick(c: number, now: number): Rule | null; valid(r: Rule): boolean; shown(r: Rule, now: number): void; clicked(r: Rule): void; closed(c: number): void;
+}
+interface Ctx { device: string; returning: boolean; session: { shown: number[]; viewed: string[]; added?: boolean }; log: Record<string, { v: string; at: number; clicked: boolean }> }
+const win = {} as { RGPopupRules: { create(r: Rule[], c: Ctx): Engine; pageOf(h: string): { page: string; slug: string } } };
+new Function("window", readFileSync("public/store/popup-rules.js", "utf8"))(win);
+
+const NOW = Date.parse("2026-12-25T10:00:00+07:00"), DAY = 86400e3, S = 1000;
+const rule = (x: Partial<Rule> = {}): Rule => ({ id: 1, version: "a", priority: 0, trigger: "delay", trigger_value: 0, pages: [], device: "all", visitor: "all", cart: "all", frequency: "session", freq_days: 1, stop_on_click: true, ...x });
+let ctx: Ctx;
+const make = (...r: Rule[]) => win.RGPopupRules.create(r, ctx);
+beforeEach(() => { ctx = { device: "phone", returning: false, session: { shown: [], viewed: [] }, log: {} }; });
+
+test("jenis halaman; kuis dan scan tidak pernah diberi pop-up", () => {
+  const p = (h: string) => win.RGPopupRules.pageOf(h).page;
+  expect([p(""), p("#/"), p("#/produk?sort=terlaris"), p("#/kategori/serum"), p("#/p/a-b"), p("#/keranjang"), p("#/cari/sabun%20muka"), p("#/kuis/hasil"), p("#/scan"), p("#/%")]).toEqual(["home", "home", "catalog", "catalog", "product", "cart", "search", "", "", "home"]);
+  const e = make(rule());
+  e.route("#/kuis", 0);
+  expect(e.pick(99 * S, NOW)).toBeNull();
+});
+
+describe("pemicu", () => {
+  test("setelah N detik", () => {
+    const e = make(rule({ trigger_value: 5 }));
+    e.route("#/", 0);
+    expect(e.pick(4999, NOW)).toBeNull();
+    expect(e.pick(5000, NOW)?.id).toBe(1);
+  });
+
+  test("halaman produk 30 detik; batal bila ditambah ke keranjang di detik 20; dihitung ulang per produk", () => {
+    const r = rule({ trigger: "product_idle", trigger_value: 30 });
+    const e = make(r);
+    e.route("#/", 0);
+    expect(e.pick(60 * S, NOW)).toBeNull();
+    e.route("#/p/serum", 60 * S);
+    expect(e.pick(89 * S, NOW)).toBeNull();
+    e.route("#/p/serum/ulasan", 85 * S);
+    expect(e.pick(90 * S, NOW)?.id).toBe(1);
+    expect(e.valid(r)).toBe(true);
+    e.route("#/p/toner", 100 * S);
+    e.event("AddToCart", { _slug: "toner" }, 120 * S);
+    expect(e.valid(r)).toBe(false);
+    expect(e.pick(131 * S, NOW)).toBeNull();
+    e.route("#/p/sabun", 140 * S);
+    expect(e.pick(170 * S, NOW)?.id).toBe(1);
+    e.cart(["sabun"], NOW, 0);
+    expect(e.pick(170 * S, NOW)).toBeNull();
+  });
+
+  test("gulir dihitung per halaman", () => {
+    const e = make(rule({ trigger: "scroll", trigger_value: 50 }));
+    e.route("#/", 0); e.scrolled(49);
+    expect(e.pick(1, NOW)).toBeNull();
+    e.scrolled(60); e.scrolled(10);
+    expect(e.pick(2, NOW)?.id).toBe(1);
+    e.route("#/produk", 3);
+    expect(e.pick(4, NOW)).toBeNull();
+  });
+
+  test("diam N detik batal saat ada gerakan", () => {
+    const e = make(rule({ trigger: "idle", trigger_value: 10 }));
+    e.route("#/", 0); e.active(8 * S);
+    expect(e.pick(12 * S, NOW)).toBeNull();
+    expect(e.pick(18 * S, NOW)?.id).toBe(1);
+  });
+
+  test("hendak keluar hanya desktop dan hanya saat itu juga", () => {
+    const r = rule({ trigger: "exit" });
+    let e = make(r);
+    e.route("#/", 0); e.exit();
+    expect(e.pick(1, NOW)).toBeNull();
+    ctx.device = "desktop"; e = make(r);
+    e.route("#/", 0);
+    expect(e.pick(1, NOW)).toBeNull();
+    e.exit();
+    expect(e.pick(2, NOW)?.id).toBe(1);
+    expect(e.pick(3, NOW)).toBeNull();
+  });
+
+  test("melihat N produk berbeda, batal setelah tambah ke keranjang", () => {
+    const e = make(rule({ trigger: "views", trigger_value: 2 }));
+    e.route("#/p/a", 0);
+    e.event("ViewContent", { _slug: "a" }, 0); e.event("ViewContent", { _slug: "a" }, 1);
+    expect(e.pick(2, NOW)).toBeNull();
+    e.event("ViewContent", { _slug: "b" }, 3);
+    expect(e.pick(4, NOW)?.id).toBe(1);
+    e.event("AddToCart", {}, 5);
+    expect(e.pick(6, NOW)).toBeNull();
+  });
+
+  test("tepat setelah tambah ke keranjang", () => {
+    const e = make(rule({ trigger: "added" }));
+    e.route("#/p/a", 0);
+    expect(e.pick(9 * S, NOW)).toBeNull();
+    e.event("AddToCart", {}, 10 * S);
+    expect(e.pick(12 * S, NOW)?.id).toBe(1);
+    expect(e.pick(40 * S, NOW)).toBeNull();
+  });
+
+  test("keranjang berisi tapi belum checkout; batal bila sudah ke checkout atau dikosongkan", () => {
+    const e = make(rule({ trigger: "cart", trigger_value: 10 }));
+    e.route("#/", 0);
+    e.cart(["a"], NOW - 9 * 60e3, 0);
+    expect(e.pick(0, NOW)).toBeNull();
+    e.cart(["a"], NOW - 10 * 60e3, NOW - 20 * 60e3);
+    expect(e.pick(0, NOW)?.id).toBe(1);
+    e.cart(["a"], NOW - 10 * 60e3, NOW - 60e3);
+    expect(e.pick(0, NOW)).toBeNull();
+    e.cart([], 0, 0);
+    expect(e.pick(0, NOW)).toBeNull();
+  });
+
+  test("pencarian tanpa hasil", () => {
+    const e = make(rule({ trigger: "search_empty" }));
+    e.route("#/cari/xyz", 0); e.event("Search", { search_string: "xyz", content_ids: [] }, 0);
+    expect(e.pick(1 * S, NOW)?.id).toBe(1);
+    e.route("#/cari/serum", 2 * S); e.event("Search", { search_string: "serum", content_ids: ["1"] }, 2 * S);
+    expect(e.pick(4 * S, NOW)).toBeNull();
+  });
+
+  test("setiap pilihan di admin dikenal penentu, dan pemicu asing tidak pernah tampil", () => {
+    const src = readFileSync("public/store/popup-rules.js", "utf8");
+    for (const k of TRIGGER_KEYS) expect(src).toContain(`case '${k}':`);
+    const e = make(rule({ trigger: "lain" }));
+    e.route("#/", 0);
+    expect(e.pick(1e9, NOW)).toBeNull();
+  });
+});
+
+test("syarat halaman, perangkat, pengunjung, dan keranjang", () => {
+  const ok = (x: Partial<Rule>, set: (e: Engine) => void = () => {}) => { const e = make(rule(x)); e.route("#/produk", 0); set(e); return !!e.pick(0, NOW); };
+  expect(ok({ pages: ["catalog", "home"] })).toBe(true);
+  expect(ok({ pages: ["product"] })).toBe(false);
+  expect(ok({ device: "phone" })).toBe(true);
+  expect(ok({ device: "desktop" })).toBe(false);
+  expect(ok({ visitor: "new" })).toBe(true);
+  expect(ok({ visitor: "returning" })).toBe(false);
+  ctx.returning = true;
+  expect(ok({ visitor: "new" })).toBe(false);
+  expect(ok({ visitor: "returning" })).toBe(true);
+  expect(ok({ cart: "empty" })).toBe(true);
+  expect(ok({ cart: "filled" })).toBe(false);
+  expect(ok({ cart: "filled" }, (e) => e.cart(["a"], NOW, 0))).toBe(true);
+  expect(ok({ cart: "empty" }, (e) => e.cart(["a"], NOW, 0))).toBe(false);
+});
+
+test("satu pop-up sekali waktu: prioritas terbesar dulu, lalu jeda", () => {
+  const a = rule({ id: 1 }), b = rule({ id: 2, priority: 9 });
+  const e = make(a, b);
+  e.route("#/", 0);
+  expect(e.pick(0, NOW)?.id).toBe(2);
+  e.shown(b, NOW); e.closed(1 * S);
+  expect(e.pick(20 * S, NOW)).toBeNull();
+  expect(e.pick(21 * S, NOW)?.id).toBe(1);
+});
+
+test("frekuensi: per kunjungan, tiap N hari, berhenti setelah diklik, ulang bila isi berubah", () => {
+  const can = (r: Rule, now: number) => { ctx.session = { shown: [], viewed: [] }; const e = make(r); e.route("#/", 0); return e.pick(0, now); };
+  const s = rule(), d = rule({ id: 2, frequency: "days", freq_days: 3 });
+  let e = make(s, d); e.route("#/", 0);
+  e.shown(s, NOW); e.shown(d, NOW);
+  expect(e.pick(0, NOW)).toBeNull();
+  e = make(s, d); e.route("#/", 0);
+  expect(e.pick(0, NOW + 9 * DAY)).toBeNull(); // muat ulang halaman di kunjungan yang sama
+  expect(can(s, NOW + 60e3)?.id).toBe(1);
+  expect(can(d, NOW + 3 * DAY - 1)).toBeNull();
+  expect(can(d, NOW + 3 * DAY)?.id).toBe(2);
+  e.clicked(s); e.clicked(d);
+  expect(can(s, NOW + 99 * DAY)).toBeNull();
+  expect(can({ ...s, stop_on_click: false }, NOW + 60e3)?.id).toBe(1);
+  expect(can({ ...s, version: "b" }, NOW + 60e3)?.id).toBe(1);
+});
