@@ -168,7 +168,7 @@ export async function proofImage(p: PaymentProof, store: ProofStore, headers: Re
             <img src={midtransSrc} width={182} height={30} />
           </div>
           <div style={{ display: "flex", marginTop: 22, fontSize: 20, lineHeight: "30px", color: MUTED }}>
-            {`Dokumen ini dibuat oleh ${store.domain} pada ${p.createdAt} dari data status transaksi Midtrans, dan bukan struk terbitan Midtrans.`}
+            {`Dokumen ini dibuat oleh ${store.domain} pada ${p.createdAt} dan bukan struk terbitan Midtrans. Nominal dan detail pembayaran diambil dari Midtrans; nama pembeli dan rincian pesanan dari data order toko.`}
           </div>
         </div>
       </div>

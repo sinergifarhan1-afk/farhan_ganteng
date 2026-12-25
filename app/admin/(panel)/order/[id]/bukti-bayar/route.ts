@@ -30,12 +30,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const proof = paymentProof(order, st, { now: new Date(), production });
     const settings = await getSettings(conn, site);
     const store = { name: plain(settings.store_name, 40) || site.title, domain: site.label, logo: await logoPng(String(settings.store_logo ?? "")) };
-    return await proofImage(proof, store, {
+    // Ditunggu sampai jadi: bila gambar gagal dibuat, admin mendapat pesan, bukan file PNG yang rusak.
+    const png = await (await proofImage(proof, store)).arrayBuffer();
+    return new Response(png, { headers: {
+      "content-type": "image/png",
       "content-disposition": `attachment; filename="bukti-bayar-${order.order_code}.png"`,
       "cache-control": "no-store",
-    });
+    } });
   } catch (e) {
     if (e instanceof ProofError || e instanceof MidtransError) return text(e.message, e.status);
-    throw e;
+    console.error("bukti bayar gagal dibuat:", e);
+    return text("Gambar bukti bayar gagal dibuat. Coba lagi.", 500);
   }
 }

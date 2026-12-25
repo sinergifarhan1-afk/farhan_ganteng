@@ -31,9 +31,14 @@ describe("bukti pembayaran", () => {
     ["sudah refund", { transaction_status: "refund" }, /tidak berstatus lunas/],
     ["capture yang masih ditinjau", { transaction_status: "capture", fraud_status: "challenge" }, /tidak berstatus lunas/],
     ["nominal beda", { gross_amount: "1000.00" }, /tidak sama/],
-    ["nominal kosong", { gross_amount: undefined }, /tidak sama/],
+    ["nominal kosong", { gross_amount: undefined }, /tidak mengirim nominal/],
+    ["nominal beda pecahan", { gross_amount: "182200.40" }, /tidak sama/],
+    ["tanpa ID transaksi", { transaction_id: undefined }, /tidak mengirim ID/],
+    ["tanpa kode order", { order_id: undefined }, /bukan milik/],
+    ["chargeback", { transaction_status: "chargeback" }, /tidak berstatus lunas/],
+    ["kunci ditolak", { transaction_status: undefined, status_code: "401", status_message: "Unknown Merchant" }, /kode 401: Unknown Merchant/],
     ["order lain", { order_id: "RGI-1" }, /bukan milik/],
-    ["tidak ada di Midtrans", { transaction_status: undefined }, /tidak ditemukan/],
+    ["tidak ada di Midtrans", { transaction_status: undefined, status_code: "404" }, /tidak ditemukan/],
   ])("menolak: %s", (_n, over, msg) => {
     expect(() => paymentProof(order, { ...st, ...over }, o)).toThrow(msg);
   });

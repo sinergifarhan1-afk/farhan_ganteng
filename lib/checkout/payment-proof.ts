@@ -46,10 +46,16 @@ function method(st: Record<string, unknown>): string {
 }
 
 export function paymentProof(order: OrderRow, st: Record<string, unknown>, o: { now: Date; production: boolean }): PaymentProof {
-  if (!st.transaction_status) throw new ProofError("Transaksi order ini tidak ditemukan di Midtrans.", 404);
-  if (st.order_id !== undefined && String(st.order_id) !== order.order_code) throw new ProofError("Data Midtrans bukan milik order ini.");
+  if (!st.transaction_status) {
+    // Midtrans membalas 404 di status_code bila transaksi tidak ada; selain itu (mis. 401) masalahnya kunci atau layanan.
+    if (String(st.status_code ?? "") === "404") throw new ProofError("Transaksi order ini tidak ditemukan di Midtrans.", 404);
+    throw new ProofError(`Midtrans tidak memberi data transaksi (kode ${plain(st.status_code, 10) || "-"}: ${plain(st.status_message, 120) || "tanpa keterangan"}).`, 502);
+  }
+  if (String(st.order_id ?? "") !== order.order_code) throw new ProofError("Data Midtrans bukan milik order ini.");
   if (mapStatus(st) !== "paid") throw new ProofError(`Order ini tidak berstatus lunas di Midtrans (status: ${plain(st.transaction_status, 40)}).`);
-  const gross = Math.round(Number(st.gross_amount));
+  if (!plain(st.transaction_id)) throw new ProofError("Midtrans tidak mengirim ID transaksi. Coba lagi, atau cek dashboard Midtrans.", 502);
+  const gross = Number(st.gross_amount ?? NaN);
+  if (!Number.isFinite(gross)) throw new ProofError("Midtrans tidak mengirim nominal transaksi. Coba lagi, atau cek dashboard Midtrans.", 502);
   if (gross !== order.total) throw new ProofError(`Nominal di Midtrans (${rupiah(gross)}) tidak sama dengan total order (${rupiah(order.total)}). Cek dashboard Midtrans.`);
 
   const va = Array.isArray(st.va_numbers) ? (st.va_numbers as { va_number?: unknown }[])[0]?.va_number : undefined;
@@ -70,12 +76,12 @@ export function paymentProof(order: OrderRow, st: Record<string, unknown>, o: { 
     name: plain(it.name), qty: String(Number(it.qty)), price: rupiah(Number(it.price)), subtotal: rupiah(Number(it.price) * Number(it.qty)),
   }));
   const extras: [string, string][] = [];
-  extras.push([plain(`Ongkir ${order.courier_label ?? ""}`), rupiah(order.shipping_cost)]);
+  extras.push([plain(`Ongkir ${order.courier_label ?? ""}`, 40), rupiah(order.shipping_cost)]);
   if (order.voucher_product) extras.push(["Voucher Produk", minus(order.voucher_product)]);
   if (order.voucher_shipping) extras.push(["Voucher Ongkir", minus(order.voucher_shipping)]);
   if (order.service_fee) extras.push(["Biaya Layanan", rupiah(order.service_fee)]);
   if (order.other_fee) extras.push(["Biaya Lainnya", rupiah(order.other_fee)]);
   if (order.points_used) extras.push(["Tukar Poin", minus(order.points_used)]);
 
-  return { code: order.order_code, total: rupiah(order.total), sandbox: !o.production, payment, items, extras, createdAt: `${wibLabel(o.now)} WIB` };
+  return { code: order.order_code, total: rupiah(gross), sandbox: !o.production, payment, items, extras, createdAt: `${wibLabel(o.now)} WIB` };
 }
