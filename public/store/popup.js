@@ -249,7 +249,10 @@
       var r = eng.pick(c, Date.now());
       if (!r) return;
       if (Date.now() - checked < 10e3) present(r);
-      else recheck(function () { if (!open && !document.hidden && !covered() && eng.has(r) && eng.valid(r)) present(r); });
+      else recheck(function () {
+        var fresh = !open && !document.hidden && !covered() && eng.again(r, time(), Date.now());
+        if (fresh) present(fresh);
+      });
     }
     save();
     route();
@@ -270,7 +273,10 @@
   }
 
   function load() {
-    return fetch('/api/push/popup', { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    var opt = { credentials: 'omit', cache: 'no-store' };
+    // Server yang tidak menjawab tidak boleh menahan pop-up selamanya.
+    if (window.AbortSignal && AbortSignal.timeout) opt.signal = AbortSignal.timeout(8000);
+    return fetch('/api/push/popup', opt).then(function (r) { return r.json(); }).then(function (d) {
       if (!d || !Array.isArray(d.popups)) throw new Error('popup');
       return d;
     });

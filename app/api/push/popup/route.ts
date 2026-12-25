@@ -14,9 +14,9 @@ export async function GET() {
     const list = publicPopups(popups, Date.now());
     return Response.json({ popups: list, key: list.some((p) => p.ask_push) ? key : "" }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    // Tabel belum bisa dibuat atau database bermasalah: toko tetap jalan tanpa pop-up.
+    // Toko tetap jalan tanpa pop-up. Bukan daftar kosong: popup.js mengartikannya "semua dimatikan" dan berhenti mencoba.
     console.error("popup gagal dibaca:", e);
-    return Response.json({ popups: [], key: "" }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ success: false }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 
