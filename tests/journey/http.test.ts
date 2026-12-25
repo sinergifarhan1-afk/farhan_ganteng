@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createTestDb } from "../db/harness";
@@ -66,4 +67,8 @@ it("order berhasil ditandai; order gagal dan database rusak tidak mengubah jawab
   vi.spyOn(console, "error").mockImplementation(() => {});
   const down = await linkAfterOrder(req({ cookie: VID }), ok(), () => { throw new Error("db mati"); }, later);
   await Promise.all(jobs); expect(down.status).toBe(200);
+});
+
+it("JSON dikirim ke database lewat ::text::jsonb (postgres.js membungkus dobel parameter ::jsonb)", () => {
+  for (const f of ["engine", "store", "contacts"]) expect(readFileSync(`lib/journey/${f}.ts`, "utf8")).not.toMatch(/\$\d+::jsonb/);
 });

@@ -25,14 +25,14 @@ export async function listJourneys(db: Db, store: string, id?: number): Promise<
 }
 
 export async function createJourney(db: Db, store: string, name: string, draft: Draft = UNPAID_TEMPLATE): Promise<number> {
-  const [r] = await db.query<{ id: number }>("insert into journeys (store_id, name, draft, settings) values ($1, $2, $3::jsonb, $4::jsonb) returning id",
+  const [r] = await db.query<{ id: number }>("insert into journeys (store_id, name, draft, settings) values ($1, $2, $3::text::jsonb, $4::text::jsonb) returning id",
     [store, nameSchema.parse(name), JSON.stringify(draftSchema.parse(draft)), JSON.stringify(settingsSchema.parse({}))]);
   return Number(r.id);
 }
 
 export async function saveDraft(db: Db, store: string, id: number, input: { name: string; draft: unknown; settings: unknown }): Promise<Problem[]> {
   const draft = draftSchema.parse(input.draft);
-  const rows = await db.query("update journeys set name = $3, draft = $4::jsonb, settings = $5::jsonb, updated_at = now() where store_id = $1 and id = $2 returning id",
+  const rows = await db.query("update journeys set name = $3, draft = $4::text::jsonb, settings = $5::text::jsonb, updated_at = now() where store_id = $1 and id = $2 returning id",
     [store, id, nameSchema.parse(input.name), JSON.stringify(draft), JSON.stringify(settingsSchema.parse(input.settings))]);
   if (!rows.length) throw gone();
   return validate(draft).problems;
@@ -47,10 +47,10 @@ export async function publish(db: Db, store: string, id: number, by: string): Pr
     if (problems.length) throw new Error(`Belum bisa ditayangkan: ${problems[0].message}.`);
     const [v] = await t.query<{ version: number }>(
       `insert into journey_versions (journey_id, version, graph, settings, published_by)
-       select $1, coalesce(max(version), 0) + 1, $2::jsonb, $3::jsonb, $4 from journey_versions where journey_id = $1 returning version`,
+       select $1, coalesce(max(version), 0) + 1, $2::text::jsonb, $3::text::jsonb, $4 from journey_versions where journey_id = $1 returning version`,
       [id, JSON.stringify(graph), JSON.stringify(j.settings), by]);
     // Pintu masuk dibuka mulai sekarang: order sebelum ini tidak ikut masuk.
-    await t.query("update journeys set draft = $3::jsonb, live_version = $4, open_since = case when entry_open then open_since else now() end, entry_open = true, updated_at = now() where store_id = $1 and id = $2",
+    await t.query("update journeys set draft = $3::text::jsonb, live_version = $4, open_since = case when entry_open then open_since else now() end, entry_open = true, updated_at = now() where store_id = $1 and id = $2",
       [store, id, JSON.stringify(graph), v.version]);
     return v.version;
   });

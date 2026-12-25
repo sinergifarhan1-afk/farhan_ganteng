@@ -180,7 +180,7 @@ async function send(d: TickDeps, s: Settings, run: Run, o: Order, node: Send, no
   const noHook = node.type === "webhook" && !s.webhook_url;
   const [m] = await d.db.query<{ id: number }>(
     `insert into journey_messages (store_id, run_id, node_id, channel, status, phone, payload, detail, created_at, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $9) on conflict (run_id, node_id) do nothing returning id`,
+     values ($1, $2, $3, $4, $5, $6, $7::text::jsonb, $8, $9, $9) on conflict (run_id, node_id) do nothing returning id`,
     [d.store, run.id, node.id, node.type, capped || noHook ? "skipped" : node.type === "webhook" ? "sending" : "pending", run.phone, JSON.stringify(payload),
       capped ? "Batas pesan harian tercapai" : noHook ? "Alamat n8n belum diisi" : "", now.toISOString()]);
   if (!m) {
