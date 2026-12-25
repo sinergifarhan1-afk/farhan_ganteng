@@ -150,7 +150,7 @@ async function holds(d: TickDeps, run: Run, o: Order, c: { condition: Condition;
     case "shipped": return o.resi !== "";
     case "total_min": return Number(o.total) >= c.value;
     case "other_order": return any(`select 1 from orders o where o.store_id = $1 and o.id = $2 and ${STOP_SQL.other_order}`, [d.store, o.id]);
-    case "has_visitor": return any("select 1 from contact_links where store_id = $1 and phone = $2", [d.store, run.phone]);
+    case "has_visitor": return any("select 1 from contact_links where store_id = $1 and order_id = $2", [d.store, o.id]);
     case "promo_consent": return hasPromoConsent(d.db, d.store, run.phone);
     case "popup_shown": return message("popup", "'shown', 'clicked', 'closed'");
     case "popup_clicked": return message("popup", "'clicked'");

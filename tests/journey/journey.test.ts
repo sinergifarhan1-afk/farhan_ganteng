@@ -71,8 +71,11 @@ describe("waktu", () => {
 
 describe("belum bayar", () => {
   it("pop-up setelah 1 jam, tugas CS 3 jam sebelum kedaluwarsa, lalu selesai", async () => {
-    await live(); const t = clock; await addOrder();
-    await linkVisitor(db, S, "vpengunjung1", "+62 812-3456-7890");
+    await live(); const t = clock; const o = await addOrder();
+    expect(await linkVisitor(db, S, "vpengunjung1", o.code)).toBe(true);
+    // Orang lain yang memesan dengan nomor yang sama tidak boleh melihat nama dan link bayar pemesan pertama.
+    const lain = await addOrder({ status: "failed" }); await linkVisitor(db, S, "voranglain1", lain.code);
+    expect(await linkVisitor(db, S, "voranglain1", o.code)).toBe(false);
     expect((await at(t + MIN)).entered).toBe(1);
     await at(t + 50 * MIN); expect(await messages()).toEqual([]);
     await at(t + 62 * MIN); expect((await messages()).map((m) => m.channel)).toEqual(["popup"]);
@@ -89,7 +92,7 @@ describe("belum bayar", () => {
   });
   it("bayar sebelum kirim: keluar dan pesan yang menunggu batal", async () => {
     await live(); const t = clock; const a = await addOrder(); const b = await addOrder({ phone: "081200000002" });
-    await linkVisitor(db, S, "vpengunjung1", "081234567890");
+    await linkVisitor(db, S, "vpengunjung1", a.code);
     await at(t + MIN); await pay(b.id);
     await at(t + 62 * MIN); expect(await messages()).toHaveLength(1);
     await pay(a.id); expect(await inbox(db, S, "vpengunjung1")).toBeNull();

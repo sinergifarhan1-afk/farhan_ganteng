@@ -107,6 +107,11 @@ export async function saveControls(db: Db, store: string, input: unknown): Promi
        webhook_secret = case when excluded.webhook_secret = '' then journey_settings.webhook_secret else excluded.webhook_secret end, updated_at = now()`,
     [store, c.quiet_from, c.quiet_to, c.daily_cap, c.webhook_url, c.webhook_secret]);
 }
+/** Rahasia untuk penjadwal, dibuat database saat baris pengaturan pertama kali ada. */
+export async function tickSecret(db: Db, store: string): Promise<string> {
+  await db.query("insert into journey_settings (store_id) values ($1) on conflict do nothing", [store]);
+  return (await db.query<{ tick_secret: string }>("select tick_secret from journey_settings where store_id = $1", [store]))[0].tick_secret;
+}
 export async function setSending(db: Db, store: string, on: boolean): Promise<void> {
   await db.query("insert into journey_settings (store_id, sending_on) values ($1, $2) on conflict (store_id) do update set sending_on = excluded.sending_on, updated_at = now()", [store, on]);
 }
@@ -148,9 +153,10 @@ export interface InboxPopup { id: number; title: string; body: string; button: s
 export async function inbox(db: Db, store: string, visitor: string): Promise<InboxPopup | null> {
   if (!VISITOR.test(visitor)) return null;
   const [r] = await db.query<{ id: number; payload: Omit<InboxPopup, "id"> }>(
-    `select m.id, m.payload from contact_links l join journey_messages m on m.store_id = l.store_id and m.phone = l.phone
+    `select m.id, m.payload from contact_links l join journey_runs r on r.order_id = l.order_id and r.store_id = l.store_id
+       join journey_messages m on m.run_id = r.id
        join journey_settings s on s.store_id = m.store_id and s.sending_on
-       join journey_runs r on r.id = m.run_id join orders o on o.id = r.order_id
+       join orders o on o.id = r.order_id
        join journey_versions v on v.journey_id = r.journey_id and v.version = r.version
       where l.store_id = $1 and l.visitor_id = $2 and m.channel = 'popup' and m.status = 'pending' and m.created_at > now() - interval '7 days'
         and not (v.settings->'stops' ? 'paid' and o.payment_status in ('paid', 'cod')) and not (v.settings->'stops' ? 'closed' and o.payment_status in ('failed', 'refunded'))
@@ -165,8 +171,8 @@ export const isPopupReport = (v: unknown): v is PopupReport => typeof v === "str
 export async function report(db: Db, store: string, visitor: string, id: number, what: PopupReport): Promise<boolean> {
   if (!VISITOR.test(visitor) || !Number.isSafeInteger(id)) return false;
   const rows = await db.query(
-    `update journey_messages m set status = $4, updated_at = now() from contact_links l
-      where m.id = $3 and m.store_id = $1 and m.channel = 'popup' and l.store_id = $1 and l.visitor_id = $2 and l.phone = m.phone and m.status = any($5::text[]) returning m.id`,
+    `update journey_messages m set status = $4, updated_at = now() from contact_links l join journey_runs r on r.order_id = l.order_id
+      where m.id = $3 and m.store_id = $1 and m.channel = 'popup' and r.id = m.run_id and l.store_id = $1 and l.visitor_id = $2 and m.status = any($5::text[]) returning m.id`,
     [store, visitor, id, what, [...FROM[what]]]);
   return rows.length > 0;
 }

@@ -75,17 +75,17 @@ create table if not exists journey_settings (
   daily_cap int not null default 3 check (daily_cap between 1 and 20),
   webhook_url text not null default '',
   webhook_secret text not null default '',
+  tick_secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
   last_tick_at timestamptz,
   updated_at timestamptz not null default now()
 );
 create table if not exists contact_links (
   store_id text not null,
+  order_id bigint primary key references orders (id) on delete cascade,
   visitor_id text not null,
-  phone text not null,
-  linked_at timestamptz not null default now(),
-  primary key (store_id, visitor_id)
+  linked_at timestamptz not null default now()
 );
-create index if not exists contact_links_phone_idx on contact_links (store_id, phone);
+create index if not exists contact_links_visitor_idx on contact_links (store_id, visitor_id);
 create table if not exists contact_consents (
   id bigint generated always as identity primary key,
   store_id text not null,

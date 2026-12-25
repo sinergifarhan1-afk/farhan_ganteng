@@ -6,14 +6,16 @@ export const VISITOR = /^[A-Za-z0-9_.-]{6,64}$/;
 /** normalizePhone memakai format 62. */
 const PHONE = /^628\d{7,12}$/;
 
-/** The newest phone wins: a shared browser follows whoever ordered last. */
-export async function linkVisitor(db: Db, store: string, visitorId: string, rawPhone: unknown): Promise<boolean> {
-  const phone = normalizePhone(rawPhone as string);
-  if (!VISITOR.test(visitorId) || !PHONE.test(phone)) return false;
-  await db.query(
-    `insert into contact_links (store_id, visitor_id, phone) values ($1, $2, $3)
-     on conflict (store_id, visitor_id) do update set phone = excluded.phone, linked_at = now()`, [store, visitorId, phone]);
-  return true;
+/**
+ * Links a browser to the order it just placed. Per order, not per phone: anyone can type someone else's number at
+ * checkout, and a personal pop-up (name, payment link) must only reach the browser that created that order.
+ */
+export async function linkVisitor(db: Db, store: string, visitorId: string, orderCode: string): Promise<boolean> {
+  if (!VISITOR.test(visitorId)) return false;
+  const rows = await db.query(
+    `insert into contact_links (order_id, store_id, visitor_id) select id, store_id, $2 from orders where store_id = $1 and order_code = $3
+     on conflict (order_id) do nothing returning order_id`, [store, visitorId, orderCode]);
+  return rows.length > 0;
 }
 
 /** Append-only: the history is the proof of consent. The latest row counts. */
