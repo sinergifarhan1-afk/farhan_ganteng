@@ -88,6 +88,12 @@
         s.exit = false;
         return hit;
       },
+      /** Versi terbaru dari pop-up yang tadi terpilih, bila aturan barunya masih terpenuhi. Niat keluar sudah terjadi saat dipilih. */
+      again: function (r, clock, now) {
+        var x = list.filter(function (y) { return y.id === r.id; })[0];
+        if (!x || !matches(x) || !allowed(x, now)) return null;
+        return (x.trigger === 'exit' && r.trigger === 'exit') || due(x, clock, now) ? x : null;
+      },
       /** Pop-up yang sedang tampil ditutup sendiri bila syaratnya tidak lagi terpenuhi. */
       valid: function (r) { return matches(r) && !(r.trigger === 'event' && !eventAt(r)) && !(r.trigger === 'product_idle' && (s.addedAt >= s.routeAt || s.cart.indexOf(s.slug) !== -1)); },
       shown: function (r, now) { ses.shown.push(r.id); ctx.log[r.id] = { v: r.version, at: now, clicked: false }; },
