@@ -32,6 +32,7 @@ const PATHS: [string, Perm | "any"][] = [
   ["/admin/kategori", "catalog"],
   ["/admin/rutinitas", "catalog"],
   ["/admin/impor", "catalog"],
+  ["/admin/popup", "store"],
   ["/admin/pengaturan-checkout", "checkout"],
   ["/admin/pengaturan", "store"],
   ["/admin/akun", "accounts"],

@@ -21,6 +21,12 @@ export interface StoreDef {
   /** Gaya tampilan: "marketplace" (ala Shopee, oranye) "appleseed" (aplikasi skincare: latar aurora, kartu kaca, tombol hitam),
    *  atau "space" (My Beauty Space: hijau mint, kartu lembut, scan wajah). */
   theme: StoreTheme;
+  /** Pop-up dan notifikasi web. Toko tanpa tanda ini tidak memuat skripnya, tidak punya menunya, dan API-nya menjawab 404. */
+  popups?: boolean;
+  /** Pencarian longgar: "darkspot" menemukan "Dark Spot". Tanpa tanda ini hanya potongan nama yang persis. */
+  flexibleSearch?: boolean;
+  /** Tombol unduh bukti bayar (PNG) di detail order. */
+  paymentProof?: boolean;
 }
 
 export type StoreTheme = "marketplace" | "appleseed" | "space";
@@ -37,7 +43,7 @@ export const STORES: Record<string, StoreDef> = {
   },
   ceritacantikku: {
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
-    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed",
+    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true,
   },
   mybeautyspace: {
     id: "mybeautyspace", label: "mybeautyspace.id", title: "My Beauty Space", description: "Toko resmi Reglow, Amura, dan Purela: 100% original, terdaftar BPOM.",

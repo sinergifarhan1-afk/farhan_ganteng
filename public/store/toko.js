@@ -98,6 +98,10 @@
     });
   }
   /* ---------- akhir pencarian ---------- */
+  // Toko tanpa tanda data-flexible-search memakai pencarian lama: potongan nama yang persis.
+  function searchMatch(p, q) {
+    return app.hasAttribute('data-flexible-search') ? matchesQuery(p, q) : p.name.toLowerCase().indexOf(String(q || '').toLowerCase()) !== -1;
+  }
 
   /* ---------- stok & jumlah ---------- */
   // Stok varian bila diatur, selain itu stok produk (null = tidak dibatasi).
@@ -295,6 +299,12 @@
 
   // Pelacak toko (rgtrack.js): semua Pixel Meta + TikTok + log perilaku di dashboard admin.
   function track(event, params, opts) {
+    // Aturan pop-up (popup.js) membaca event yang sama, termasuk yang terjadi sebelum skripnya dimuat. Hanya toko yang memakai pop-up.
+    if (app.hasAttribute('data-popups')) {
+      (window.rgtEvents = window.rgtEvents || []).push([event, params || {}]);
+      if (window.rgtEvents.length > 200) window.rgtEvents.shift();
+      window.dispatchEvent(new CustomEvent('rgt-track', { detail: [event, params || {}] }));
+    }
     try { if (window.rgt) window.rgt('track', event, params || {}, opts); } catch (e) { /* abaikan */ }
   }
   function productParams(p, variant, qty) {
@@ -342,7 +352,7 @@
       track('ViewCategory', { content_category: 'Rutinitas: ' + rt.name, content_type: 'product_group', content_ids: routineProducts(rt).map(function (x) { return String(x.id); }), _tab: 'rutinitas' });
     } else if (p0 === 'cari') {
       var q = (r.parts.slice(1).join('/') || '').trim();
-      if (q) track('Search', { search_string: q, content_ids: products.filter(function (x) { return matchesQuery(x, q); }).slice(0, 10).map(function (x) { return String(x.id); }) });
+      if (q) track('Search', { search_string: q, content_ids: products.filter(function (x) { return searchMatch(x, q); }).slice(0, 10).map(function (x) { return String(x.id); }) });
     } else if (p0 === 'keranjang') {
       var lines = cartLines();
       track('ViewCart', {
@@ -1147,7 +1157,7 @@
   }
   function liveFiltered() {
     return liveProducts().filter(function (p) {
-      return (liveCat === 'semua' || p.categories.indexOf(liveCat) !== -1) && matchesQuery(p, liveQuery);
+      return (liveCat === 'semua' || p.categories.indexOf(liveCat) !== -1) && searchMatch(p, liveQuery.trim());
     });
   }
   function cartCount() { return cartLines().reduce(function (n, c) { return n + c.qty; }, 0); }
@@ -2734,7 +2744,7 @@
       html = storeView('membership', viewMembership());
     } else if (p0 === 'cari') {
       var q = (r.parts.slice(1).join('/') || '').toLowerCase();
-      var found = products.filter(function (p) { return matchesQuery(p, q); });
+      var found = products.filter(function (p) { return searchMatch(p, q); });
       html = storeView('produk', '<div class="rgt-crumb"><b>Hasil "' + esc(q) + '"</b><span>' + found.length + ' produk</span></div>' + viewProduk(found), q);
     } else {
       html = storeView('toko', viewToko());
