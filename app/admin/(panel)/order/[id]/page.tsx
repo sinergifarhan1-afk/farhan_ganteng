@@ -75,7 +75,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <tr className="border-t border-zinc-200 font-semibold"><td className="py-1">Total</td><td className="py-1 text-right">{rupiah(o.total)}</td></tr>
           </tbody></table>
           <p className="mt-2 text-sm">Metode bayar: {o.payment_type ? payLabel(o.payment_type) : "-"}{o.paid_at ? ` · lunas ${wibLabel(o.paid_at)}` : ""}</p>
-          {o.payment_status === "paid" && (
+          {currentStore().paymentProof && o.payment_status === "paid" && (
             <a className="btn-2 mt-3 inline-block" href={`/admin/order/${o.id}/bukti-bayar`} target="_blank" rel="noopener">Unduh bukti bayar (PNG)</a>
           )}
         </section>

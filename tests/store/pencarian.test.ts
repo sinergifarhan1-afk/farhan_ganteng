@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { STORE_LIST } from "@/lib/store/site";
 
 // toko.js adalah satu skrip browser tanpa modul: ambil blok fungsi yang diuji langsung dari sumbernya.
 const source = readFileSync("public/store/toko.js", "utf8");
@@ -43,5 +44,15 @@ test("kata kunci kosong menampilkan semua, kata kunci tanpa huruf tidak cocok", 
 
 test("semua tempat pencarian memakai aturan yang sama", () => {
   expect(source).not.toMatch(/name\.toLowerCase\(\)\.indexOf\(q/);
-  expect(source.match(/matchesQuery\(/g)?.length).toBe(4); // 1 definisi + 3 pemakaian
+  expect(source.match(/searchMatch\(/g)?.length).toBe(4); // 1 definisi + 3 pemakaian
+});
+
+test("toko lain tetap memakai pencarian lama", () => {
+  const fn = /function searchMatch\(p, q\) \{[\s\S]*?\n {2}\}/.exec(source)![0];
+  const search = (flexible: boolean, q: string): boolean => new Function("app", `${block("pencarian")}; ${fn}; return searchMatch;`)({ hasAttribute: () => flexible })(serum, q);
+  expect(search(true, "darkspot")).toBe(true);
+  expect(search(false, "darkspot")).toBe(false);
+  expect(search(false, "Dark Spot")).toBe(true);
+  expect(search(false, "")).toBe(true);
+  expect(STORE_LIST.filter((s) => s.flexibleSearch).map((s) => s.id)).toEqual(["ceritacantikku"]);
 });

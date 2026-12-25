@@ -1,0 +1,72 @@
+-- Pop-up toko dan notifikasi browser (web push), per toko. Kode juga membuat tabel ini sendiri bila belum ada
+-- (lib/push/schema.ts). Hanya server yang boleh membaca: endpoint langganan bersifat rahasia.
+create table if not exists store_popups (
+  id bigint generated always as identity primary key,
+  store_id text not null,
+  name text not null,
+  enabled boolean not null default false,
+  priority int not null default 0,
+  title text not null default '',
+  body text not null default '',
+  image text,
+  button_label text not null default '',
+  button_link text not null default '',
+  ask_push boolean not null default false,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  trigger_type text not null default 'delay' check (trigger_type in ('delay', 'product_idle', 'scroll', 'idle', 'exit', 'views', 'added', 'cart', 'search_empty')),
+  trigger_value int not null default 0,
+  pages text[] not null default '{}',
+  device text not null default 'all' check (device in ('all', 'phone', 'desktop')),
+  visitor text not null default 'all' check (visitor in ('all', 'new', 'returning')),
+  cart text not null default 'all' check (cart in ('all', 'empty', 'filled')),
+  frequency text not null default 'session' check (frequency in ('session', 'days')),
+  freq_days int not null default 1,
+  stop_on_click boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists store_popups_store_idx on store_popups (store_id, id);
+
+create table if not exists popup_stats (
+  popup_id bigint not null references store_popups (id) on delete cascade,
+  day date not null,
+  shown int not null default 0,
+  clicked int not null default 0,
+  closed int not null default 0,
+  primary key (popup_id, day)
+);
+create table if not exists push_subscriptions (
+  id bigint generated always as identity primary key,
+  store_id text not null,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now(),
+  unique (store_id, endpoint)
+);
+create table if not exists push_messages (
+  id bigint generated always as identity primary key,
+  store_id text not null,
+  title text not null,
+  body text not null,
+  url text not null default '/',
+  image text,
+  sent_by text not null default '',
+  total int not null default 0,
+  sent int not null default 0,
+  failed int not null default 0,
+  removed int not null default 0,
+  cursor_id bigint not null default 0,
+  until_id bigint not null default 0,
+  created_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+create index if not exists push_messages_store_idx on push_messages (store_id, id desc);
+alter table store_popups enable row level security;
+alter table popup_stats enable row level security;
+alter table push_subscriptions enable row level security;
+alter table push_messages enable row level security;
+do $$ begin if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on store_popups, popup_stats, push_subscriptions, push_messages from anon; end if; end $$;
+do $$ begin if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on store_popups, popup_stats, push_subscriptions, push_messages from authenticated; end if; end $$;
