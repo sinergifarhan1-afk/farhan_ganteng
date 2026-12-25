@@ -1,18 +1,17 @@
+import { DrawerKeys } from "@/components/admin/drawer-keys";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/admin/session";
 import { db } from "@/lib/db/server";
 import { currentStore } from "@/lib/store/site";
-import { behaviorReport, isStage, STAGES, visitorJourney, visitorList, type Stage } from "@/lib/track/report";
+import { behaviorReport, isStage, STAGES, visitorJourney, visitorList, type JourneyRow, type Stage } from "@/lib/track/report";
 import { funnelDashboard, type FunnelKpi } from "@/lib/track/funnel";
-import { FunnelBars, Sparkline, TREND, TrendChart } from "@/components/admin/funnel-charts";
+import { dayLabel, FunnelBars, Sparkline, TREND, TrendCharts } from "@/components/admin/funnel-charts";
+import { Tabs } from "@/components/admin/mate";
 
 const RANGES = [[1, "Hari ini"], [7, "7 hari"], [30, "30 hari"], [90, "90 hari"]] as const;
 const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.key, s.label])) as Record<Stage, string>;
-const STAGE_TONE: Record<Stage, string> = {
-  visit: "bg-zinc-100 text-zinc-700", view: "bg-sky-50 text-sky-800", cart: "bg-amber-50 text-amber-800",
-  checkout_page: "bg-orange-50 text-orange-800", order: "bg-violet-50 text-violet-800", purchase: "bg-emerald-50 text-emerald-800",
-};
+const STAGE_BADGE: Record<Stage, string> = { visit: "b-mute", view: "b-mute", cart: "b-info", checkout_page: "b-warn", order: "b-warn", purchase: "b-ok" };
 
 const fmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const time = (iso: string) => fmt.format(new Date(iso));
@@ -21,52 +20,91 @@ const rp = (n: number) => "Rp" + Math.round(n).toLocaleString("id-ID");
 function shortUrl(u: string) {
   try { const x = new URL(u); return (x.pathname + x.hash).slice(0, 80) || "/"; } catch { return u.slice(0, 80); }
 }
+const num = (n: number) => n.toLocaleString("id-ID");
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 
-function Box({ title, children, hint, aside, className = "" }: { title: string; children: React.ReactNode; hint?: string; aside?: React.ReactNode; className?: string }) {
+function Box({ title, children, hint, className = "" }: { title: string; children: React.ReactNode; hint?: string; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-zinc-200 bg-white p-5 ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="text-sm font-semibold">{title}</h2>{hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}</div>
-        {aside}
-      </div>
-      <div className="mt-3">{children}</div>
+    <section className={`card min-w-0 ${className}`}>
+      <h2 className="text-sm font-bold">{title}</h2>
+      {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
-/** Kartu KPI: angka, perbandingan dengan periode sebelumnya, dan garis tren harian. */
-function Kpi({ label, value, now, prev, unit = "", invert = false, series, tone }: { label: string; value: string; now: number; prev: number; unit?: string; invert?: boolean; series: number[]; tone: string }) {
+/** Selisih dengan periode sebelumnya. `invert` = turun itu baik. */
+function Delta({ now, prev, unit = "", invert = false }: { now: number; prev: number; unit?: string; invert?: boolean }) {
   const diff = Math.round((now - prev) * 10) / 10;
   const good = invert ? diff < 0 : diff > 0;
-  const sign = diff > 0 ? "▲" : diff < 0 ? "▼" : "•";
+  if (!diff) return <span className="text-zinc-500">sama dengan periode sebelumnya</span>;
+  return <span className="text-zinc-500"><span className={`font-semibold tabular-nums ${good ? "text-emerald-700" : "text-red-700"}`}>{diff > 0 ? "naik" : "turun"} {num(Math.abs(diff))}{unit}</span> dari periode sebelumnya</span>;
+}
+
+/** Baris ringkasan: angka, tren harian, dan perbandingan dengan periode sebelumnya. */
+function Metric({ label, value, now, prev, unit, invert, series }: { label: string; value: string; now: number; prev: number; unit?: string; invert?: boolean; series: number[] }) {
   return (
-    <div className="rounded-2xl border border-zinc-200 p-4">
-      <div className="text-xs font-medium text-zinc-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      <div className={`mt-0.5 text-xs ${diff === 0 ? "text-zinc-500" : good ? "text-emerald-600" : "text-rose-600"}`}>
-        <span aria-hidden="true">{sign}</span> {diff > 0 ? "+" : ""}{diff.toLocaleString("id-ID")}{unit} <span className="text-zinc-400">vs periode sebelumnya</span>
-      </div>
-      <div className="mt-2"><Sparkline values={series} tone={tone} label={`Tren harian ${label}`} /></div>
+    <div className="grid grid-cols-[minmax(0,1fr)_72px_auto] items-center gap-x-3 border-t border-zinc-200 py-2.5">
+      <dt className="text-[13px]">{label}</dt>
+      <dd><Sparkline values={series} label={`Tren harian ${label}`} /></dd>
+      <dd className="min-w-14 text-right text-sm font-semibold tabular-nums">{value}</dd>
+      <dd className="col-span-3 text-xs"><Delta now={now} prev={prev} unit={unit} invert={invert} /></dd>
     </div>
   );
 }
 
-function Bars({ rows }: { rows: { label: string; value: number; sub?: string }[] }) {
+function Bars({ rows, empty }: { rows: { label: string; value: number; sub?: string }[]; empty: string }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <p className="text-sm text-zinc-500">Belum ada data.</p>;
+  if (!rows.length) return <p className="text-[13px] text-zinc-500">{empty}</p>;
   return (
-    <ul className="space-y-1.5 text-sm">
+    <ul className="space-y-3 text-[13px]">
       {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-          <div className="min-w-0">
-            <div className="truncate">{r.label}</div>
-            <div className="mt-0.5 h-1.5 rounded bg-zinc-100"><div className="h-1.5 rounded bg-[#257de0]" style={{ width: `${(r.value / max) * 100}%` }} /></div>
-          </div>
-          <div className="text-right tabular-nums">{r.value.toLocaleString("id-ID")}{r.sub && <span className="block text-xs text-zinc-500">{r.sub}</span>}</div>
+        <li key={r.label}>
+          <div className="flex justify-between gap-3"><span className="truncate" title={r.label}>{r.label}</span><span className="font-semibold tabular-nums">{num(r.value)}</span></div>
+          <div aria-hidden="true" className="mt-1 h-1.5 rounded-sm bg-zinc-100"><div className="h-full rounded-sm bg-indigo-500" style={{ width: `${(r.value / max) * 100}%` }} /></div>
+          {r.sub && <div className="mt-1 text-xs text-zinc-500">{r.sub}</div>}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Keterangan tambahan satu event di perjalanan pengunjung. */
+function eventDetail(e: JourneyRow) {
+  const d = e.detail, str = (k: string, pre = "") => (typeof d[k] === "string" && d[k] ? pre + d[k] : "");
+  return [
+    e.event === "PageView" && shortUrl(e.url), e.product, e.category, e.search && `"${e.search}"`,
+    str("_variant", "varian "), str("_code", "kode "), str("payment_method"), str("_order", "pesanan "), str("_source", "dari "),
+    e.value != null && e.value > 0 && rp(e.value),
+  ].filter(Boolean).join(", ");
+}
+
+/** Panel kanan berisi perjalanan satu pengunjung; dibuka lewat alamat halaman supaya bisa dibagikan. */
+function JourneyDrawer({ name, journey, close }: { name: string; journey: JourneyRow[]; close: string }) {
+  return (
+    <>
+      <Link href={close} scroll={false} aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-30 bg-zinc-900/30" />
+      <aside role="dialog" aria-label={`Perjalanan ${name}`} tabIndex={-1} className="drawer z-40">
+        <DrawerKeys close={close} />
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1"><h2 className="text-base font-bold break-words">Perjalanan {name}</h2><p className="mt-0.5 text-xs text-zinc-500">Dari yang paling awal, waktu WIB.</p></div>
+          <Link href={close} scroll={false} className="btn-2 btn-sm">Tutup</Link>
+        </div>
+        {!journey.length ? <p className="mt-5 text-[13px] text-zinc-500">Tidak ada data untuk pengunjung ini. Datanya mungkin sudah lewat masa simpan.</p> : (
+          <ol className="mt-4 text-[13px]">
+            {journey.map((e, i) => {
+              const detail = eventDetail(e);
+              return (
+                <li key={i} className="flex gap-3.5 border-t border-zinc-200 py-2.5">
+                  <span className="w-24 shrink-0 text-xs leading-5 text-zinc-500 tabular-nums">{time(e.at)}</span>
+                  <span className="min-w-0 break-words"><span className="font-semibold">{e.label}</span>{detail && <span className="block text-zinc-600">{detail}</span>}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </aside>
+    </>
   );
 }
 
@@ -98,7 +136,7 @@ export default async function BehaviorPage({ searchParams }: { searchParams: Pro
   const bestSource = [...f.sources].filter((s) => s.visitors >= 5).sort((a, b) => b.conversion - a.conversion)[0];
   const leaky = r.products.filter((p) => p.views >= 5).sort((a, b) => a.cart / a.views - b.cart / b.views)[0];
   const SAVE: Partial<Record<Stage, string>> = {
-    view: "Perjelas tombol & banner ke produk di halaman depan.",
+    view: "Perjelas tombol dan banner ke produk di halaman depan.",
     cart: "Tonjolkan manfaat, ulasan, dan harga coret di halaman produk.",
     checkout_page: "Ingatkan isi keranjang; buat tombol checkout lebih menonjol.",
     order: "Sederhanakan form checkout; follow up lewat Calon Pembeli.",
@@ -106,204 +144,176 @@ export default async function BehaviorPage({ searchParams }: { searchParams: Pro
   };
   const farMax = Math.max(1, ...Object.values(f.farthest));
 
+  const visitorName = (v: { vid: string; name?: string | null }) => v.name || `Pengunjung ${v.vid.slice(-6)}`;
+  const stopped = STAGES.reduce((n, x) => n + f.farthest[x.key], 0);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Perilaku Pengunjung</h1>
-          <p className="mt-1 max-w-2xl text-sm text-zinc-500">
-            Corong belanja toko dari kunjungan sampai pembelian. Event yang sama juga dikirim ke semua Pixel Meta dan TikTok (atur di Pengaturan Checkout → Tracking).
-          </p>
+          <h1 className="h1">Perilaku Pengunjung</h1>
+          <p className="sub">Di tahap mana pengunjung berhenti sebelum membeli, dan dari mana pembeli datang. Data yang sama dikirim ke Pixel Meta dan TikTok (atur di Pengaturan Checkout, bagian Tracking).</p>
         </div>
-        <nav className="flex rounded-lg bg-zinc-100 p-1 text-xs" aria-label="Periode">
-          {RANGES.map(([d, label]) => (
-            <Link key={d} href={href({ days: d, stage })} aria-current={d === days ? "page" : undefined}
-              className={`rounded-md px-3 py-1.5 transition-colors ${d === days ? "bg-white font-medium text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"}`}>{label}</Link>
-          ))}
-        </nav>
+        <Tabs label="Periode" value={String(days)} items={RANGES.map(([d, l]) => [String(d), l] as const)} href={(d) => href({ days: Number(d), stage })} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi label="Konversi" value={`${k.conversion.toLocaleString("id-ID")}%`} now={k.conversion} prev={f.prev.conversion} unit=" poin" tone="#257de0"
-          series={f.series.map((p) => (p.visit ? (p.purchase / p.visit) * 100 : 0))} />
-        <Kpi label="Pembeli" value={k.buyers.toLocaleString("id-ID")} now={k.buyers} prev={f.prev.buyers} tone="#00b894" series={f.series.map((p) => p.purchase)} />
-        <Kpi label="Pengunjung" value={k.visitors.toLocaleString("id-ID")} now={k.visitors} prev={f.prev.visitors} tone="#257de0" series={f.series.map((p) => p.visit)} />
-        <Kpi label="Masuk checkout" value={k.checkout.toLocaleString("id-ID")} now={k.checkout} prev={f.prev.checkout} tone="#6a4ce2" series={f.series.map((p) => p.checkout_page)} />
-        <Kpi label="Tinggalkan checkout" value={`${k.abandon.toLocaleString("id-ID")}%`} now={k.abandon} prev={f.prev.abandon} unit=" poin" invert tone="#ec4647"
-          series={f.series.map((p) => (p.checkout_page ? ((p.checkout_page - p.order) / p.checkout_page) * 100 : 0))} />
-      </div>
-
-      {vid && (
-        <Box title={`Perjalanan pengunjung ${vid}`} hint="Urutan event dari yang paling awal. Waktu dalam WIB." aside={<Link className="btn-2 text-xs" href={href({ days, stage })}>Tutup</Link>}>
-          {!journey.length ? <p className="text-sm text-zinc-500">Tidak ada data untuk pengunjung ini.</p> : (
-            <ol className="relative ml-1.5 space-y-2 border-l border-zinc-200 pl-4 text-sm">
-              {journey.map((e, i) => (
-                <li key={i} className="relative">
-                  <span className="absolute -left-[22px] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-[#257de0]" />
-                  <span className="mr-2 text-xs tabular-nums text-zinc-500">{time(e.at)}</span>
-                  <b>{e.label}</b>
-                  {e.event === "PageView" && <span className="text-zinc-500"> · {shortUrl(e.url)}</span>}
-                  {e.product && <> · {e.product}</>}
-                  {e.category && <> · {e.category}</>}
-                  {e.search && <> · “{e.search}”</>}
-                  {typeof e.detail._variant === "string" && <> · varian {e.detail._variant}</>}
-                  {typeof e.detail._code === "string" && <> · kode {e.detail._code}</>}
-                  {typeof e.detail.payment_method === "string" && <> · {e.detail.payment_method}</>}
-                  {typeof e.detail._order === "string" && <> · pesanan {e.detail._order}</>}
-                  {typeof e.detail._source === "string" && e.detail._source && <span className="text-zinc-500"> ({e.detail._source})</span>}
-                  {e.value != null && e.value > 0 && <span className="text-zinc-500"> · {rp(e.value)}</span>}
-                </li>
-              ))}
-            </ol>
-          )}
-        </Box>
-      )}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Box title="Corong belanja" hint="Pengunjung yang sampai minimal ke tiap tahap. Pengunjung landing page bisa langsung ke checkout.">
-          <div className="grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-            {steps.map((s, i) => (
-              <div key={s.key} className={`px-2 ${i ? "border-l border-zinc-100" : ""}`}>
-                <div className="truncate text-[11px] font-medium text-zinc-500">{i + 1}. {s.label}</div>
-                <div className="mt-0.5 text-lg font-semibold tabular-nums">{s.visitors.toLocaleString("id-ID")}</div>
-                <div className="text-[11px] text-zinc-500">{pct(s.visitors, steps[0].visitors)}</div>
-              </div>
-            ))}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
+          <Box title="Corong belanja" hint="Pengunjung yang sampai minimal ke tiap tahap. Pengunjung landing page bisa langsung ke checkout.">
+            {steps[0].visitors ? <FunnelBars steps={steps} /> : <p className="text-[13px] text-zinc-500">Belum ada kunjungan di periode ini. Coba pilih periode yang lebih panjang.</p>}
+          </Box>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Box title="Temuan" hint="Dihitung otomatis dari data periode ini.">
+              <ul className="divide-y divide-zinc-200 text-[13px] *:py-3 *:first:pt-0 *:last:pb-0">
+                {worst && worst.lost > 0 && (
+                  <li><div className="font-semibold text-red-700">Penurunan terbesar</div>
+                    <p className="mt-0.5 text-zinc-600">{worst.rate}% pengunjung berhenti antara {worst.from.label.toLowerCase()} dan {worst.to.label.toLowerCase()}.</p>
+                    <Link href={`${href({ days, stage: worst.from.key })}#pengunjung`} className="mt-1 inline-block font-semibold text-brand underline">Lihat pengunjungnya</Link></li>
+                )}
+                {bestSource && (
+                  <li><div className="font-semibold">Sumber terbaik</div>
+                    <p className="mt-0.5 text-zinc-600">{bestSource.source}: konversi {num(bestSource.conversion)}% dari {num(bestSource.visitors)} pengunjung.</p></li>
+                )}
+                {leaky && (
+                  <li><div className="font-semibold">Banyak dilihat, jarang masuk keranjang</div>
+                    <p className="mt-0.5 text-zinc-600">{leaky.name}: {num(leaky.views)} pengunjung melihat, {num(leaky.cart)} masuk keranjang ({pct(leaky.cart, leaky.views)}).</p></li>
+                )}
+                {!(worst && worst.lost > 0) && !bestSource && !leaky && <li className="text-zinc-500">Kunjungan di periode ini belum cukup untuk dibandingkan.</li>}
+              </ul>
+            </Box>
+            <Box title="Berhenti di tahap" hint="Tahap terjauh tiap pengunjung. Klik untuk melihat orangnya.">
+              <ul className="space-y-1 text-[13px]">
+                {STAGES.map((s) => (
+                  <li key={s.key}>
+                    <Link href={`${href({ days, stage: s.key })}#pengunjung`} className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-zinc-50">
+                      <div className="flex justify-between gap-3"><span>{s.label}</span><span className="font-semibold tabular-nums">{num(f.farthest[s.key])}</span></div>
+                      <div aria-hidden="true" className="mt-1 h-1.5 rounded-sm bg-zinc-100"><div className="h-full rounded-sm bg-indigo-500" style={{ width: `${(f.farthest[s.key] / farMax) * 100}%` }} /></div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Box>
           </div>
-          <FunnelBars steps={steps} />
-          <dl className="mt-2 grid gap-3 border-t border-zinc-100 pt-3 text-xs sm:grid-cols-4">
-            <div><dt className="text-zinc-500">Konversi keseluruhan</dt><dd className="mt-0.5 text-base font-semibold text-[#257de0] tabular-nums">{k.conversion.toLocaleString("id-ID")}%</dd></div>
-            <div><dt className="text-zinc-500">Total berhenti</dt><dd className="mt-0.5 text-base font-semibold tabular-nums">{(steps[0].visitors - k.buyers).toLocaleString("id-ID")}</dd></div>
-            <div><dt className="text-zinc-500">Penurunan terbesar</dt><dd className="mt-0.5 font-medium text-rose-600">{worst && worst.lost > 0 ? `${worst.from.label} → ${worst.to.label} (${worst.lost.toLocaleString("id-ID")})` : "-"}</dd></div>
-            <div><dt className="text-zinc-500">Yang bisa diperbaiki</dt><dd className="mt-0.5">{worst && worst.lost > 0 ? SAVE[worst.to.key] : "-"}</dd></div>
-          </dl>
-        </Box>
+        </div>
 
-        <Box title="Kinerja per sumber" hint="Sumber pertama tiap pengunjung (utm_source atau situs asal).">
-          {!f.sources.length ? <p className="text-sm text-zinc-500">Belum ada data.</p> : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-[11px] text-zinc-500"><tr><th className="pb-2 font-medium">Sumber</th><th className="pb-2 text-right font-medium">Pengunjung</th><th className="pb-2 text-right font-medium">Beli</th><th className="w-20 pb-2 text-right font-medium">Konversi</th></tr></thead>
+        <section className="card">
+          <h2 className="text-[13px] font-semibold">Konversi keseluruhan</h2>
+          <div className="mt-1 text-[40px] leading-tight font-bold tracking-[-.02em] tabular-nums">{num(k.conversion)}%</div>
+          <p className="text-[13px] text-zinc-500">{num(k.buyers)} pembeli dari {num(k.visitors)} pengunjung, {num(steps[0].visitors - k.buyers)} berhenti.</p>
+          <p className="mt-1 text-xs"><Delta now={k.conversion} prev={f.prev.conversion} unit=" poin" /></p>
+          <div className="mt-2"><Sparkline values={f.series.map((p) => (p.visit ? (p.purchase / p.visit) * 100 : 0))} label="Tren harian konversi" /></div>
+          <div className="mt-4 border-t border-zinc-200 pt-3.5">
+            <h3 className="text-[13px] font-semibold">Penurunan terbesar</h3>
+            {worst && worst.lost > 0 ? (
+              <>
+                <p className="mt-1 text-[15px] font-semibold">{worst.from.label} ke {worst.to.label.toLowerCase()} ({num(worst.lost)})</p>
+                <p className="mt-1.5 text-[13px] text-zinc-500">Yang bisa diperbaiki: {SAVE[worst.to.key]}</p>
+              </>
+            ) : <p className="mt-1 text-[13px] text-zinc-500">Belum ada penurunan di periode ini.</p>}
+          </div>
+          <dl className="mt-4">
+            <Metric label="Pengunjung" value={num(k.visitors)} now={k.visitors} prev={f.prev.visitors} series={f.series.map((p) => p.visit)} />
+            <Metric label="Pembeli" value={num(k.buyers)} now={k.buyers} prev={f.prev.buyers} series={f.series.map((p) => p.purchase)} />
+            <Metric label="Masuk checkout" value={num(k.checkout)} now={k.checkout} prev={f.prev.checkout} series={f.series.map((p) => p.checkout_page)} />
+            <Metric label="Tinggalkan checkout" value={`${num(k.abandon)}%`} now={k.abandon} prev={f.prev.abandon} unit=" poin" invert
+              series={f.series.map((p) => (p.checkout_page ? ((p.checkout_page - p.order) / p.checkout_page) * 100 : 0))} />
+          </dl>
+        </section>
+      </div>
+
+      <Box title="Tren harian" hint="Persen pengunjung tiap hari yang sampai ke tahap itu (WIB). Skala tiap grafik berbeda. Arahkan kursor untuk angka.">
+        <TrendCharts series={f.series} />
+        <details className="mt-4">
+          <summary className="btn-2 btn-sm">Lihat tabel</summary>
+          <div className="mt-3 max-h-80 overflow-auto">
+            <table className="tbl tabular-nums">
+              <thead><tr><th>Tanggal</th><th className="text-right">Pengunjung</th>{TREND.map((t) => <th key={t.key} className="text-right">{t.label}</th>)}</tr></thead>
+              <tbody>{f.series.map((p) => <tr key={p.day}><td className="whitespace-nowrap">{dayLabel(p.day)}</td><td className="text-right">{num(p.visit)}</td>{TREND.map((t) => <td key={t.key} className="text-right">{num(p[t.key])}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        </details>
+      </Box>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="min-w-0">
+          <h2 className="text-sm font-bold">Sumber pengunjung</h2>
+          <p className="mt-0.5 mb-3 text-xs text-zinc-500">Sumber pertama tiap pengunjung (utm_source atau situs asal).</p>
+          <div className="tblbox">
+            <table className="tbl stack">
+              <thead><tr><th>Sumber</th><th className="text-right">Pengunjung</th><th className="text-right">Beli</th><th className="text-right">Konversi</th></tr></thead>
               <tbody>
                 {f.sources.map((s) => (
-                  <tr key={s.source} className="border-t border-zinc-100 tabular-nums">
-                    <td className="max-w-[8rem] truncate py-2 pr-2">{s.source}</td>
-                    <td className="py-2 text-right">{s.visitors.toLocaleString("id-ID")}</td>
-                    <td className="py-2 text-right">{s.buyers}</td>
-                    <td className="py-2 pl-2 text-right">
-                      <div className="font-medium">{s.conversion.toLocaleString("id-ID")}%</div>
-                      <div className="mt-1 h-1 rounded bg-zinc-100"><div className="h-1 rounded bg-[#00b894]" style={{ width: `${Math.min(100, s.conversion * 4)}%` }} /></div>
-                    </td>
+                  <tr key={s.source}>
+                    <td data-l="Sumber"><span className="min-w-0 break-words">{s.source}</span></td>
+                    <td data-l="Pengunjung" className="text-right tabular-nums">{num(s.visitors)}</td>
+                    <td data-l="Beli" className="text-right tabular-nums">{num(s.buyers)}</td>
+                    <td data-l="Konversi" className="text-right font-semibold tabular-nums">{num(s.conversion)}%</td>
                   </tr>
                 ))}
+                {!f.sources.length && <tr><td colSpan={4} className="empty">Belum ada kunjungan di periode ini.</td></tr>}
               </tbody>
             </table>
-          )}
-        </Box>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <Box title="Tren corong" hint="% pengunjung tiap hari yang sampai ke tahap itu (WIB). Arahkan kursor untuk angka.">
-          <ul className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600">
-            {TREND.map((t) => <li key={t.key} className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: t.color }} />{t.label}</li>)}
-          </ul>
-          <TrendChart series={f.series} />
-          <details className="mt-1 text-xs">
-            <summary className="cursor-pointer text-zinc-500 hover:text-zinc-800">Lihat tabel</summary>
-            <div className="mt-2 max-h-56 overflow-auto">
-              <table className="w-full tabular-nums">
-                <thead className="text-left text-zinc-500"><tr><th className="py-1">Tanggal</th><th className="text-right">Pengunjung</th>{TREND.map((t) => <th key={t.key} className="text-right">{t.label}</th>)}</tr></thead>
-                <tbody>{f.series.map((p) => <tr key={p.day} className="border-t border-zinc-100"><td className="py-1">{p.day}</td><td className="text-right">{p.visit}</td>{TREND.map((t) => <td key={t.key} className="text-right">{p[t.key]}</td>)}</tr>)}</tbody>
-              </table>
-            </div>
-          </details>
-        </Box>
-
-        <Box title="Temuan" hint="Dihitung otomatis dari data periode ini.">
-          <ul className="space-y-3 text-sm">
-            {worst && worst.lost > 0 && (
-              <li className="rounded-xl bg-rose-50 p-3"><div className="font-medium text-rose-800">Penurunan terbesar</div>
-                <div className="mt-0.5 text-xs text-rose-900/80">{worst.rate}% pengunjung berhenti antara {worst.from.label.toLowerCase()} dan {worst.to.label.toLowerCase()}.</div>
-                <Link href={href({ days, stage: worst.from.key })} className="mt-1 inline-block text-xs font-medium text-rose-800 underline">Lihat pengunjungnya</Link></li>
-            )}
-            {bestSource && (
-              <li className="rounded-xl bg-emerald-50 p-3"><div className="font-medium text-emerald-800">Sumber terbaik</div>
-                <div className="mt-0.5 text-xs text-emerald-900/80">{bestSource.source}: konversi {bestSource.conversion.toLocaleString("id-ID")}% dari {bestSource.visitors} pengunjung.</div></li>
-            )}
-            {leaky && (
-              <li className="rounded-xl bg-amber-50 p-3"><div className="font-medium text-amber-800">Banyak dilihat, jarang dibeli</div>
-                <div className="mt-0.5 text-xs text-amber-900/80">{leaky.name}: {leaky.views} pengunjung melihat, {leaky.cart} masuk keranjang ({pct(leaky.cart, leaky.views)}).</div></li>
-            )}
-            {!(worst && worst.lost > 0) && !bestSource && !leaky && <li className="text-zinc-500">Belum cukup data.</li>}
-          </ul>
-        </Box>
-
-        <Box title="Berhenti di tahap" hint="Tahap terjauh tiap pengunjung. Klik untuk melihat orangnya.">
-          <ul className="space-y-2.5 text-sm">
-            {STAGES.map((s) => (
-              <li key={s.key}>
-                <Link href={href({ days, stage: s.key })} className="block rounded-lg px-1 py-0.5 hover:bg-zinc-50">
-                  <div className="flex justify-between text-xs"><span className="text-zinc-600">{s.label}</span><span className="font-medium tabular-nums">{f.farthest[s.key].toLocaleString("id-ID")}</span></div>
-                  <div className="mt-1 h-1.5 rounded bg-zinc-100"><div className={`h-1.5 rounded ${s.key === "purchase" ? "bg-[#00b894]" : "bg-[#257de0]"}`} style={{ width: `${(f.farthest[s.key] / farMax) * 100}%` }} /></div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Box>
-      </div>
-
-      <Box title="Produk paling diminati" hint="Pengunjung unik. Tertarik = 15 detik di halaman produk, pilih varian, atau buka pilihan beli.">
-        {!r.products.length ? <p className="text-sm text-zinc-500">Belum ada data.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-zinc-600"><tr><th className="py-2">Produk</th><th className="text-right">Lihat</th><th className="text-right">Tertarik</th><th className="text-right">Baca ulasan</th><th className="text-right">Keranjang</th><th className="text-right">Lihat → keranjang</th></tr></thead>
+          </div>
+        </section>
+        <section className="min-w-0">
+          <h2 className="text-sm font-bold">Produk paling diminati</h2>
+          <p className="mt-0.5 mb-3 text-xs text-zinc-500">Pengunjung unik. Tertarik = 15 detik di halaman produk, pilih varian, atau buka pilihan beli.</p>
+          <div className="tblbox">
+            <table className="tbl stack">
+              <thead><tr><th>Produk</th><th className="text-right">Lihat</th><th className="text-right">Tertarik</th><th className="text-right">Baca ulasan</th><th className="text-right">Keranjang</th><th className="text-right">Lihat ke keranjang</th></tr></thead>
               <tbody>
                 {r.products.map((p) => (
-                  <tr key={p.slug} className="border-t border-zinc-100 tabular-nums">
-                    <td className="py-1.5 pr-3">{p.name}</td><td className="text-right">{p.views}</td><td className="text-right">{p.interest}</td>
-                    <td className="text-right">{p.reviews}</td><td className="text-right">{p.cart}</td><td className="text-right">{pct(p.cart, p.views)}</td>
+                  <tr key={p.slug}>
+                    <td className="font-semibold"><span className="line-clamp-2" title={p.name}>{p.name}</span></td>
+                    <td data-l="Lihat" className="text-right tabular-nums">{num(p.views)}</td>
+                    <td data-l="Tertarik" className="text-right tabular-nums">{num(p.interest)}</td>
+                    <td data-l="Baca ulasan" className="text-right tabular-nums">{num(p.reviews)}</td>
+                    <td data-l="Keranjang" className="text-right tabular-nums">{num(p.cart)}</td>
+                    <td data-l="Lihat ke keranjang" className="text-right font-semibold tabular-nums">{pct(p.cart, p.views)}</td>
                   </tr>
                 ))}
+                {!r.products.length && <tr><td colSpan={6} className="empty">Belum ada produk yang dilihat di periode ini.</td></tr>}
               </tbody>
             </table>
           </div>
-        )}
-      </Box>
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Box title="Katalog & kategori yang dilihat"><Bars rows={r.categories.map((c) => ({ label: c.name, value: c.visitors, sub: `${c.views}× dibuka` }))} /></Box>
-        <Box title="Kata pencarian"><Bars rows={r.searches.map((s) => ({ label: s.q, value: s.visitors, sub: `${s.count}× dicari` }))} /></Box>
-        <Box title="Perangkat"><Bars rows={r.devices.map((d) => ({ label: d.device, value: d.visitors }))} /></Box>
+        </section>
       </div>
 
-      <Box title="Pengunjung" hint="200 pengunjung terakhir. Klik untuk melihat perjalanannya.">
-        <div className="mb-3 flex flex-wrap gap-2 text-sm">
-          <Link href={href({ days })} className={`rounded-full border px-3 py-1 ${!stage ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"}`}>Semua</Link>
-          {STAGES.map((s) => (
-            <Link key={s.key} href={href({ days, stage: s.key })} className={`rounded-full border px-3 py-1 ${stage === s.key ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"}`}>
-              Berhenti di: {s.label}
-            </Link>
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <Box title="Katalog dan kategori yang dilihat"><Bars empty="Belum ada kategori yang dibuka." rows={r.categories.map((c) => ({ label: c.name, value: c.visitors, sub: `dibuka ${num(c.views)} kali` }))} /></Box>
+        <Box title="Kata pencarian"><Bars empty="Belum ada yang memakai pencarian." rows={r.searches.map((s) => ({ label: s.q, value: s.visitors, sub: `dicari ${num(s.count)} kali` }))} /></Box>
+        <Box title="Perangkat"><Bars empty="Belum ada kunjungan." rows={r.devices.map((d) => ({ label: d.device, value: d.visitors }))} /></Box>
+      </div>
+
+      <section id="pengunjung" className="min-w-0 scroll-mt-20">
+        <h2 className="text-sm font-bold">Pengunjung</h2>
+        <p className="mt-0.5 mb-3 text-xs text-zinc-500">Dikelompokkan menurut tahap terjauh, paling banyak 200 pengunjung terakhir. Klik nama untuk melihat perjalanannya.</p>
+        <nav className="seg" aria-label="Berhenti di tahap">
+          {[{ key: "", label: "Semua", n: stopped }, ...STAGES.map((s) => ({ key: s.key, label: s.label, n: f.farthest[s.key] }))].map((t) => (
+            <Link key={t.key} href={href({ days, stage: t.key })} scroll={false} aria-current={stage === t.key ? "page" : undefined}>{t.label}<span className="font-medium tabular-nums opacity-80">{num(t.n)}</span></Link>
           ))}
+        </nav>
+        <div className="tblbox mt-3">
+          <table className="tbl stack">
+            <thead><tr><th>Pengunjung</th><th>Tahap terjauh</th><th>Produk terakhir</th><th>Sumber</th><th>Terakhir aktif</th><th className="text-right">Event</th></tr></thead>
+            <tbody>
+              {visitors.map((v) => (
+                <tr key={v.vid} className={v.vid === vid ? "bg-brand-soft" : undefined}>
+                  <td><div><Link className="font-semibold text-brand hover:underline" scroll={false} href={href({ days, stage, vid: v.vid })}>{visitorName(v)}</Link><div className="text-xs text-zinc-500">{v.device}, {v.sessions} sesi</div></div></td>
+                  <td data-l="Tahap terjauh"><div><span className={`badge ${STAGE_BADGE[v.stage]}`}>{STAGE_LABEL[v.stage]}</span>{v.value > 0 && <div className="mt-1 text-xs text-zinc-500 tabular-nums">{rp(v.value)}</div>}</div></td>
+                  <td data-l="Produk terakhir"><span className="line-clamp-2 min-w-0" title={v.last_product || undefined}>{v.last_product || "-"}</span></td>
+                  <td data-l="Sumber" className="text-zinc-600"><span className="min-w-0 break-words">{v.source}</span></td>
+                  <td data-l="Terakhir aktif" className="whitespace-nowrap text-zinc-600 tabular-nums">{time(v.last_at)}</td>
+                  <td data-l="Event" className="text-right tabular-nums">{num(v.events)}</td>
+                </tr>
+              ))}
+              {!visitors.length && <tr><td colSpan={6} className="empty">{stage ? <>Tidak ada pengunjung yang berhenti di tahap ini. <Link href={href({ days })} scroll={false} className="font-semibold text-brand underline">Lihat semua</Link></> : "Belum ada pengunjung di periode ini."}</td></tr>}
+            </tbody>
+          </table>
         </div>
-        {!visitors.length ? <p className="text-sm text-zinc-500">Belum ada pengunjung.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-zinc-600"><tr><th className="py-2">Terakhir aktif</th><th>Pengunjung</th><th>Tahap terjauh</th><th>Produk terakhir</th><th>Sumber</th><th className="text-right">Event</th></tr></thead>
-              <tbody>
-                {visitors.map((v) => (
-                  <tr key={v.vid} className={`border-t border-zinc-100 ${v.vid === vid ? "bg-brand/5" : ""}`}>
-                    <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">{time(v.last_at)}</td>
-                    <td className="pr-3"><Link className="underline" href={href({ days, stage, vid: v.vid })}>{v.name || `Pengunjung ${v.vid.slice(-6)}`}</Link><span className="block text-xs text-zinc-500">{v.device} · {v.sessions} sesi</span></td>
-                    <td className="pr-3"><span className={`rounded px-2 py-0.5 text-xs ${STAGE_TONE[v.stage]}`}>{STAGE_LABEL[v.stage]}</span>{v.value > 0 && <span className="block text-xs text-zinc-500">{rp(v.value)}</span>}</td>
-                    <td className="pr-3">{v.last_product || "-"}</td>
-                    <td className="pr-3">{v.source}</td>
-                    <td className="text-right tabular-nums">{v.events}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Box>
-    </div>
+      </section>
+
+      {vid && <JourneyDrawer name={visitorName(visitors.find((v) => v.vid === vid) ?? { vid })} journey={journey} close={href({ days, stage })} />}
+    </>
   );
 }

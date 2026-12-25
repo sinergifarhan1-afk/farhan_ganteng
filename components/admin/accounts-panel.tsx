@@ -36,9 +36,9 @@ export function AccountsPanel({ accounts, me, canCreateLogin, storeLabel }: { ac
 
   return (
     <>
-      <section className="card space-y-3">
+      <section className="card space-y-4">
         <h2 className="h2">Tambah akun staf di {storeLabel}</h2>
-        <form onSubmit={add} className="grid gap-3 md:grid-cols-[1fr_160px]">
+        <form onSubmit={add} className="grid gap-3 md:max-w-3xl md:grid-cols-[1fr_180px]">
           <div><label className="lbl" htmlFor="acc-email">Email</label><input id="acc-email" name="email" type="email" required className="inp" autoComplete="off" /></div>
           <div><label className="lbl" htmlFor="acc-role">Role</label>
             <select id="acc-role" name="role" className="inp" defaultValue="cs">{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>
@@ -46,38 +46,39 @@ export function AccountsPanel({ accounts, me, canCreateLogin, storeLabel }: { ac
             <input id="acc-pass" name="password" type="password" minLength={8} className="inp" autoComplete="new-password" placeholder={canCreateLogin ? "Minimal 8 karakter" : "Kosongkan: buat akun login di Supabase"} disabled={!canCreateLogin} />
             <p className="hint">{canCreateLogin
               ? "Isi untuk membuat akun login sekaligus. Kosongkan bila email ini sudah punya akun login."
-              : "Kunci SUPABASE_SERVICE_ROLE_KEY belum ada di env Vercel: buat akun loginnya di dashboard Supabase (Authentication → Add user), lalu daftarkan email di sini."}</p></div>
+              : "Kunci SUPABASE_SERVICE_ROLE_KEY belum ada di env Vercel: buat akun loginnya di dashboard Supabase (menu Authentication, lalu Add user), lalu daftarkan email di sini."}</p></div>
           <div className="md:col-span-2"><button className="btn" disabled={busy}>{busy ? "Menyimpan…" : "Simpan akun"}</button></div>
         </form>
-        <ul className="space-y-1 text-sm text-zinc-600">{ROLES.map((r) => <li key={r}><b>{ROLE_LABEL[r]}:</b> {ACCESS[r]}</li>)}</ul>
+        <dl className="grid gap-x-4 gap-y-1.5 border-t border-zinc-200 pt-4 text-[13px] sm:grid-cols-[110px_1fr]">{ROLES.map((r) => <div key={r} className="sm:contents"><dt className="font-semibold">{ROLE_LABEL[r]}</dt><dd className="text-zinc-600">{ACCESS[r]}</dd></div>)}</dl>
         <Notice msg={msg} />
       </section>
 
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-600"><tr><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3"></th></tr></thead>
+      <div className="tblbox">
+        <table className="tbl stack">
+          <thead><tr><th>Email</th><th>Role</th><th><span className="sr-only">Aksi</span></th></tr></thead>
           <tbody>
             {accounts.map((a) => (
-              <tr key={a.email} className="border-t border-zinc-100">
-                <td className="p-3">{a.email}{a.email === me && <span className="ml-1 text-xs text-zinc-500">(Anda)</span>}</td>
-                <td className="p-3">
+              <tr key={a.email}>
+                <td><span className="font-semibold break-all">{a.email}</span>{a.email === me && <span className="ml-1.5 text-xs text-zinc-500">(Anda)</span>}</td>
+                <td data-l="Role">
                   {a.fixed || a.email === me ? (
-                    <span>{ROLE_LABEL[a.role]}{a.fixed && <span className="ml-1 text-xs text-zinc-500">· ADMIN_EMAILS</span>}</span>
+                    <div><span className="badge b-mute">{ROLE_LABEL[a.role]}</span>{a.fixed && <div className="mt-1 text-xs text-zinc-500">Diatur lewat ADMIN_EMAILS</div>}</div>
                   ) : (
-                    <select aria-label={`Role ${a.email}`} className="inp py-1" value={a.role} disabled={busy}
+                    <select aria-label={`Role ${a.email}`} className="inp max-w-44" value={a.role} disabled={busy}
                       onChange={(e) => act(saveAccountAction({ email: a.email, role: e.target.value as Role }))}>
                       {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                     </select>
                   )}
                 </td>
-                <td className="p-3 text-right">
+                <td className="text-right">
                   {!a.fixed && a.email !== me && (
-                    <button className="text-sm text-red-700 hover:underline" disabled={busy}
+                    <button type="button" className="btn-danger btn-sm" disabled={busy} aria-label={`Cabut akses ${a.email}`}
                       onClick={() => { if (confirm(`Cabut akses admin ${a.email}?`)) act(removeAccountAction(a.email)); }}>Cabut akses</button>
                   )}
                 </td>
               </tr>
             ))}
+            {!accounts.length && <tr><td colSpan={3} className="empty">Belum ada akun staf. Tambahkan lewat formulir di atas.</td></tr>}
           </tbody>
         </table>
       </div>

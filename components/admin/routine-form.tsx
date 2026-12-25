@@ -26,8 +26,8 @@ export function RoutineForm({ initial, products }: { initial: Record<string, unk
         {!steps.length && <p className="text-[13px] text-zinc-500">Belum ada langkah. Tekan Tambah langkah untuk mulai menyusun.</p>}
         <div>
           {steps.map((s, i) => (
-            <div key={i} className="grid items-end gap-2 border-t border-zinc-200 py-4 first:border-t-0 sm:grid-cols-2 xl:grid-cols-[2fr_130px_1fr_auto_auto]">
-              <div><label className="lbl">Produk</label><select className="inp" value={s.product_id} onChange={(e) => set("steps", steps.map((x, j) => (j === i ? { ...x, product_id: Number(e.target.value) } : x)))}>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+            <div key={i} className="grid items-end gap-2 border-t border-zinc-200 py-4 first:border-t-0 sm:grid-cols-2 xl:grid-cols-[150px_1fr_auto_auto]">
+              <div className="sm:col-span-2 xl:col-span-4"><label className="lbl">Produk</label><select className="inp" value={s.product_id} onChange={(e) => set("steps", steps.map((x, j) => (j === i ? { ...x, product_id: Number(e.target.value) } : x)))}>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
               <div><label className="lbl">Waktu</label><select className="inp" value={s.time} onChange={(e) => set("steps", steps.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))}>{Object.entries(config.times).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
               <div><label className="lbl">Nama langkah</label><input className="inp" required value={s.step} onChange={(e) => set("steps", steps.map((x, j) => (j === i ? { ...x, step: e.target.value } : x)))} /></div>
               <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={s.core} onChange={(e) => set("steps", steps.map((x, j) => (j === i ? { ...x, core: e.target.checked } : x)))} />Langkah inti</label>

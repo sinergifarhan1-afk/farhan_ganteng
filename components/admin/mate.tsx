@@ -116,7 +116,7 @@ export function Tabs({ items, value, href, label }: { items: (readonly [string, 
 /** Kotak cari (form GET); `keep` = parameter lain yang ikut dipertahankan. */
 export function SearchForm({ value, placeholder, label, keep = {} }: { value?: string; placeholder: string; label: string; keep?: Record<string, string | undefined> }) {
   return (
-    <form role="search" className="flex min-w-0 flex-1 gap-2 md:max-w-sm">
+    <form role="search" className="flex min-w-0 flex-[1_1_240px] gap-2 md:max-w-sm">
       {Object.entries(keep).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
       <div className="relative min-w-0 flex-1">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4" /></svg>

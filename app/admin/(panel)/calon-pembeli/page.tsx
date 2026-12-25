@@ -32,7 +32,7 @@ function ago(d: Date, now: number) {
   return `${Math.round(m / 1440)} hari lalu`;
 }
 
-const followText = (l: LeadRow) => `Halo${l.customer_name ? ` Kak ${l.customer_name}` : ""}, kami dari Reglow. Pesananmu belum selesai, ada yang bisa kami bantu?`;
+const followText = (l: LeadRow) => `Halo${l.customer_name ? ` Kak ${l.customer_name}` : ""}, kami dari ${currentStore().label}. Pesananmu belum selesai, ada yang bisa kami bantu?`;
 
 /** Pratinjau calon pembeli: kontak, alamat, keranjang, sumber iklan, tindak lanjut. */
 function QuickView({ l, imgs, names }: { l: LeadRow; imgs: Map<string, string>; names: Map<string, AdInfo> }) {
