@@ -59,6 +59,14 @@ export function masterSku(code: string): string | null {
 
 export interface ScsItem { sku: string; name: string; qty: number; price: number }
 
+/** SCS menolak nama item lebih dari 200 huruf (invalid_body). */
+const NAME_MAX = 200;
+function itemName(name: string, suffix = ""): string {
+  const base = String(name ?? "").replace(/\s+/g, " ").trim();
+  const room = NAME_MAX - suffix.length;
+  return (base.length > room ? base.slice(0, room - 1).trimEnd() + "…" : base) + suffix;
+}
+
 /** "AMDSP AMBRT", "AMRNP 2" -> [{sku, mult}]; null bila ada kode yang tidak dikenal. */
 function parts(sku: string): { sku: string; mult: number }[] | null {
   const out: { sku: string; mult: number }[] = [];
@@ -91,11 +99,11 @@ export function scsItems(items: OrderItem[], ref: Map<string, number> = new Map(
     const bundle = bundleSet.get(norm(raw).toUpperCase());
     const ps = bundle ? null : parts(raw);
     if (bundle || !ps) {
-      out.push({ sku: bundle ?? raw, name: i.name, qty, price });
+      out.push({ sku: bundle ?? raw, name: itemName(i.name), qty, price });
       continue;
     }
     if (ps.length === 1 && ps[0].mult === 1) {
-      out.push({ sku: ps[0].sku, name: i.name, qty, price });
+      out.push({ sku: ps[0].sku, name: itemName(i.name), qty, price });
       continue;
     }
     // Harga dibagi ke isi paket menurut harga satuan acuan; hadiah mendapat 0.
@@ -109,7 +117,7 @@ export function scsItems(items: OrderItem[], ref: Map<string, number> = new Map(
     ps.forEach((p, k) => {
       const unit = Math.ceil(shares[k] / p.mult);
       unitTotal += unit * p.mult;
-      out.push({ sku: p.sku, name: ps.length > 1 ? `${i.name} (bundling)` : i.name, qty: qty * p.mult, price: unit });
+      out.push({ sku: p.sku, name: ps.length > 1 ? itemName(i.name, " (bundling)") : itemName(i.name), qty: qty * p.mult, price: unit });
     });
     extraDiscount += (unitTotal - price) * qty;
   }
