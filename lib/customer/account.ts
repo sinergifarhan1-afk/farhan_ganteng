@@ -7,6 +7,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Db } from "@/lib/db/sql";
+import { storeById } from "@/lib/store/site";
 import { ensureCustomerTables } from "./schema";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -68,15 +69,21 @@ export async function ensureCustomer(db: Db, store: string, phone: string, name:
 }
 
 const LINK_HOURS = 72;
+const LINK_DEAD = "Link sudah tidak berlaku. Minta link baru ke CS.";
+/** Mengikuti toko pemilik akun, bukan STORE_ID: admin satu toko bisa menindaklanjuti order toko lain. */
+const keepsLinks = (store: string) => !!storeById(store).keepSetupLinks;
+
 /**
- * Link pribadi untuk membuat password (berlaku 72 jam). Link yang sudah terkirim sebelumnya tetap berlaku, karena pesan
- * bisa terkirim lebih dari sekali (otomatis + CS, kirim ulang, order kedua) dan pelanggan bisa membuka pesan yang mana saja.
- * Semua link akun ini mati begitu password dibuat (redeemSetupLink).
+ * Link pribadi sekali pakai untuk membuat password (berlaku 72 jam). Bawaan: link lama akun ini tidak berlaku lagi.
+ * Toko dengan keepSetupLinks: link yang sudah terkirim tetap berlaku, karena pesan bisa terkirim lebih dari sekali
+ * (otomatis + CS, order kedua). Semuanya mati begitu password dibuat.
  */
 export async function createSetupLink(db: Db, id: number, now: Date = new Date()): Promise<string> {
   await ensureCustomerTables(db);
   const token = randomBytes(32).toString("base64url");
-  await db.query("delete from customer_links where customer_id = $1 and expires_at <= $2", [id, now.toISOString()]);
+  const [c] = await db.query<{ store_id: string }>("select store_id from customers where id = $1", [id]);
+  if (c && keepsLinks(c.store_id)) await db.query("delete from customer_links where customer_id = $1 and expires_at <= $2", [id, now.toISOString()]);
+  else await db.query("delete from customer_links where customer_id = $1", [id]);
   await db.query("insert into customer_links (customer_id, token_hash, expires_at, created_at) values ($1, $2, $3, $4)",
     [id, tokenHash(token), new Date(now.getTime() + LINK_HOURS * 3600000).toISOString(), now.toISOString()]);
   return token;
@@ -89,16 +96,21 @@ export async function setupLinkCustomer(db: Db, token: string | undefined, now: 
   const [r] = await db.query<Customer>(
     `select c.id, c.store_id, c.phone, c.name, c.email, c.must_change, c.last_login_at from customer_links l join customers c on c.id = l.customer_id
       where l.token_hash = $1 and l.expires_at > $2`, [tokenHash(token), now.toISOString()]);
-  return r ? row(r) : null;
+  // Link yang tersisa (mis. dibuat bersamaan dengan penyimpanan password) tidak boleh mengganti password yang sudah dibuat.
+  if (!r || (keepsLinks(r.store_id) && !r.must_change)) return null;
+  return row(r);
 }
 
 /** Simpan password dari link, hapus link, akhiri sesi lama, lalu langsung masuk. */
 export async function redeemSetupLink(db: Db, token: string, password: string, now: Date = new Date()): Promise<{ token: string; customer: Customer }> {
   const c = await setupLinkCustomer(db, token, now);
-  if (!c) throw new Error("Link sudah tidak berlaku. Minta link baru ke CS.");
+  if (!c) throw new Error(LINK_DEAD);
   const pw = String(password ?? "");
   if (pw.length < 8 || pw.length > 100) throw new Error("Password minimal 8 karakter.");
-  await db.query("update customers set password_hash = $2, must_change = false where id = $1", [c.id, await hashPassword(pw)]);
+  // Beberapa link bisa hidup bersamaan: hanya yang pertama menyimpan yang berhasil.
+  const [saved] = await db.query<{ id: number }>(
+    `update customers set password_hash = $2, must_change = false where id = $1${keepsLinks(c.store_id) ? " and must_change" : ""} returning id`, [c.id, await hashPassword(pw)]);
+  if (!saved) throw new Error(LINK_DEAD);
   await db.query("delete from customer_links where customer_id = $1", [c.id]);
   await db.query("delete from customer_sessions where customer_id = $1", [c.id]);
   return { token: await startSession(db, c.id, now), customer: { ...c, must_change: false } };

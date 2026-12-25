@@ -29,17 +29,16 @@ describe("akun pelanggan", () => {
     expect(await login(db, "reglow", "081234567890", "", NOW)).toBeNull();
   });
 
-  it("link buat password: sekali pakai, berlaku 72 jam, link lama tetap berlaku sampai password dibuat, lalu langsung masuk", async () => {
+  it("link buat password: sekali pakai, berlaku 72 jam, link baru membatalkan yang lama, lalu langsung masuk", async () => {
     const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
     const old = await createSetupLink(db, a.id, NOW);
     const t = await createSetupLink(db, a.id, NOW);
-    expect((await setupLinkCustomer(db, old, NOW))?.phone).toBe("6281234567890");
+    expect(await setupLinkCustomer(db, old, NOW)).toBeNull();
     expect((await setupLinkCustomer(db, t, NOW))?.phone).toBe("6281234567890");
     expect(await setupLinkCustomer(db, t, new Date(NOW.getTime() + 73 * 3600000))).toBeNull();
     await expect(redeemSetupLink(db, t, "pendek", NOW)).rejects.toThrow("minimal 8");
     const s = await redeemSetupLink(db, t, "rahasiaku1", NOW);
     expect((await sessionCustomer(db, s.token, NOW))?.must_change).toBe(false);
-    await expect(redeemSetupLink(db, old, "rahasiaku2", NOW)).rejects.toThrow("Link sudah tidak berlaku");
     await expect(redeemSetupLink(db, t, "rahasiaku2", NOW)).rejects.toThrow("Link sudah tidak berlaku");
     expect((await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW)).needsSetup).toBe(false);
   });

@@ -32,18 +32,6 @@ describe("follow up akses akun manual (dashboard)", () => {
     expect(o.log).not.toContain(link![1]);
   });
 
-  it("link yang sudah terkirim tetap bisa dibuka setelah CS kirim ulang atau order kedua masuk; semua mati setelah password dibuat", async () => {
-    const tokenOf = (t: string) => decodeURIComponent(/atur\?t=([A-Za-z0-9_-]+)/.exec(t)![1]);
-    const a = await order("RGI-1", "081234567890");
-    const b = await order("RGI-2", "081234567890");
-    const first = tokenOf((await followupMessage({ ...base, db }, a)).text);
-    const resent = tokenOf((await followupMessage({ ...base, db }, a)).text);
-    const second = tokenOf((await followupMessage({ ...base, db }, b)).text);
-    for (const t of [first, resent, second]) expect((await setupLinkCustomer(db, t, NOW))?.phone).toBe("6281234567890");
-    await redeemSetupLink(db, first, "rahasiaku1", NOW);
-    for (const t of [first, resent, second]) expect(await setupLinkCustomer(db, t, NOW)).toBeNull();
-  });
-
   it("pelanggan yang sudah punya password: tanpa link buat password", async () => {
     const a = await ensureCustomer(db, "reglow", "081234567890", "Rina", NOW);
     await redeemSetupLink(db, await createSetupLink(db, a.id, NOW), "rahasiaku1", NOW);
