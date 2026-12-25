@@ -1,0 +1,28 @@
+import { connection } from "next/server";
+import { db } from "@/lib/db/server";
+import { cachedPopups } from "@/lib/push/cached";
+import { popupEvent } from "@/lib/push/http";
+import { publicPopups } from "@/lib/push/popup";
+import { currentStore } from "@/lib/store/site";
+
+/** Aturan pop-up yang sedang berlaku. Jadwal dicek di sini, di luar cache data. */
+export async function GET() {
+  await connection();
+  if (!currentStore().popups) return new Response(null, { status: 404 });
+  try {
+    const { popups, key } = await cachedPopups();
+    const list = publicPopups(popups, Date.now());
+    return Response.json({ popups: list, key: list.some((p) => p.ask_push) ? key : "" }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=60" } });
+  } catch (e) {
+    // Tabel belum bisa dibuat atau database bermasalah: toko tetap jalan tanpa pop-up.
+    console.error("popup gagal dibaca:", e);
+    return Response.json({ popups: [], key: "" }, { headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+/** Hitungan tampil, klik, dan tutup dari popup.js. */
+export async function POST(req: Request) {
+  await connection();
+  if (!currentStore().popups) return new Response(null, { status: 404 });
+  return popupEvent(req, { db: db(), site: currentStore().id });
+}

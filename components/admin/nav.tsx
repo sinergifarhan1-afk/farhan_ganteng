@@ -5,7 +5,7 @@ import { can, permForPath, type Role } from "@/lib/admin/roles";
 
 const GROUPS = [
   ["Penjualan", [["/admin/order", "Order"], ["/admin/follow-up-akun", "Follow Up Akun"], ["/admin/calon-pembeli", "Calon Pembeli"], ["/admin/chat", "Chat"]]],
-  ["Katalog", [["/admin/produk", "Produk"], ["/admin/kategori", "Kategori"], ["/admin/rutinitas", "Rutinitas"], ["/admin/ulasan", "Ulasan"], ["/admin/impor", "Impor dari Shopee"]]],
+  ["Katalog", [["/admin/produk", "Produk"], ["/admin/kategori", "Kategori"], ["/admin/rutinitas", "Rutinitas"], ["/admin/ulasan", "Ulasan"], ["/admin/popup", "Pop-up dan Notifikasi"], ["/admin/impor", "Impor dari Shopee"]]],
   ["Pengunjung", [["/admin/perilaku", "Perilaku Pengunjung"], ["/admin/sesi-live", "Sesi Live"]]],
   ["Pengaturan", [["/admin/pengaturan", "Pengaturan Toko"], ["/admin/pengaturan-checkout", "Pengaturan Checkout"], ["/admin/akun", "Akun Admin"], ["/admin/password", "Ganti Password"]]],
 ] as const;
@@ -24,6 +24,7 @@ const ICON: Record<string, string> = {
   "/admin/kategori": "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
   "/admin/rutinitas": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
   "/admin/ulasan": "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
+  "/admin/popup": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4",
   "/admin/impor": "M12 4v11 M7 10l5 5 5-5 M4 20h16",
   "/admin/pengaturan": "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4",
   "/admin/pengaturan-checkout": "M3 6h18v12H3z M3 10h18 M7 15h4",
@@ -35,16 +36,16 @@ const Icon = ({ href, size = 16 }: { href: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d={ICON[href] ?? "M4 12h16"} /></svg>
 );
 
-/** Kelompok menu yang boleh dibuka role ini; kelompok kosong tidak ikut. */
-const groupsFor = (role: Role) => GROUPS.map(([title, items]) => [title, items.filter(([href]) => can(role, permForPath(href)))] as const).filter(([, items]) => items.length > 0);
+/** Kelompok menu yang boleh dibuka role ini; kelompok kosong tidak ikut. Menu Pop-up hanya ada di toko yang memakainya. */
+const groupsFor = (role: Role, popups: boolean) => GROUPS.map(([title, items]) => [title, items.filter(([href]) => can(role, permForPath(href)) && (popups || href !== "/admin/popup"))] as const).filter(([, items]) => items.length > 0);
 const active = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
 /** Menu samping (laptop). */
-export function Nav({ role }: { role: Role }) {
+export function Nav({ role, popups }: { role: Role; popups: boolean }) {
   const path = usePathname();
   return (
     <nav className="flex flex-col gap-4" aria-label="Menu admin">
-      {groupsFor(role).map(([title, items]) => (
+      {groupsFor(role, popups).map(([title, items]) => (
         <div key={title} className="flex flex-col gap-0.5">
           <h2 className="px-2.5 pb-1 text-xs font-semibold text-zinc-500">{title}</h2>
           {items.map(([href, label]) => {
@@ -84,11 +85,11 @@ export function BottomNav({ role }: { role: Role }) {
 }
 
 /** Isi halaman "Lainnya": semua menu dalam kelompoknya. */
-export function MenuList({ role }: { role: Role }) {
+export function MenuList({ role, popups }: { role: Role; popups: boolean }) {
   const row = "flex min-h-12 items-center gap-3 px-4 text-sm font-medium hover:bg-zinc-50";
   return (
     <>
-      {groupsFor(role).map(([title, items]) => (
+      {groupsFor(role, popups).map(([title, items]) => (
         <section key={title}>
           <h2 className="mb-2 text-xs font-semibold text-zinc-500">{title}</h2>
           <div className="card divide-y divide-zinc-200 overflow-hidden p-0">

@@ -17,7 +17,7 @@ export function originUrl(path: string): string {
   return `${base}/storage/v1/object/public/public-media/${enc(path)}`;
 }
 
-const FOLDERS = new Set(["products", "categories", "banners", "store", "reviews", "routines", "uploads"]);
+const FOLDERS = new Set(["products", "categories", "banners", "store", "reviews", "routines", "popup", "uploads"]);
 
 /** Path aman dari segmen URL: hanya folder media toko, tanpa "..". */
 export function safeMediaPath(parts: string[]): string | null {

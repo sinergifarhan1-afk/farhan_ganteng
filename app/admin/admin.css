@@ -93,3 +93,21 @@
 .savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-inline: -1rem; padding: .75rem 1rem; background: #fff; border-top: 1px solid #e2e8f0; }
 @media (min-width: 48rem) { .savebar { margin-inline: -1.5rem; padding-inline: 1.5rem; } }
 @media (max-width: 47.99rem) { .savebar { bottom: calc(3.5rem + env(safe-area-inset-bottom)); } }
+
+/* Halaman Pop-up dan Notifikasi. Dibatasi ke .popup-admin supaya halaman admin lain tidak berubah. */
+@layer components {
+  .popup-admin { @apply flex flex-col gap-5; }
+  .popup-admin .h1 { @apply mb-1; }
+  .popup-admin .sub { @apply max-w-[72ch] text-sm text-zinc-600; }
+  .popup-admin .btn-sm { @apply px-3 py-1.5 text-xs whitespace-nowrap; }
+  .popup-admin .badge { @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap; }
+  .popup-admin .b-ok { @apply bg-emerald-50 text-emerald-700; }
+  .popup-admin .b-info { @apply bg-blue-50 text-blue-700; }
+  .popup-admin .b-warn { @apply bg-amber-50 text-amber-700; }
+  .popup-admin .b-mute { @apply bg-zinc-100 text-zinc-600; }
+  .popup-admin .tblbox { @apply overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1; }
+  .popup-admin .tbl { @apply w-full border-collapse text-left text-sm; }
+  .popup-admin .tbl th { @apply px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-zinc-600; }
+  .popup-admin .tbl td { @apply border-t border-zinc-200 px-3 py-3 align-middle; }
+  .popup-admin .empty { @apply px-4 py-10 text-center text-sm text-zinc-600; }
+}

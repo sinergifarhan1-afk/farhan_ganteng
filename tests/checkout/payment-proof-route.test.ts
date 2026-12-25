@@ -32,6 +32,7 @@ beforeEach(async () => {
   h.db = db;
   h.requireAdmin.mockReset().mockResolvedValue(undefined);
   vi.stubEnv("MIDTRANS_SERVER_KEY", "kunci-uji");
+  vi.stubEnv("STORE_ID", "ceritacantikku");
   api = vi.fn<Net>();
   // next/og memuat modulnya lewat fetch("data:..."); selain itu semua panggilan jaringan masuk ke Midtrans tiruan.
   vi.stubGlobal("fetch", (u: string | URL | Request, init?: RequestInit) => {
@@ -84,6 +85,12 @@ describe("unduh bukti bayar", () => {
     await updateOrder(db, id, { payment_status: "cod" });
     expect((await open()).status).toBe(409);
     await db.query("update orders set store_id = 'toko-lain' where id = $1", [id]);
+    expect((await open()).status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+  });
+  it.each(["reglow", "mybeautyspace", ""])("toko lain (STORE_ID=%s) tidak punya fitur ini", async (store) => {
+    vi.stubEnv("STORE_ID", store);
+    await db.query("update orders set store_id = $2 where id = $1", [id, currentStore().id]);
     expect((await open()).status).toBe(404);
     expect(api).not.toHaveBeenCalled();
   });
