@@ -1,10 +1,11 @@
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { randomBytes, createECDH } from "node:crypto";
 import { createTestDb } from "../db/harness";
 import type { Db } from "@/lib/db/sql";
 import { popupEvent, pushSubscribe } from "@/lib/push/http";
 import { isSafeLink } from "@/lib/push/link";
-import { activePopups, deletePopup, listPopups, publicPopups, savePopup, togglePopup, type PopupInput } from "@/lib/push/popup";
+import { activePopups, deletePopup, listPopups, popupsOn, publicPopups, savePopup, setPopupsOn, togglePopup, type PopupInput } from "@/lib/push/popup";
 import { buildPayload, createMessage, listMessages, sendBatch, type MessageInput } from "@/lib/push/send";
 import { isPushEndpoint, parseSubscription, saveSubscription, subscriberStats } from "@/lib/push/subscriptions";
 import { vapidKeys } from "@/lib/push/vapid";
@@ -17,11 +18,11 @@ let pg: Awaited<ReturnType<typeof createTestDb>>["pg"];
 
 const columns = async () => (await db.query<{ c: string }>(
   `select table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, '') c from information_schema.columns
-   where table_name in ('store_popups', 'popup_stats', 'push_subscriptions', 'push_messages') order by 1`,
+   where table_name in ('store_popups', 'popup_stats', 'push_subscriptions', 'push_messages', 'store_popup_settings') order by 1`,
 )).map((r) => r.c);
 
 beforeAll(async () => { ({ db, pg } = await createTestDb()); });
-beforeEach(async () => { if (created) await pg.exec("delete from push_subscriptions; delete from push_messages; delete from store_popups; delete from rate_hits;"); });
+beforeEach(async () => { if (created) await pg.exec("delete from push_subscriptions; delete from push_messages; delete from store_popups; delete from store_popup_settings; delete from rate_hits;"); });
 let created = false;
 
 function subscription(host = "fcm.googleapis.com") {
@@ -36,19 +37,66 @@ const add = async (store: string, n: number) => {
 };
 const BASE: PopupInput = {
   name: "Uji", enabled: true, priority: 0, title: "Halo", body: "", image: null, button_label: "", button_link: "", ask_push: false, starts_at: null, ends_at: null,
-  trigger_type: "product_idle", trigger_value: 30, pages: ["product"], device: "all", visitor: "all", cart: "all", frequency: "session", freq_days: 1, stop_on_click: true,
+  trigger_type: "product_idle", trigger_value: 30, event_name: "", event_count: 1, event_not: "", event_product: "", pages: ["product"], device: "all", visitor: "all", cart: "all", frequency: "session", freq_days: 1, stop_on_click: true,
 };
 const MSG: MessageInput = { title: "Promo", body: "Diskon hari ini", url: "#/produk", image: "popup/a.png" };
 
 test("tabel dibuat sendiri bila migrasi belum dijalankan, sama persis dengan migrasi, dan tertutup untuk anon", async () => {
   const migrated = await columns();
-  await pg.exec("drop table popup_stats; drop table store_popups; drop table push_subscriptions; drop table push_messages;");
+  await pg.exec("drop table popup_stats; drop table store_popups; drop table push_subscriptions; drop table push_messages; drop table store_popup_settings;");
+  expect(await popupsOn(db, A)).toBe(true);
   expect(await listPopups(db, A)).toEqual([]);
   expect(await activePopups(db, A, media)).toEqual([]);
   expect(await columns()).toEqual(migrated);
   created = true;
   await pg.exec("set role anon");
   try { await expect(pg.query("select * from push_subscriptions")).rejects.toThrow(/permission denied/); } finally { await pg.exec("reset role"); }
+});
+
+test("tabel dari migrasi pertama dilengkapi otomatis, isinya tetap ada, hasilnya sama dengan migrasi kedua", async () => {
+  const con = async () => (await db.query<{ d: string }>("select pg_get_constraintdef(oid) d from pg_constraint where conname = 'store_popups_trigger_type_check'"))[0].d;
+  const [cols, check] = [await columns(), await con()];
+  await pg.exec("drop table store_popup_settings, popup_stats, store_popups, push_subscriptions, push_messages");
+  await pg.exec(readFileSync("supabase/migrations/20261225000001_popup_notifikasi.sql", "utf8"));
+  expect(await columns()).not.toEqual(cols);
+  const [{ id }] = await db.query<{ id: number }>("insert into store_popups (store_id, name, enabled, trigger_type, trigger_value) values ($1, 'Lama', true, 'product_idle', 30) returning id::int id", [A]);
+  vi.resetModules();
+  const fresh = await import("@/lib/push/popup");
+  expect(await fresh.listPopups(db, A)).toMatchObject([{ id, enabled: true, event_name: "", event_count: 1 }]);
+  expect(await columns()).toEqual(cols);
+  expect(await con()).toBe(check);
+  expect(check).toContain("event");
+});
+
+test("mati satu, mati semua, dan aktif lagi mengembalikan status semula; toko lain tidak ikut", async () => {
+  const names = async (s = A) => (await activePopups(db, s, media)).map((p) => p.title).sort();
+  const status = async () => (await listPopups(db, A)).map((p) => [p.name, p.enabled]).sort();
+  const one = await savePopup(db, A, null, { ...BASE, name: "satu", title: "satu" });
+  await savePopup(db, A, null, { ...BASE, name: "dua", title: "dua" });
+  await savePopup(db, B, null, { ...BASE, title: "lain" });
+  await togglePopup(db, A, one, false);
+  expect(await names()).toEqual(["dua"]);
+  const before = await status();
+  await setPopupsOn(db, A, false);
+  expect(await popupsOn(db, A)).toBe(false);
+  expect(await names()).toEqual([]);
+  expect(await names(B)).toEqual(["lain"]);
+  expect(await status()).toEqual(before);
+  await setPopupsOn(db, A, true);
+  expect(await names()).toEqual(["dua"]);
+  expect(await status()).toEqual(before);
+});
+
+test("pemicu event: disimpan, dikirim ke toko, dan ditolak bila salah", async () => {
+  const E: PopupInput = { ...BASE, trigger_type: "event", event_name: "ViewContent", event_not: "AddToCart" };
+  await db.query("insert into products (store_id, slug, name) values ($1, 'serum-uji', 'Serum Uji')", [A]);
+  const id = await savePopup(db, A, null, { ...E, event_product: "serum-uji" });
+  expect(publicPopups(await activePopups(db, A, media), Date.now())[0]).toMatchObject({ trigger: "event", event: { event: "ViewContent", count: 1, not: "AddToCart", wait: 30, product: "serum-uji" } });
+  await expect(savePopup(db, B, null, { ...E, event_product: "serum-uji" })).rejects.toThrow(/tidak ada di toko/);
+  for (const [x, m] of [[{ event_name: "Purchase" }, /event yang memulai/], [{ event_not: "ViewContent" }, /berbeda/], [{ event_count: 21 }, /1 sampai 20/], [{ trigger_value: 3601 }, /3600/], [{ event_not: "PopupShown" }, /tidak dikenal/]] as const) await expect(savePopup(db, A, null, { ...E, ...x })).rejects.toThrow(m);
+  await savePopup(db, A, id, { ...E, trigger_type: "delay" });
+  expect((await listPopups(db, A))[0]).toMatchObject({ event_name: "", event_not: "", event_count: 1 });
+  expect((await activePopups(db, A, media))[0].event).toBeNull();
 });
 
 test("banyak pop-up per toko, terpisah antar toko, urut prioritas, dan mengikuti jadwal", async () => {

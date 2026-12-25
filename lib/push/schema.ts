@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db/sql";
 
-/** Sama dengan supabase/migrations/20261225000001_popup_notifikasi.sql (server produksi tidak menjalankan migrasi). */
+/** Gabungan migrasi 20261225000001_popup_notifikasi.sql dan 20261225000002_popup_event_sakelar.sql (server produksi tidak menjalankan migrasi). */
 export const ENSURE_STATEMENTS = [
   `create table if not exists store_popups (
   id bigint generated always as identity primary key,
@@ -16,7 +16,7 @@ export const ENSURE_STATEMENTS = [
   ask_push boolean not null default false,
   starts_at timestamptz,
   ends_at timestamptz,
-  trigger_type text not null default 'delay' check (trigger_type in ('delay', 'product_idle', 'scroll', 'idle', 'exit', 'views', 'added', 'cart', 'search_empty')),
+  trigger_type text not null default 'delay',
   trigger_value int not null default 0,
   pages text[] not null default '{}',
   device text not null default 'all' check (device in ('all', 'phone', 'desktop')),
@@ -28,6 +28,14 @@ export const ENSURE_STATEMENTS = [
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 )`,
+  `alter table store_popups
+  drop constraint if exists store_popups_trigger_type_check,
+  add constraint store_popups_trigger_type_check check (trigger_type in ('delay', 'product_idle', 'scroll', 'idle', 'exit', 'views', 'added', 'cart', 'search_empty', 'event'))`,
+  `alter table store_popups
+  add column if not exists event_name text not null default '',
+  add column if not exists event_count int not null default 1,
+  add column if not exists event_not text not null default '',
+  add column if not exists event_product text not null default ''`,
   `create index if not exists store_popups_store_idx on store_popups (store_id, id)`,
   `create table if not exists popup_stats (
   popup_id bigint not null references store_popups (id) on delete cascade,
@@ -36,6 +44,11 @@ export const ENSURE_STATEMENTS = [
   clicked int not null default 0,
   closed int not null default 0,
   primary key (popup_id, day)
+)`,
+  `create table if not exists store_popup_settings (
+  store_id text primary key,
+  popups_on boolean not null default true,
+  updated_at timestamptz not null default now()
 )`,
   `create table if not exists push_subscriptions (
   id bigint generated always as identity primary key,
@@ -66,18 +79,19 @@ export const ENSURE_STATEMENTS = [
   `create index if not exists push_messages_store_idx on push_messages (store_id, id desc)`,
   `alter table store_popups enable row level security`,
   `alter table popup_stats enable row level security`,
+  `alter table store_popup_settings enable row level security`,
   `alter table push_subscriptions enable row level security`,
   `alter table push_messages enable row level security`,
-  `do $$ begin if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on store_popups, popup_stats, push_subscriptions, push_messages from anon; end if; end $$`,
-  `do $$ begin if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on store_popups, popup_stats, push_subscriptions, push_messages from authenticated; end if; end $$`,
+  `do $$ begin if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on store_popups, popup_stats, store_popup_settings, push_subscriptions, push_messages from anon; end if; end $$`,
+  `do $$ begin if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on store_popups, popup_stats, store_popup_settings, push_subscriptions, push_messages from authenticated; end if; end $$`,
 ];
 
 let ensured = false;
-/** Sekali per proses; cek murah lewat to_regclass sebelum membuat. */
+/** Sekali per proses; cek murah sebelum membuat atau melengkapi tabel. */
 export async function ensurePushTables(db: Db): Promise<void> {
   if (ensured) return;
   const [r] = await db.query<{ ok: boolean }>(
-    "select to_regclass('public.store_popups') is not null and to_regclass('public.popup_stats') is not null and to_regclass('public.push_subscriptions') is not null and to_regclass('public.push_messages') is not null ok",
+    "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'store_popups' and column_name = 'event_product') and to_regclass('public.store_popup_settings') is not null and to_regclass('public.popup_stats') is not null and to_regclass('public.push_subscriptions') is not null and to_regclass('public.push_messages') is not null ok",
   );
   if (!r?.ok) for (const s of ENSURE_STATEMENTS) await db.query(s);
   ensured = true;

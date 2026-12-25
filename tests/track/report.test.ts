@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/db/sql";
 import { createTestDb } from "../db/harness";
+import { withPopups } from "./popups-on";
 import { logEvents, parseBatch } from "@/lib/track/log";
 import { behaviorReport, visitorJourney, visitorList } from "@/lib/track/report";
 
 let db: Db;
 const UA = "Mozilla/5.0 (iPhone)";
 async function visit(vid: string, events: [string, Record<string, unknown>, string?][], extra: Record<string, unknown> = {}) {
-  const b = parseBatch({ vid, sid: "s1", events: events.map(([n, p, url], i) => ({ n, id: `${vid}-${i}`, url: url ?? "https://toko/", p })), ...extra })!;
+  const b = parseBatch({ vid, sid: "s1", events: events.map(([n, p, url], i) => ({ n, id: `${vid}-${i}`, url: url ?? "https://toko/", p })), ...extra }, true)!;
   await logEvents(db, "reglow", b, { ua: UA });
 }
 
@@ -70,4 +71,13 @@ describe("laporan perilaku", () => {
     expect(j[2]).toMatchObject({ product: "Toner Fresh", label: "Lihat produk" });
     expect(j[1]).toMatchObject({ search: "toner" });
   });
+
+  it("catatan pop-up terlihat di perjalanan pengunjung, tapi tidak mengubah laporan dan daftar pengunjung", () => withPopups("reglow", async () => {
+    const [report, list] = [await behaviorReport(db, "reglow", 7), await visitorList(db, "reglow", 7)];
+    await visit("vis_cccccc", [["PopupShown", { content_category: "Diskon", _source: "popup-3" }]]);
+    await visit("vis_eeeeee", [["PushEnabled", {}]]);
+    expect(await behaviorReport(db, "reglow", 7)).toEqual(report);
+    expect(await visitorList(db, "reglow", 7)).toEqual(list);
+    expect((await visitorJourney(db, "reglow", "vis_cccccc")).find((e) => e.event === "PopupShown")).toMatchObject({ label: "Pop-up tampil", category: "Diskon" });
+  }));
 });

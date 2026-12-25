@@ -1,6 +1,7 @@
 /** Laporan perilaku pengunjung untuk dashboard admin (per toko, N hari terakhir). */
 import type { Db } from "@/lib/db/sql";
 import { eventLabel } from "./events";
+import { andNotInternal } from "./internal";
 import { ensureTrackTables } from "./schema";
 
 export const STAGES = [
@@ -30,7 +31,7 @@ const n = (v: unknown) => Number(v ?? 0);
 
 export async function behaviorReport(db: Db, site: string, days: number) {
   await ensureTrackTables(db);
-  const w = `store_id = $1 and created_at >= ${since(days)}`;
+  const w = `store_id = $1 and created_at >= ${since(days)}${andNotInternal(site)}`;
   const [stages] = await db.query<Record<string, unknown>>(
     `select ${STAGES.map((s, i) => `count(distinct visitor_id) filter (where ${i ? `st = ${i}` : "true"}) as "${s.key}"`).join(", ")}
      from (select visitor_id, ${STAGE_SQL} as st from visitor_events where ${w}) x`, [site]);
@@ -88,7 +89,7 @@ export async function visitorList(db: Db, site: string, days: number, stage?: St
          max(device) as device,
          (array_agg(product_slug order by created_at desc, id desc) filter (where product_slug is not null))[1] as last_slug,
          max(value) filter (where event in ('InitiateCheckout', 'Purchase')) as value
-       from visitor_events where store_id = $1 and created_at >= ${since(days)}
+       from visitor_events where store_id = $1 and created_at >= ${since(days)}${andNotInternal(site)}
        group by visitor_id
      )
      select v.*, coalesce(p.name, v.last_slug, '') as last_product from v left join products p on p.slug = v.last_slug and p.store_id = $1
