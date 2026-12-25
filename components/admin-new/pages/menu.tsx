@@ -8,7 +8,7 @@ export default async function MenuPage() {
   return (
     <>
       <div><h1 className="h1">Semua menu</h1><p className="sub">Masuk sebagai {email} ({ROLE_LABEL[role]}).</p></div>
-      <MenuList role={role} popups={!!currentStore().popups} />
+      <MenuList role={role} popups={!!currentStore().popups} journeys={!!currentStore().journeys} />
     </>
   );
 }

@@ -7,6 +7,7 @@ const ITEMS = [
   ["/admin/order", "Order"],
   ["/admin/follow-up-akun", "Follow Up Akun"],
   ["/admin/calon-pembeli", "Calon Pembeli"],
+  ["/admin/tugas-cs", "Tugas CS"],
   ["/admin/produk", "Produk"],
   ["/admin/chat", "Chat"],
   ["/admin/perilaku", "Perilaku Pengunjung"],
@@ -15,6 +16,7 @@ const ITEMS = [
   ["/admin/rutinitas", "Rutinitas"],
   ["/admin/ulasan", "Ulasan"],
   ["/admin/popup", "Pop-up dan Notifikasi"],
+  ["/admin/journey", "Journey"],
   ["/admin/impor", "Impor dari Shopee"],
   ["/admin/pengaturan", "Pengaturan Toko"],
   ["/admin/pengaturan-checkout", "Pengaturan Checkout"],
@@ -35,6 +37,8 @@ const ICON: Record<string, string> = {
   "/admin/rutinitas": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
   "/admin/ulasan": "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
   "/admin/popup": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4",
+  "/admin/journey": "M5 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M19 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M7 5h8a3 3 0 0 1 0 7H9a3 3 0 0 0 0 7h8",
+  "/admin/tugas-cs": "M5 4h14v16H5z M8 9l2 2 4-4 M8 16h8",
   "/admin/impor": "M12 4v11 M7 10l5 5 5-5 M4 20h16",
   "/admin/pengaturan": "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4",
   "/admin/pengaturan-checkout": "M3 6h18v12H3z M3 10h18 M7 15h4",
@@ -44,9 +48,11 @@ const ICON: Record<string, string> = {
 const SECOND = new Set(["/admin/pengaturan", "/admin/pengaturan-checkout", "/admin/akun", "/admin/password"]);
 
 /** Menu admin (sidebar gelap): hanya halaman yang boleh dibuka role ini. */
-export function Nav({ role, popups }: { role: Role; popups: boolean }) {
+const JOURNEY = new Set(["/admin/journey", "/admin/tugas-cs"]);
+
+export function Nav({ role, popups, journeys }: { role: Role; popups: boolean; journeys: boolean }) {
   const path = usePathname();
-  const items = ITEMS.filter(([href]) => can(role, permForPath(href)) && (popups || href !== "/admin/popup"));
+  const items = ITEMS.filter(([href]) => can(role, permForPath(href)) && (popups || href !== "/admin/popup") && (journeys || !JOURNEY.has(href)));
   const link = ([href, label]: (typeof ITEMS)[number]) => {
     const on = path === href || path.startsWith(href + "/");
     return (

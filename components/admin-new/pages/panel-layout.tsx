@@ -18,7 +18,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
   } catch {
     redirect("/admin/login");
   }
-  const { label, popups = false } = currentStore();
+  const { label, popups = false, journeys = false } = currentStore();
   return (
     <>
       <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-zinc-200 bg-white px-4 md:px-5">
@@ -37,7 +37,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <div className="flex">
-        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-52 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-4 md:block"><Nav role={role} popups={popups} /></aside>
+        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-52 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-4 md:block"><Nav role={role} popups={popups} journeys={journeys} /></aside>
         <main className="flex min-w-0 flex-1 flex-col gap-5 p-4 pb-24 md:p-6">{children}</main>
       </div>
       <BottomNav role={role} />

@@ -25,7 +25,7 @@ async function Gate({ children }: { children: React.ReactNode }) {
           <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg bg-white text-sm font-bold text-[#101820]">{currentStore().label.slice(0, 1)}</span>
           <div className="min-w-0"><div className="truncate text-sm font-semibold">{currentStore().label}</div><div className="text-[11px] text-zinc-500">Admin toko</div></div>
         </div>
-        <Nav role={role} popups={!!currentStore().popups} />
+        <Nav role={role} popups={!!currentStore().popups} journeys={!!currentStore().journeys} />
         <form action={logoutAction} className="mt-auto flex items-center gap-3 border-t border-white/10 px-3 pt-4">
           <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold uppercase">{email.slice(0, 2)}</span>
           <div className="min-w-0 flex-1">

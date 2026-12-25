@@ -33,6 +33,8 @@ export interface StoreDef {
   newAdmin?: boolean;
   /** Link buat password yang sudah terkirim tetap berlaku saat link baru dibuat. Tanpa tanda ini link baru mematikan yang lama. */
   keepSetupLinks?: boolean;
+  /** Journey otomatis (Admin -> Journey dan Tugas CS). Tanpa tanda ini menunya tidak ada dan API-nya menjawab 404. */
+  journeys?: boolean;
 }
 
 export type StoreTheme = "marketplace" | "appleseed" | "space";
@@ -50,7 +52,7 @@ export const STORES: Record<string, StoreDef> = {
   ceritacantikku: {
     accurateCards: true,
     id: "ceritacantikku", label: "bydokshin.com", title: "Cerita Cantikku", description: "Toko resmi Reglow dan Amura: 100% original, terdaftar BPOM.",
-    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true, keepSetupLinks: true, newAdmin: true,
+    brands: ["reglow", "amura"], orderPrefix: "CCK", theme: "appleseed", popups: true, flexibleSearch: true, paymentProof: true, keepSetupLinks: true, journeys: true, newAdmin: true,
   },
   mybeautyspace: {
     id: "mybeautyspace", label: "mybeautyspace.id", title: "My Beauty Space", description: "Toko resmi Reglow, Amura, dan Purela: 100% original, terdaftar BPOM.",

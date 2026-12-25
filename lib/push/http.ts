@@ -9,7 +9,7 @@ const json = (body: Record<string, unknown>, status = 200) => Response.json(body
 const MAX_BODY = 4096;
 
 /** Browser mengirim Origin di setiap POST; situs lain tidak boleh mendaftarkan langganan atas nama toko ini. */
-function sameOrigin(req: Request): boolean {
+export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return false;
   try {
@@ -20,7 +20,7 @@ function sameOrigin(req: Request): boolean {
 }
 
 /** Baca body paling banyak `max` byte, berapa pun Content-Length yang diakui pengirim. */
-async function readLimited(req: Request, max: number): Promise<string | null> {
+export async function readLimited(req: Request, max: number): Promise<string | null> {
   if (!req.body) return "";
   const reader = req.body.getReader();
   const parts: Uint8Array[] = [];

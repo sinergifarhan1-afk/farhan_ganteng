@@ -245,12 +245,12 @@
         if (open && Date.now() - checked > 60e3) recheck(function () { if (open && !eng.has(open.rule)) open.card.drop(); });
         return;
       }
-      if (covered() || checking) return;
+      if (covered() || checking || personal) return;
       var r = eng.pick(c, Date.now());
       if (!r) return;
       if (Date.now() - checked < 10e3) present(r);
       else recheck(function () {
-        var fresh = !open && !document.hidden && !covered() && eng.again(r, time(), Date.now());
+        var fresh = !open && !personal && !document.hidden && !covered() && eng.again(r, time(), Date.now());
         if (fresh) present(fresh);
       });
     }
@@ -281,12 +281,50 @@
       return d;
     });
   }
+  function style(done) {
+    var css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = '/store/popup.css'; css.onload = done;
+    document.head.appendChild(css);
+  }
+
+  /* Pop-up pribadi dari Journey, misalnya pengingat bayar. Hanya browser yang membuat order (cookie rg_jrn) yang bertanya. */
+  var personal = null;
+  function journey() {
+    if (!/(?:^|; )rg_jrn=1/.test(document.cookie)) return;
+    var styled = false, busy = false, wait = 0;
+    function tell(id, e) { return fetch('/api/journey/inbox', { method: 'POST', body: JSON.stringify({ id: id, e: e }), keepalive: true }).catch(function () { /* dicoba lagi pada kunjungan berikutnya */ }); }
+    function present(p) {
+      var link = String(p.link || '');
+      if (link.indexOf(location.origin + '/') === 0) link = link.slice(location.origin.length);
+      var done = false;
+      personal = show({ title: p.title, body: p.body, button_label: p.button, button_link: link }, '', '', {
+        click: function () { done = true; tell(p.id, 'clicked'); },
+        push: function () {},
+        close: function () { if (!done) tell(p.id, 'closed'); },
+        gone: function () { personal = null; }
+      });
+      tell(p.id, 'shown');
+    }
+    function blocked() { return document.hidden || covered() || personal || document.querySelector('.rgt-promo'); }
+    function ask() {
+      if (personal) { personal.check(); return; }
+      if (busy || Date.now() < wait || blocked()) return;
+      busy = true; wait = Date.now() + 60e3;
+      fetch('/api/journey/inbox', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.popup) return;
+        function go() { styled = true; if (!blocked()) present(d.popup); else wait = 0; }
+        if (styled) go(); else style(go);
+      }).catch(function () { /* toko tetap jalan */ }).then(function () { busy = false; });
+    }
+    setTimeout(function () { ask(); setInterval(ask, 1000); }, 4000);
+  }
+  journey();
+
   load().then(function (d) {
     if (!d.popups.length) return;
-    var css = document.createElement('link'), left = 3;
+    var left = 3;
     function ready() { if (!--left) start(d.popups, d.key); }
-    css.rel = 'stylesheet'; css.href = '/store/popup.css'; css.onload = ready;
-    document.head.appendChild(css);
+    style(ready);
     ['event-rule', 'popup-rules'].forEach(function (n) {
       var js = document.createElement('script');
       js.src = '/store/' + n + '.js'; js.onload = ready;
