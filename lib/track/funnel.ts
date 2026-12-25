@@ -4,6 +4,7 @@
  * jadi angkanya selalu menurun. Jendela = N hari terakhir sampai `now`; deret harian memakai tanggal WIB.
  */
 import type { Db } from "@/lib/db/sql";
+import { andNotInternal } from "./internal";
 import { ensureTrackTables } from "./schema";
 import { SOURCE_SQL, STAGE_SQL, STAGES, type Stage } from "./report";
 
@@ -30,7 +31,7 @@ async function farthestCounts(db: Db, site: string, from: Date, to: Date): Promi
   const rows = await db.query<{ st: number; c: string }>(
     `select st, count(*) c from (
        select visitor_id, max(${STAGE_SQL}) st from visitor_events
-        where store_id = $1 and created_at >= $2 and created_at < $3 group by visitor_id
+        where store_id = $1 and created_at >= $2 and created_at < $3${andNotInternal(site)} group by visitor_id
      ) x group by st`, [site, from.toISOString(), to.toISOString()]);
   const out = [0, 0, 0, 0, 0, 0];
   for (const r of rows) out[Math.max(0, Math.min(5, n(r.st)))] = n(r.c);
@@ -63,7 +64,7 @@ export async function funnelDashboard(db: Db, site: string, days: number, now: D
   const rows = await db.query<{ day: string; st: number; c: string }>(
     `select to_char(day, 'YYYY-MM-DD') as day, st, count(*) c from (
        select visitor_id, ((created_at at time zone 'Asia/Jakarta')::date) as day, max(${STAGE_SQL}) st
-         from visitor_events where store_id = $1 and created_at >= $2 and created_at < $3 group by 1, 2
+         from visitor_events where store_id = $1 and created_at >= $2 and created_at < $3${andNotInternal(site)} group by 1, 2
      ) x group by 1, 2`, [site, seriesFrom.toISOString(), to.toISOString()]);
   const byDay = new Map<string, number[]>();
   for (const row of rows) {
@@ -81,7 +82,7 @@ export async function funnelDashboard(db: Db, site: string, days: number, now: D
   const src = await db.query<{ source: string; visitors: string; checkout: string; buyers: string }>(
     `select source, count(*) visitors, count(*) filter (where st >= 3) checkout, count(*) filter (where st = 5) buyers from (
        select visitor_id, (array_agg(${SOURCE_SQL} order by created_at, id))[1] as source, max(${STAGE_SQL}) st
-         from visitor_events where store_id = $1 and created_at >= $2 and created_at < $3 group by visitor_id
+         from visitor_events where store_id = $1 and created_at >= $2 and created_at < $3${andNotInternal(site)} group by visitor_id
      ) x group by source order by count(*) desc, source limit 8`, [site, from.toISOString(), to.toISOString()]);
 
   return {

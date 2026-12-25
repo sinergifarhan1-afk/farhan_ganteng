@@ -141,6 +141,19 @@ describe("forward", () => {
   });
 });
 
+describe("catatan internal (pop-up, notifikasi)", () => {
+  const names = ["PopupShown", "PopupClicked", "PopupClosed", "PushEnabled"];
+  it("tidak diteruskan server ke Meta maupun TikTok", async () => {
+    const calls: string[] = [];
+    const fake = (async (u: string) => { calls.push(u); return new Response("{}"); }) as unknown as typeof fetch;
+    const b = parseBatch(batch(names.map((n) => ({ n, id: n, url: "/", p: { content_category: "Judul" } }))), true)!;
+    expect(b.events.map((e) => e.n)).toEqual(names);
+    await forwardEvents({ fetch: fake, meta: [{ key: "a", pixel_id: "111", token: "TA", test_code: "" }], tiktok: [{ key: "t", pixel_code: "CABC123", token: "TT", test_code: "" }] }, b, { ip: "", ua: "", now: new Date() });
+    expect(calls).toEqual([]);
+    for (const n of names) expect(browserMap(true)[n]).toEqual({ m: "", t: "" });
+  });
+});
+
 describe("Pixel TikTok", () => {
   it("simpan, token lama dipertahankan bila dikosongkan, admin hanya melihat 4 karakter", async () => {
     await saveTiktokPixel(db, { key: "Utama", pixel_code: " cabc123xyz ", token: "rahasia-token-1234", test_code: "" });

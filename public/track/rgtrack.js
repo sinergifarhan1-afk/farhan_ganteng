@@ -149,7 +149,7 @@
       var only = (opts.meta || []).map(String);
       var targets = only.length ? META.filter(function (pid) { return only.indexOf(pid) !== -1; }) : META;
       if (!targets.length) targets = META;
-      if (window.fbq && targets.length) {
+      if (m.m && window.fbq && targets.length) {
         targets.forEach(function (pid) { window.fbq(m.m === 's' ? 'trackSingle' : 'trackSingleCustom', pid, name, pub, { eventID: id }); });
       }
     } catch (e) { /* abaikan */ }

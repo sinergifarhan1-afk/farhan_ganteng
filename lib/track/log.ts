@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db/sql";
-import { isEvent, type EventName } from "./events";
+import { isEvent, isInternal, type EventName } from "./events";
 import { ensureTrackTables } from "./schema";
 
 export interface TrackEvent { n: EventName; id: string; url: string; p: Record<string, unknown> }
@@ -53,7 +53,7 @@ function cleanParams(raw: unknown): Record<string, unknown> {
 }
 
 /** Validasi kiriman browser. null = tolak semuanya; event tak dikenal dibuang satu per satu. */
-export function parseBatch(raw: unknown): TrackBatch | null {
+export function parseBatch(raw: unknown, internal = false): TrackBatch | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const b = raw as Record<string, unknown>;
   const vid = str(b.vid, 64);
@@ -65,7 +65,7 @@ export function parseBatch(raw: unknown): TrackBatch | null {
   const events: TrackEvent[] = [];
   for (const e of b.events.slice(0, MAX_EVENTS)) {
     const o = e && typeof e === "object" ? (e as Record<string, unknown>) : {};
-    if (!isEvent(o.n)) continue;
+    if (!isEvent(o.n) || (!internal && isInternal(o.n))) continue;
     events.push({ n: o.n, id: str(o.id, 80), url: str(o.url, 500), p: cleanParams(o.p) });
   }
   return {

@@ -1,5 +1,8 @@
+import { eventRuleError, eventRuleText, MAX_WAIT, type EventRule } from "@/lib/track/event-rule";
+
 /** Pilihan aturan pop-up. Dipakai server (validasi) dan formulir admin; penentunya ada di public/store/popup-rules.js. */
 export const TRIGGERS = {
+  event: { label: "Setelah event tertentu", unit: "detik", min: 0, max: MAX_WAIT, initial: 30, help: "Memakai event yang sama dengan halaman Perilaku Pengunjung." },
   delay: { label: "Setelah beberapa detik di toko", unit: "detik", min: 0, max: 600, initial: 3, help: "Dihitung sejak toko dibuka." },
   product_idle: { label: "Lama di halaman produk tanpa tambah ke keranjang", unit: "detik", min: 5, max: 600, initial: 30, help: "Batal bila produk itu masuk keranjang sebelum waktunya habis." },
   scroll: { label: "Sudah menggulir halaman", unit: "persen", min: 5, max: 100, initial: 50, help: "Dihitung ulang setiap pindah halaman." },
@@ -23,12 +26,17 @@ export const CARTS = { all: "Kosong atau berisi", empty: "Keranjang kosong", fil
 
 export interface RuleFields {
   trigger_type: Trigger; trigger_value: number; pages: Page[];
+  /** Hanya untuk pemicu event; tunggunya memakai trigger_value. */
+  event_name: string; event_count: number; event_not: string; event_product: string;
   device: keyof typeof DEVICES; visitor: keyof typeof VISITORS; cart: keyof typeof CARTS;
 }
+
+export const eventRuleOf = (r: Omit<RuleFields, "pages">): EventRule => ({ event: r.event_name, count: r.event_count, not: r.event_not, wait: r.trigger_value, product: r.event_product });
 
 /** Gabungan pemicu dan syarat yang tidak akan pernah terpenuhi. null = bisa berjalan. */
 export function impossible(r: RuleFields): string | null {
   const only = (p: Page) => r.pages.length > 0 && !r.pages.includes(p);
+  if (r.trigger_type === "event") return eventRuleError(eventRuleOf(r));
   if (r.trigger_type === "exit" && r.device === "phone") return "Pemicu Hendak keluar hanya bekerja di desktop. Pilih perangkat desktop atau semua.";
   if (r.trigger_type === "product_idle" && only("product")) return "Pemicu ini butuh halaman Detail produk. Centang halaman itu, atau kosongkan pilihan halaman.";
   if (r.trigger_type === "search_empty" && only("search")) return "Pemicu ini butuh halaman Hasil pencarian. Centang halaman itu, atau kosongkan pilihan halaman.";
@@ -36,7 +44,8 @@ export function impossible(r: RuleFields): string | null {
   return null;
 }
 
-export const triggerText = (r: Pick<RuleFields, "trigger_type" | "trigger_value">) => {
+export const triggerText = (r: RuleFields, productName?: string) => {
+  if (r.trigger_type === "event") return eventRuleText(eventRuleOf(r), productName);
   const t = TRIGGERS[r.trigger_type];
   return t.unit ? `${t.label}: ${r.trigger_value} ${t.unit}` : t.label;
 };
