@@ -1,6 +1,6 @@
 /**
  * Kirim order ke SCS (website kantor): COD begitu dibuat, transfer setelah lunas.
- * Mati selama tanggal mulai (Pengaturan Checkout -> Lainnya, `scs_since`) kosong atau SCS_API_KEY belum ada di Vercel.
+ * Mati selama tanggal mulai (Pengaturan Checkout -> Lainnya, `scs_since`) kosong atau kunci API belum diisi.
  * Kegagalan di sini tidak pernah menggagalkan checkout; yang gagal sementara dikirim ulang oleh sweepScs.
  */
 import { timingSafeEqual } from "node:crypto";
@@ -15,7 +15,7 @@ export const SCS_URL = "https://scs.sinergisuperapp.com/api/v1/website-orders";
 
 export interface ScsDeps {
   db: Db; now: () => Date; fetch?: typeof fetch;
-  /** Env SCS_API_KEY. */
+  /** Kunci API order website SCS milik toko ini. */
   apiKey: string;
   /** Tanggal mulai "YYYY-MM-DD" (WIB); kosong = mati. */
   since: string;

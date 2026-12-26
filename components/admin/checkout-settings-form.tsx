@@ -44,7 +44,7 @@ function DistrictPicker({ label, onPick }: { label: string; onPick: (code: strin
 
 type AdminPixel = { key: string; pixel_id: string; test_code: string; token_hint: string };
 
-export function CheckoutSettingsForm({ initial, keys, scsKey, production, siteUrl, pixels, tiktok, active }: { initial: CheckoutSettings; keys: Keys; scsKey: boolean; production: boolean; siteUrl: string; pixels: AdminPixel[]; tiktok: AdminTiktokPixel[]; active: ActiveInfo | null }) {
+export function CheckoutSettingsForm({ initial, keys, production, siteUrl, pixels, tiktok, active }: { initial: CheckoutSettings; keys: Keys; production: boolean; siteUrl: string; pixels: AdminPixel[]; tiktok: AdminTiktokPixel[]; active: ActiveInfo | null }) {
   const [s, setS] = useState<CheckoutSettings>(initial);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Pengiriman");
   const { pending, msg, exec } = useAction();
@@ -163,7 +163,7 @@ export function CheckoutSettingsForm({ initial, keys, scsKey, production, siteUr
             <div className="space-y-2 sm:col-span-2">
               <h3 className="text-base font-semibold">Kirim order ke SCS</h3>
               <p className="text-sm text-zinc-600">Order COD dikirim begitu dibuat, order transfer setelah lunas. Masuk ke SCS di tab Order Website dengan status Menunggu dicek.</p>
-              <p className="text-sm">Kunci API: <strong>{scsKey ? "Terpasang" : "Belum diisi"}</strong> <span className="text-zinc-500">(diatur di Vercel: SCS_API_KEY)</span></p>
+              <KeyFields keys={keys} names={["SCS_API_KEY"]} />
               {txt("scs_since", "Kirim otomatis sejak tanggal", { type: "date", hint: "Kosong = mati. Pilih tanggal yang ordernya belum diinput manual ke SCS supaya tidak dobel, paling aman besok." })}
             </div>
           </div>

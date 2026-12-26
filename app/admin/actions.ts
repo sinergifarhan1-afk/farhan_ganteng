@@ -139,7 +139,7 @@ export const sendScsAction = async (id: number) => run("orders", async () => {
   const conn = db();
   const site = currentStore();
   const [settings, secrets] = await Promise.all([getCheckoutSettings(conn), loadCheckoutSecrets(conn)]);
-  if (!secrets.scsKey) throw new Error("Kunci SCS (SCS_API_KEY) belum diisi di Vercel.");
+  if (!secrets.scsKey) throw new Error("Kunci SCS belum diisi (Pengaturan Checkout → Lainnya).");
   const state = await sendToScs({ db: conn, now: () => new Date(), apiKey: secrets.scsKey, since: settings.scs_since, site }, id, true);
   if (state === "sent") return "Order terkirim ke SCS.";
   const row = await scsRow(conn, id);
